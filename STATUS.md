@@ -1,14 +1,14 @@
 # Status
 
-Last updated: 2026-11-23 · Task 1 implementer (sonnet)
+Last updated: 2026-11-23 · Task 2 implementer (sonnet)
 
 ## Next
-Task 2: Word lists · Next step: grill-me with Sia, then Step 1
+Task 3: Word guess game logic · Next step: grill-me with Sia, then Step 1
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## In progress
-Nothing. Task 1 is on branch `chore/scaffold`, waiting for review and PR.
+Nothing. Task 2 is on branch `feat/word-lists`, waiting for review and PR.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -25,6 +25,11 @@ Nothing. Task 1 is on branch `chore/scaffold`, waiting for review and PR.
 - `httpx2` instead of `httpx` as the test-client dependency · Starlette 1.10 deprecates httpx in its TestClient.
 - Removed `cacheComponents` and `partialPrefetching` from next.config.ts · create-next-app turns them on by default;
   they are for server-side data caching, and all of this app's data is loaded in the browser.
+- Word lists use American spelling only · no British, Canadian or Australian variants.
+- Word-list tier3 = SCOWL sizes 40 + 50 (the plan said .50 only) · gives a bigger answer pool.
+- Classic SCOWL 2020.12.07, not the newer ESDB · ESDB starts at size 35 and cannot make tier 1.
+- Raw SCOWL is never committed · `api/data/words/README` has the URL and sha256.
+- CI actions moved to node24 versions in Task 1 (checkout@v7, setup-node@v7, setup-uv@v10.4.0).
 
 ## Problems / blockers
 None.
