@@ -1,14 +1,14 @@
 # Status
 
-Last updated: 2026-11-23 · Task 2 implementer (sonnet)
+Last updated: 2026-11-23 · Task 3 implementer
 
 ## Next
-Task 3: Word guess game logic · Next step: grill-me with Sia, then Step 1
+Task 4: Data model and card API · Next step: grill-me with Sia, then Step 1
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## In progress
-Nothing. Task 2 is on branch `feat/word-lists`, waiting for review and PR.
+Nothing. Task 3 is on branch `feat/word-guess-logic`, awaiting review and PR. Task 2 is merged (PR #2, squash).
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -30,6 +30,17 @@ Nothing. Task 2 is on branch `feat/word-lists`, waiting for review and PR.
 - Classic SCOWL 2020.12.07, not the newer ESDB · ESDB starts at size 35 and cannot make tier 1.
 - Raw SCOWL is never committed · `api/data/words/README` has the URL and sha256.
 - CI actions moved to node24 versions in Task 1 (checkout@v7, setup-node@v7, setup-uv@v10.4.0).
+- Word guess answers skip plurals and -ed forms (suffix heuristic, `is_inflected`) · all words stay valid guesses.
+- Word guess guesses are normalized with `.strip().lower()` before checks and scoring; a repeated valid guess counts.
+- Word guess error strings: "Use {length} letters", "Letters only", "Not in word list", "Game over" (a move after
+  solved/failed). Check order: game over, letters only, length, word list.
+- Word guess reuses answers when `exclude` covers the whole pool, rather than failing.
+- No `Co-Authored-By` lines in commit messages (Sia's standing rule).
 
 ## Problems / blockers
 None.
+
+## Later (not scheduled)
+- Word guess answer filter: the plural/-ed check is a suffix heuristic with known false positives (feed skipped because
+  fee exists). Improve with a real inflection source (a lemma list, or SCOWL/ESDB part-of-speech data) and compare which
+  answers change; update test_is_inflected's feed case when it does.
