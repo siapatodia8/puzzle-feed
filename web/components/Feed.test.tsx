@@ -1,0 +1,217 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import Feed from "@/components/Feed";
+import * as api from "@/lib/api";
+import { makeView } from "@/test/fixtures/cards";
+import type { Card, CardView } from "@/lib/types";
+
+vi.mock("@/lib/api", () => ({
+  nextCards: vi.fn(),
+  move: vi.fn(),
+  endCard: vi.fn(),
+  like: vi.fn(),
+  showLess: vi.fn(),
+}));
+
+let observed: Element[] = [];
+let ioCallback: IntersectionObserverCallback = () => {};
+const scrollIntoView = vi.fn();
+
+class FakeObserver {
+  constructor(cb: IntersectionObserverCallback) {
+    ioCallback = cb;
+  }
+  observe(el: Element) {
+    observed.push(el);
+  }
+  unobserve() {}
+  disconnect() {
+    observed = [];
+  }
+}
+
+function card(id: number): Card {
+  const view: Partial<CardView> = makeView({ card_id: id });
+  delete view.shown_at;
+  delete view.started;
+  return view as Card;
+}
+
+/** Wait until the cards are on screen and observed (effects can run after the DOM commits). */
+async function cardsReady(count: number) {
+  await waitFor(() => expect(observed).toHaveLength(count));
+}
+
+function showCard(index: number) {
+  const target = observed.find((el) => el.getAttribute("data-card-index") === String(index))!;
+  act(() =>
+    ioCallback(
+      [{ target, isIntersecting: true, intersectionRatio: 0.9 } as unknown as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    ),
+  );
+}
+
+beforeEach(() => {
+  observed = [];
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  Element.prototype.scrollIntoView = scrollIntoView;
+  scrollIntoView.mockReset();
+  vi.mocked(api.nextCards).mockReset();
+  vi.mocked(api.endCard).mockReset().mockResolvedValue({
+    signal: null,
+    level_before: 1,
+    level_after: 1,
+    reveal: { answer: "crane" },
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const scroller = () => document.querySelector("[data-feed-scroller]")!;
+const scrolledTo = () => scrollIntoView.mock.contexts.map((el) => (el as Element).getAttribute("data-card-index"));
+
+async function feedWithCards() {
+  vi.mocked(api.nextCards).mockResolvedValueOnce([card(1), card(2), card(3)]);
+  vi.mocked(api.nextCards).mockResolvedValue([card(4), card(5)]);
+  render(<Feed />);
+  await cardsReady(3);
+  showCard(0);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+}
+
+test("shows a loading card, then the first three cards", async () => {
+  vi.mocked(api.nextCards).mockResolvedValue([card(1), card(2), card(3)]);
+  render(<Feed />);
+  expect(screen.getByText("Loading puzzles…")).toBeInTheDocument();
+  expect(await screen.findAllByText("Word guess")).toHaveLength(3);
+  expect(api.nextCards).toHaveBeenCalledWith(3);
+});
+
+test("shows an error with Try again when the server can't be reached", async () => {
+  vi.mocked(api.nextCards).mockRejectedValueOnce(new Error("down"));
+  vi.mocked(api.nextCards).mockResolvedValueOnce([card(1), card(2), card(3)]);
+  render(<Feed />);
+  expect(await screen.findByText("Couldn't reach the puzzle server")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findAllByText("Word guess")).toHaveLength(3);
+});
+
+test("moving to the next card ends the previous one once and tops up the feed", async () => {
+  vi.mocked(api.nextCards).mockResolvedValueOnce([card(1), card(2), card(3)]);
+  vi.mocked(api.nextCards).mockResolvedValue([card(4)]);
+  render(<Feed />);
+  await cardsReady(3);
+  showCard(0);
+  showCard(1);
+  showCard(1);
+  await waitFor(() => expect(api.nextCards).toHaveBeenCalledTimes(2));
+  expect(api.endCard).toHaveBeenCalledTimes(1);
+  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "moved_on" }));
+  expect(api.nextCards).toHaveBeenLastCalledWith(1);
+});
+
+test("ArrowDown scrolls to exactly the next card", async () => {
+  vi.mocked(api.nextCards).mockResolvedValue([card(1), card(2), card(3)]);
+  render(<Feed />);
+  await cardsReady(3);
+  showCard(0);
+  await userEvent.keyboard("{ArrowDown}");
+  expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  const target = scrollIntoView.mock.contexts[0] as Element;
+  expect(target.getAttribute("data-card-index")).toBe("1");
+});
+
+test("ArrowDown that a game already handled is ignored", async () => {
+  vi.mocked(api.nextCards).mockResolvedValue([card(1), card(2), card(3)]);
+  render(<Feed />);
+  await cardsReady(3);
+  const stop = (e: KeyboardEvent) => e.preventDefault();
+  window.addEventListener("keydown", stop, true);
+  await userEvent.keyboard("{ArrowDown}");
+  window.removeEventListener("keydown", stop, true);
+  expect(scrollIntoView).not.toHaveBeenCalled();
+});
+
+test("one wheel notch moves exactly one card", async () => {
+  await feedWithCards();
+  fireEvent.wheel(scroller(), { deltaY: 100 });
+  expect(scrolledTo()).toEqual(["1"]);
+});
+
+test("a burst of wheel events within the lock moves one card", async () => {
+  await feedWithCards();
+  for (let i = 0; i < 10; i++) {
+    fireEvent.wheel(scroller(), { deltaY: 60 });
+    act(() => vi.advanceTimersByTime(30));
+  }
+  expect(scrolledTo()).toEqual(["1"]);
+});
+
+test("after the lock, another wheel gesture moves again", async () => {
+  await feedWithCards();
+  fireEvent.wheel(scroller(), { deltaY: 100 });
+  showCard(1);
+  act(() => vi.advanceTimersByTime(600));
+  fireEvent.wheel(scroller(), { deltaY: 100 });
+  expect(scrolledTo()).toEqual(["1", "2"]);
+});
+
+test("a small wheel delta waits until it adds up", async () => {
+  await feedWithCards();
+  fireEvent.wheel(scroller(), { deltaY: 15 });
+  expect(scrolledTo()).toEqual([]);
+  fireEvent.wheel(scroller(), { deltaY: 30 });
+  expect(scrolledTo()).toEqual(["1"]);
+});
+
+test("a negative wheel delta moves up", async () => {
+  await feedWithCards();
+  showCard(1);
+  fireEvent.wheel(scroller(), { deltaY: -100 });
+  expect(scrolledTo()).toEqual(["0"]);
+});
+
+test("the wheel's default scroll is cancelled", async () => {
+  await feedWithCards();
+  const notCancelled = fireEvent.wheel(scroller(), { deltaY: 100 });
+  expect(notCancelled).toBe(false);
+});
+
+test("pagehide ends the active card once", async () => {
+  await feedWithCards();
+  act(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    window.dispatchEvent(new Event("pagehide"));
+  });
+  expect(api.endCard).toHaveBeenCalledTimes(1);
+  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "moved_on" }));
+});
+
+test("when a top-up brings no new cards, the feed says so and can try again", async () => {
+  vi.mocked(api.nextCards).mockResolvedValueOnce([card(1), card(2), card(3)]);
+  vi.mocked(api.nextCards).mockResolvedValueOnce([card(3)]);
+  vi.mocked(api.nextCards).mockResolvedValue([card(4)]);
+  render(<Feed />);
+  await cardsReady(3);
+  showCard(0);
+  showCard(1);
+  expect(await screen.findByText("No more puzzles right now")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(screen.queryByText("No more puzzles right now")).not.toBeInTheDocument());
+  expect(await screen.findAllByText("Word guess")).toHaveLength(4);
+});
+
+test("an empty first load says there are no puzzles, with Try again", async () => {
+  vi.mocked(api.nextCards).mockResolvedValueOnce([]);
+  vi.mocked(api.nextCards).mockResolvedValue([card(1), card(2), card(3)]);
+  render(<Feed />);
+  expect(await screen.findByText("No more puzzles right now")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findAllByText("Word guess")).toHaveLength(3);
+});

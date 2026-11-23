@@ -1,0 +1,45 @@
+/** Browser calls to FastAPI through the /api rewrite. Every call carries the player's local date. */
+import { today } from "@/lib/localDate";
+import type { Card, EndIn, EndOut, MoveOut } from "@/lib/types";
+
+export class ApiError extends Error {
+  constructor(public status: number, path: string) {
+    super(`${path} failed with ${status}`);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api${path}`, init);
+  if (!res.ok) throw new ApiError(res.status, path);
+  return (await res.json()) as T;
+}
+
+function post<T>(path: string, body: object, extra: RequestInit = {}): Promise<T> {
+  return request<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...body, local_date: today() }),
+    ...extra,
+  });
+}
+
+export function nextCards(count: number): Promise<Card[]> {
+  return request<Card[]>(`/feed/next?count=${count}&local_date=${today()}`);
+}
+
+export function move(cardId: number, move: object): Promise<MoveOut> {
+  return post<MoveOut>(`/cards/${cardId}/move`, { move });
+}
+
+export function endCard(cardId: number, body: Omit<EndIn, "local_date">): Promise<EndOut> {
+  // keepalive lets the request finish when it is sent as the page closes (pagehide).
+  return post<EndOut>(`/cards/${cardId}/end`, body, { keepalive: true });
+}
+
+export function like(cardId: number): Promise<void> {
+  return post<void>(`/cards/${cardId}/like`, {});
+}
+
+export function showLess(cardId: number): Promise<void> {
+  return post<void>(`/cards/${cardId}/show-less`, {});
+}

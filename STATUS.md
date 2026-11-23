@@ -1,14 +1,14 @@
 # Status
 
-Last updated: 2026-11-23 · Task 4 implementer
+Last updated: 2026-11-23 · Task 5 implementer
 
 ## Next
-Task 5: Frontend shell, feed and word guess screen · Next step: grill-me with Sia, then Step 1
+Task 6: Word ladder game logic · Next step: grill-me with Sia, then Step 1
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## In progress
-Nothing. Task 4 is on branch `feat/card-api`, awaiting review and PR. Task 3 is merged (PR #3, squash be4561d).
+Nothing. Task 5 is on branch `feat/feed-and-word-guess-screen`, awaiting review and PR. Task 4 is merged (PR #4).
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -41,6 +41,15 @@ Nothing. Task 4 is on branch `feat/card-api`, awaiting review and PR. Task 3 is 
   bad `local_date` 422. A move with an error returns 200 and does not mark the card started.
 - Like and show-less happen once per card each (repeat returns 200, writes nothing), allowed after end.
 - Git rules (squash-merge, no Co-Authored-By): see docs/workflow.md
+- App name: Nybblets · see docs/design.md.
+- "Sticker" visual design, Gabarito, lucide-react icons, one motion moment · see docs/design.md.
+- Sidebar shows Today's progress (games with a 3+ day streak solved today), not a streak list; Task 11
+  wires the data · see docs/design.md.
+- Stats tab gets a GitHub/LeetCode-style activity calendar in Task 12; /stats gains per-day solve counts.
+- The plan's "Stats" card button is labelled Level and opens a level popover · see docs/design.md.
+- Client game registries (GAME_THEME, GAME_SCREENS, GAME_RESULTS) · see web/CLAUDE.md.
+- One `/end` per card from CardFrame; leaving the feed or closing the page ends the active card;
+  one wheel gesture moves one card · see web/CLAUDE.md.
 
 ## Problems / blockers
 None.
