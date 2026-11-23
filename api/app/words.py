@@ -8,7 +8,7 @@ DATA = Path(__file__).resolve().parent.parent / "data" / "words"
 
 @cache
 def _load(name: str) -> tuple[str, ...]:
-    return tuple((DATA / f"{name}.txt").read_text().split())
+    return tuple((DATA / f"{name}.txt").read_text(encoding="utf-8").split())
 
 
 @cache

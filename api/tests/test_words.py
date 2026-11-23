@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+import pytest
+
 from app.words import is_allowed, words
 
 BLOCKLIST = Path(__file__).resolve().parent.parent / "data" / "words" / "blocklist.txt"
@@ -33,13 +35,16 @@ def test_american_spelling():
 
 
 def test_blocklist_applied():
-    blocked = [
-        line.strip()
-        for line in BLOCKLIST.read_text().splitlines()
-        if line.strip() and not line.startswith("#")
-    ]
+    lines = [line.strip() for line in BLOCKLIST.read_text(encoding="utf-8").splitlines()]
+    blocked = [line for line in lines if line and not line.startswith("#")]
     assert blocked
     answers = {w for n in range(3, 7) for w in words(n, 3)}
     for w in blocked:
         assert w not in answers, w
         assert not is_allowed(w), w
+
+
+@pytest.mark.parametrize("bad_tier", [0, 4])
+def test_words_rejects_bad_tier(bad_tier):
+    with pytest.raises(ValueError):
+        words(5, bad_tier)

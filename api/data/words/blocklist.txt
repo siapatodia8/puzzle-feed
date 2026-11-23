@@ -2,6 +2,7 @@
 # Hand-made, one word per line, sorted; Sia reviews it. Mild words (damn, hell, crap) are not blocked.
 anal
 anus
+anuses
 bitch
 bitchy
 boner
@@ -9,6 +10,7 @@ boners
 chink
 chinks
 clit
+clits
 cock
 cocks
 coolie
@@ -26,18 +28,23 @@ darky
 dick
 dicks
 dildo
+dildos
 dyke
 dykes
 erotic
 fag
 faggot
 fagot
+fagots
 fags
 fuck
 fucked
 fucker
 fucks
 gimp
+gimped
+gimps
+gimpy
 gook
 gooks
 gringo
@@ -49,15 +56,18 @@ hooker
 horny
 incest
 kafir
+kafirs
 kike
 kikes
 kraut
 krauts
 limey
+limeys
 mick
 micks
 midget
 milf
+milfs
 molest
 mong
 negro
@@ -69,6 +79,7 @@ orgasm
 orgies
 orgy
 pimp
+pimped
 pimps
 piss
 pissed
@@ -87,6 +98,7 @@ queers
 rape
 raped
 raper
+rapers
 rapes
 raping
 rapist
@@ -98,10 +110,12 @@ shits
 shitty
 slut
 sluts
+slutty
 sodomy
 spic
 spics
 squaw
+squaws
 tit
 tits
 titty
@@ -111,6 +125,9 @@ twat
 twats
 vagina
 vulva
+vulvae
+vulval
+vulvar
 wank
 wanked
 wanker

@@ -28,12 +28,12 @@ def read_size(final_dir: Path, size: int) -> set[str]:
 
 
 def read_blocklist() -> set[str]:
-    lines = (OUT / "blocklist.txt").read_text().splitlines()
+    lines = (OUT / "blocklist.txt").read_text(encoding="utf-8").splitlines()
     return {s for line in lines if (s := line.strip()) and not s.startswith("#")}
 
 
 def write(name: str, words: set[str]) -> None:
-    (OUT / f"{name}.txt").write_text("".join(f"{w}\n" for w in sorted(words)))
+    (OUT / f"{name}.txt").write_text("".join(f"{w}\n" for w in sorted(words)), encoding="utf-8")
 
 
 def main(final_dir: Path) -> None:
