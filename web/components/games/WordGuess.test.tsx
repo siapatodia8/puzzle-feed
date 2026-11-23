@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import WordGuess from "@/components/games/WordGuess";
-import { makeView } from "@/lib/testCards";
+import { makeView } from "@/test/fixtures/cards";
 import type { MoveOut } from "@/lib/types";
 
 const onMove = vi.fn<(m: object) => Promise<MoveOut>>();

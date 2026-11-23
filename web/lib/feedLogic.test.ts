@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { cardsToFetch, leaveBody } from "@/lib/feedLogic";
-import { makeView } from "@/lib/testCards";
+import { makeView } from "@/test/fixtures/cards";
 
 describe("cardsToFetch", () => {
   test("keeps two cards ahead of the active one", () => {

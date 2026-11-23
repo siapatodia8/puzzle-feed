@@ -27,7 +27,7 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   `/end` just reads that back, so it returns the same body and writes nothing. Services raise small domain
   errors and the routes map them to 404 or 409; the solution never appears in a response schema.
 
-- [x] Task 5: Frontend shell, feed and word guess screen · `feat/feed-and-word-guess-screen` · tests: 42 passing in web (41 new)
+- [x] Task 5: Frontend shell, feed and word guess screen · `feat/feed-and-word-guess-screen` · tests: 61 passing in web (60 new)
   How it works: The feed is a scroll-snapped list, one card per screen, and an IntersectionObserver (60%)
   decides which card is active; the active card's game listens for keys. Each card sends exactly one `/end`
   (solved or failed, Give up, or scrolling away), guarded on the client; the server makes repeats harmless

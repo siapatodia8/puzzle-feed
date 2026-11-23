@@ -14,11 +14,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-function post<T>(path: string, body: object): Promise<T> {
+function post<T>(path: string, body: object, extra: RequestInit = {}): Promise<T> {
   return request<T>(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...body, local_date: today() }),
+    ...extra,
   });
 }
 
@@ -31,7 +32,8 @@ export function move(cardId: number, move: object): Promise<MoveOut> {
 }
 
 export function endCard(cardId: number, body: Omit<EndIn, "local_date">): Promise<EndOut> {
-  return post<EndOut>(`/cards/${cardId}/end`, body);
+  // keepalive lets the request finish when it is sent as the page closes (pagehide).
+  return post<EndOut>(`/cards/${cardId}/end`, body, { keepalive: true });
 }
 
 export function like(cardId: number): Promise<void> {

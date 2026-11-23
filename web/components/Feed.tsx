@@ -5,12 +5,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import CardFrame from "@/components/CardFrame";
 import { MessageCard, PillButton } from "@/components/ui";
+import { flushLeave } from "@/lib/activeCard";
 import { nextCards } from "@/lib/api";
 import { cardsToFetch } from "@/lib/feedLogic";
 import type { Card, CardView } from "@/lib/types";
 
 const FIRST_LOAD = 3;
 const ACTIVE_AT = 0.6;
+/** Wheel distance (px) that counts as one gesture. */
+const WHEEL_STEP = 40;
+/** The wheel stays locked until it has been quiet this long, so trackpad momentum can't skip cards. */
+const WHEEL_LOCK_MS = 450;
+const LINE_PX = 16;
 
 const toView = (card: Card): CardView => ({ ...card, shown_at: null, started: false });
 
@@ -20,14 +26,17 @@ function scrollBehavior(): ScrollBehavior {
 
 /**
  * The For you feed: a scroll-snapped column of cards, one per screen. An IntersectionObserver picks the
- * active card; each CardFrame ends its own card when it stops being active.
+ * active card; each CardFrame ends its own card when it stops being active. Arrow keys, the nav arrows
+ * and one wheel or trackpad gesture each move exactly one card.
  */
 export default function Feed() {
   const [views, setViews] = useState<CardView[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [moreFailed, setMoreFailed] = useState(false);
+  /** Shown under the last card when a top-up failed or brought nothing new; the top-up waits for Try again. */
+  const [tail, setTail] = useState<"error" | "empty" | null>(null);
   const [active, setActive] = useState(0);
   const fetching = useRef(false);
+  const known = useRef(new Set<number>());
   const list = useRef<HTMLDivElement>(null);
 
   // State changes happen in the promise callbacks, after the request returns.
@@ -36,16 +45,15 @@ export default function Feed() {
     fetching.current = true;
     nextCards(count)
       .then((cards) => {
-        setViews((prev) => {
-          const known = new Set(prev.map((v) => v.card_id));
-          return [...prev, ...cards.filter((c) => !known.has(c.card_id)).map(toView)];
-        });
+        const fresh = cards.filter((c) => !known.current.has(c.card_id));
+        fresh.forEach((c) => known.current.add(c.card_id));
+        if (fresh.length > 0) setViews((prev) => [...prev, ...fresh.map(toView)]);
         setStatus("ready");
-        setMoreFailed(false);
+        setTail(fresh.length > 0 ? null : "empty");
       })
       .catch(() => {
         setStatus((s) => (s === "ready" ? s : "error"));
-        setMoreFailed(true);
+        setTail("error");
       })
       .finally(() => {
         fetching.current = false;
@@ -58,14 +66,14 @@ export default function Feed() {
       load(FIRST_LOAD);
       return;
     }
-    if (status !== "ready" || moreFailed) return;
+    if (status !== "ready" || tail) return;
     const n = cardsToFetch(active, views.length);
     if (n > 0) load(n);
-  }, [status, active, views.length, moreFailed, load]);
+  }, [status, active, views.length, tail, load]);
 
   const retry = () => {
     if (status === "error") setStatus("loading");
-    else load(cardsToFetch(active, views.length) || 1);
+    setTail(null);
   };
 
   // The card that is at least 60% on screen is the active one; it is "shown" from then on.
@@ -113,6 +121,51 @@ export default function Feed() {
     return () => window.removeEventListener("keydown", onKey);
   }, [active, goTo]);
 
+  // One wheel or trackpad gesture moves one card, through the same goTo the arrows use.
+  const step = useRef((dir: number) => goTo(active + dir));
+  useEffect(() => {
+    step.current = (dir: number) => goTo(active + dir);
+  }, [active, goTo]);
+
+  const hasCards = views.length > 0;
+  useEffect(() => {
+    const root = list.current;
+    if (!root) return;
+    let acc = 0;
+    let locked = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return; // pinch-to-zoom
+      const dy = e.deltaMode === 1 ? e.deltaY * LINE_PX : e.deltaY;
+      if (Math.abs(e.deltaX) > Math.abs(dy)) return;
+      e.preventDefault();
+      // Every event pushes the unlock back: a gesture ends when the wheel goes quiet.
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        locked = false;
+        acc = 0;
+      }, WHEEL_LOCK_MS);
+      if (locked) return;
+      acc += dy;
+      if (Math.abs(acc) < WHEEL_STEP) return;
+      locked = true;
+      step.current(Math.sign(acc));
+      acc = 0;
+    };
+    root.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      root.removeEventListener("wheel", onWheel);
+      clearTimeout(timer);
+    };
+  }, [hasCards]);
+
+  // Closing or reloading the page ends the card on screen as moved_on.
+  useEffect(() => {
+    const onHide = () => flushLeave({ immediate: true });
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
+  }, []);
+
   const markStarted = useCallback((cardId: number) => {
     setViews((vs) => vs.map((v) => (v.card_id === cardId && !v.started ? { ...v, started: true } : v)));
   }, []);
@@ -121,15 +174,18 @@ export default function Feed() {
     setViews((vs) => vs.map((v) => (v.card_id === cardId && !v.ended ? { ...v, ended: true } : v)));
   }, []);
 
-  if (views.length === 0) {
+  const tailMessage =
+    tail === "empty" ? "No more puzzles right now" : tail === "error" ? "Couldn't reach the puzzle server" : null;
+
+  if (!hasCards) {
     return (
       <div className="flex h-full items-center justify-center">
-        {status === "error" ? (
-          <MessageCard title="Couldn't reach the puzzle server">
+        {status === "loading" || !tailMessage ? (
+          <MessageCard title="Loading puzzles…" />
+        ) : (
+          <MessageCard title={tailMessage}>
             <PillButton onClick={retry}>Try again</PillButton>
           </MessageCard>
-        ) : (
-          <MessageCard title="Loading puzzles…" />
         )}
       </div>
     );
@@ -137,24 +193,23 @@ export default function Feed() {
 
   return (
     <div className="relative h-full">
-      <div ref={list} className="h-full snap-y snap-mandatory overflow-y-auto">
+      <div ref={list} data-feed-scroller className="h-full snap-y snap-mandatory overflow-y-auto">
         {views.map((view, i) => (
           <section
             key={view.card_id}
             data-card-index={i}
             aria-current={i === active || undefined}
-            className="flex h-full snap-start snap-always items-center justify-center py-8"
+            className="flex h-full snap-start snap-always flex-col items-center justify-center gap-6 py-8"
           >
             <CardFrame view={view} active={i === active} onStart={markStarted} onEnded={markEnded} />
+            {tailMessage && i === views.length - 1 && (
+              <div role="status" className="flex items-center gap-4 rounded-bubble border-[2.5px] border-ink bg-wg py-2 pr-2 pl-5 shadow-bubble">
+                <p className="text-sm font-semibold">{tailMessage}</p>
+                <PillButton onClick={retry}>Try again</PillButton>
+              </div>
+            )}
           </section>
         ))}
-        {moreFailed && (
-          <section className="flex h-full snap-start snap-always items-center justify-center">
-            <MessageCard title="Couldn't reach the puzzle server">
-              <PillButton onClick={retry}>Try again</PillButton>
-            </MessageCard>
-          </section>
-        )}
       </div>
       <nav aria-label="Cards" className="absolute top-1/2 right-8 flex -translate-y-1/2 flex-col gap-3">
         <button

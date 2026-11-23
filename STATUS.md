@@ -41,16 +41,15 @@ Nothing. Task 5 is on branch `feat/feed-and-word-guess-screen`, awaiting review 
   bad `local_date` 422. A move with an error returns 200 and does not mark the card started.
 - Like and show-less happen once per card each (repeat returns 200, writes nothing), allowed after end.
 - Git rules (squash-merge, no Co-Authored-By): see docs/workflow.md
-- App name: Nybblets (wordmark, `<title>`, metadata description).
-- Visual design "Sticker", locked by Sia: tokens, pieces and screen states in docs/design.md. Gabarito is the
-  only font; lucide-react (ISC) for icons; light mode, laptop layout only; one motion moment (tile pop).
-- Sidebar shows Today's progress instead of a streak list: goal = games with a streak >= 3 days, progress =
-  how many of those were solved today. Task 5 renders zeros; Task 11 wires the data.
-- Stats tab gets an activity calendar in Task 12 (GitHub/LeetCode-style day blocks); /stats gains per-day solve counts.
-- The plan's "Stats" card button is labelled Level and opens a level popover. Order: Like, Give up, Level, Less.
-- Game registries on the client: `GAME_THEME` (lib/games.ts), `GAME_SCREENS` and `GAME_RESULTS`
-  (components/games/index.ts). Word ladder and Mini sudoku map to a ComingSoon screen until Tasks 7 and 10.
-- Each `CardFrame` owns its card's `/end` (completed, gave_up, moved_on) behind one guard, so at most one is sent.
+- App name: Nybblets · see docs/design.md.
+- "Sticker" visual design, Gabarito, lucide-react icons, one motion moment · see docs/design.md.
+- Sidebar shows Today's progress (games with a 3+ day streak solved today), not a streak list; Task 11
+  wires the data · see docs/design.md.
+- Stats tab gets a GitHub/LeetCode-style activity calendar in Task 12; /stats gains per-day solve counts.
+- The plan's "Stats" card button is labelled Level and opens a level popover · see docs/design.md.
+- Client game registries (GAME_THEME, GAME_SCREENS, GAME_RESULTS) · see web/CLAUDE.md.
+- One `/end` per card from CardFrame; leaving the feed or closing the page ends the active card;
+  one wheel gesture moves one card · see web/CLAUDE.md.
 
 ## Problems / blockers
 None.

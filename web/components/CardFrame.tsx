@@ -12,15 +12,16 @@ import {
   Heart,
   List,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { GAME_RESULTS, GAME_SCREENS } from "@/components/games";
 import { Chip, PillButton, RoundButton } from "@/components/ui";
+import { setPendingLeave } from "@/lib/activeCard";
 import { endCard, like, move, showLess } from "@/lib/api";
 import { elapsedSince, leaveBody } from "@/lib/feedLogic";
 import { formatTime } from "@/lib/format";
 import { GAME_THEME, MAX_LEVEL } from "@/lib/games";
-import type { CardView, EndIn, EndOut, EndReason } from "@/lib/types";
+import type { CardView, EndIn, EndOut, EndReason, MoveOut } from "@/lib/types";
 
 type EndBody = Omit<EndIn, "local_date">;
 type Outcome = { reason: EndReason; elapsed_ms: number; end: EndOut | null };
@@ -36,7 +37,8 @@ type Props = {
 
 /**
  * One card: header, the game screen, the button column and the result panel.
- * Every /end for the card goes through `finish`, which sends at most one.
+ * Every /end for the card goes through `finish`, which sends at most one, and only after any move in
+ * flight has landed (so a solve that lands is recorded as completed).
  */
 export default function CardFrame({ view, active, onStart, onEnded }: Props) {
   const id = view.card_id;
@@ -46,6 +48,9 @@ export default function CardFrame({ view, active, onStart, onEnded }: Props) {
 
   const endSent = useRef(view.ended);
   const started = useRef(view.started);
+  const pendingMove = useRef<Promise<MoveOut> | null>(null);
+  const finalResult = useRef<"solved" | "failed" | null>(view.result);
+  const latestView = useRef(view);
   const [ended, setEnded] = useState(view.ended);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [failedBody, setFailedBody] = useState<EndBody | null>(null);
@@ -67,17 +72,46 @@ export default function CardFrame({ view, active, onStart, onEnded }: Props) {
     [id],
   );
 
-  const finish = useCallback(
+  const start = useCallback(
     (body: EndBody) => {
+      setOutcome({ reason: body.reason, elapsed_ms: body.elapsed_ms, end: null });
+      void send(body);
+    },
+    [send],
+  );
+
+  /** End the card once. `immediate` skips waiting for a move in flight (the page is closing). */
+  const finish = useCallback(
+    (body: EndBody, immediate = false) => {
       if (endSent.current) return;
       endSent.current = true;
       setEnded(true);
-      setOutcome({ reason: body.reason, elapsed_ms: body.elapsed_ms, end: null });
       onEnded?.(id);
-      void send(body);
+      const inFlight = pendingMove.current;
+      if (!inFlight || immediate) {
+        start(body);
+        return;
+      }
+      void inFlight
+        .catch(() => null)
+        .then(() => start(finalResult.current ? { ...body, reason: "completed", started: true } : body));
     },
-    [id, onEnded, send],
+    [id, onEnded, start],
   );
+
+  useEffect(() => {
+    latestView.current = view;
+  });
+
+  // While this card is on screen and unfinished, leaving the feed (sidebar link, page closing) ends it.
+  useEffect(() => {
+    if (!active || ended) return;
+    return setPendingLeave((immediate) => {
+      const v = latestView.current;
+      const body = leaveBody({ ...v, started: v.started || started.current }, Date.now());
+      if (body) finish(body, immediate);
+    });
+  }, [active, ended, finish]);
 
   // Leaving an unfinished card ends it as "moved_on".
   const wasActive = useRef(active);
@@ -91,10 +125,18 @@ export default function CardFrame({ view, active, onStart, onEnded }: Props) {
 
   const handleMove = useCallback(
     async (m: object) => {
-      const out = await move(id, m);
+      const request = move(id, m);
+      pendingMove.current = request;
+      let out: MoveOut;
+      try {
+        out = await request;
+      } finally {
+        if (pendingMove.current === request) pendingMove.current = null;
+      }
       if (!out.error) setProgress(out.progress);
       if (out.solved || out.failed) {
-        setResult(out.solved ? "solved" : "failed");
+        finalResult.current = out.solved ? "solved" : "failed";
+        setResult(finalResult.current);
         finish({ reason: "completed", started: true, elapsed_ms: elapsedSince(view, Date.now()) });
       }
       return out;
@@ -210,6 +252,7 @@ function ResultPanel({ outcome, solved, failed, tally, revealed, failedLabel, on
 function LevelButton({ gameName, level }: { gameName: string; level: number }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const popoverId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -229,9 +272,15 @@ function LevelButton({ gameName, level }: { gameName: string; level: number }) {
 
   return (
     <div ref={box} className="relative">
-      <RoundButton icon={Gauge} label="Level" expanded={open} onClick={() => setOpen((o) => !o)} />
+      <RoundButton
+        icon={Gauge}
+        label="Level"
+        expanded={open}
+        controls={popoverId}
+        onClick={() => setOpen((o) => !o)}
+      />
       {open && (
-        <div role="dialog" aria-label="Level" className="bubble absolute top-0 left-full ml-3 w-max px-3.5 py-2.5">
+        <div id={popoverId} className="bubble absolute top-0 left-full ml-3 w-max px-3.5 py-2.5">
           <p className="text-[11px] text-muted">{gameName}</p>
           <p className="text-base font-extrabold">
             Level {level} of {MAX_LEVEL}

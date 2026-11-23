@@ -47,7 +47,7 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
   inactive = muted text. Today's progress at the bottom.
 - Tiles: 44px squares, 12px radius, letter 600 weight, shown uppercase.
   Scored tiles carry `data-mark` (hit, present, miss); typed and empty ones carry `data-state`.
-- Pastel per game: `GAME_THEME` in `web/lib/games.ts` (name and fill class).
+- Pastel per game: set in the game registries (see web/CLAUDE.md, "Games on the client").
 - Icons: lucide-react only.
 
 ## Screen states
@@ -63,7 +63,8 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
 4. **Level popover.** From the Level button, a `bubble` to its right: game name (muted 11px) over
    "Level N of 10" (800, 16px). Closes on a click outside or Escape.
 5. **Loading / error.** A `sticker` card with `wg` fill: "Loading puzzles…", or "Couldn't reach the
-   puzzle server" with a "Try again" pill (`press`, rounded-full).
+   puzzle server" with a "Try again" pill (`press`, rounded-full). When a top-up fails or brings no new
+   cards, a small `wg` bubble under the last card says so ("No more puzzles right now") with Try again.
 6. **Games and Stats tabs.** Heading plus one muted line "Coming soon" until Tasks 11 and 12.
 
 ## Today's progress (sidebar)

@@ -8,10 +8,11 @@ type RoundButtonProps = {
   pressed?: boolean;
   disabled?: boolean;
   expanded?: boolean;
+  controls?: string;
 };
 
 /** 42px sticker circle with a label underneath. `disabled` only looks disabled; the handler decides. */
-export function RoundButton({ icon: Icon, label, onClick, pressed, disabled, expanded }: RoundButtonProps) {
+export function RoundButton({ icon: Icon, label, onClick, pressed, disabled, expanded, controls }: RoundButtonProps) {
   return (
     <div className="flex flex-col items-center gap-1">
       <button
@@ -20,6 +21,7 @@ export function RoundButton({ icon: Icon, label, onClick, pressed, disabled, exp
         aria-pressed={pressed}
         aria-disabled={disabled || undefined}
         aria-expanded={expanded}
+        aria-controls={controls}
         onClick={onClick}
         className="press flex size-[42px] items-center justify-center rounded-full aria-disabled:cursor-default aria-disabled:opacity-40"
       >

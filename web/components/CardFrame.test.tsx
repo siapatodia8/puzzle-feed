@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import CardFrame from "@/components/CardFrame";
 import * as api from "@/lib/api";
-import { makeView } from "@/lib/testCards";
+import { makeView } from "@/test/fixtures/cards";
 import type { EndOut } from "@/lib/types";
 
 vi.mock("@/lib/api", () => ({
@@ -132,4 +132,66 @@ test("Give up on an ended card does nothing", async () => {
   await userEvent.click(button);
   await userEvent.click(button);
   expect(api.endCard).toHaveBeenCalledTimes(1);
+});
+
+test("a card you moved on from shows its result when you come back, and stays read-only", async () => {
+  const { rerender } = render(<CardFrame view={makeView()} active />);
+  await act(async () => rerender(<CardFrame view={makeView()} active={false} />));
+  await act(async () => rerender(<CardFrame view={makeView()} active />));
+  expect(await screen.findByText("Moved on")).toBeInTheDocument();
+  expect(screen.getByText("The word was")).toBeInTheDocument();
+  expect(screen.getByText("CRANE")).toBeInTheDocument();
+  await userEvent.keyboard("crane{Enter}");
+  expect(api.move).not.toHaveBeenCalled();
+});
+
+test("an end waits for a move in flight, so a solve that lands is recorded as completed", async () => {
+  let resolveMove: (out: Awaited<ReturnType<typeof api.move>>) => void = () => {};
+  vi.mocked(api.move).mockImplementation(() => new Promise((resolve) => (resolveMove = resolve)));
+  render(<CardFrame view={makeView()} active />);
+  await userEvent.keyboard("crane{Enter}");
+  await userEvent.click(screen.getByRole("button", { name: "Give up" }));
+  expect(api.endCard).not.toHaveBeenCalled();
+  await act(async () =>
+    resolveMove({
+      progress: { guesses: [{ word: "crane", marks: ["hit", "hit", "hit", "hit", "hit"] }] },
+      feedback: {},
+      solved: true,
+      failed: false,
+      error: null,
+    }),
+  );
+  expect(api.endCard).toHaveBeenCalledTimes(1);
+  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "completed", started: true }));
+  expect(await screen.findByText("Solved")).toBeInTheDocument();
+});
+
+test("an end after a move that didn't finish the puzzle keeps its own reason", async () => {
+  let resolveMove: (out: Awaited<ReturnType<typeof api.move>>) => void = () => {};
+  vi.mocked(api.move).mockImplementation(() => new Promise((resolve) => (resolveMove = resolve)));
+  render(<CardFrame view={makeView()} active />);
+  await userEvent.keyboard("crane{Enter}");
+  await userEvent.click(screen.getByRole("button", { name: "Give up" }));
+  await act(async () =>
+    resolveMove({
+      progress: { guesses: [{ word: "crane", marks: ["miss", "miss", "miss", "miss", "miss"] }] },
+      feedback: {},
+      solved: false,
+      failed: false,
+      error: null,
+    }),
+  );
+  expect(api.endCard).toHaveBeenCalledTimes(1);
+  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "gave_up" }));
+});
+
+test("the Level button controls its popover", async () => {
+  render(<CardFrame view={makeView({ level: 3 })} active />);
+  const button = screen.getByRole("button", { name: "Level" });
+  expect(button).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(button);
+  expect(button).toHaveAttribute("aria-expanded", "true");
+  const popover = document.getElementById(button.getAttribute("aria-controls")!);
+  expect(popover).toHaveTextContent("Level 3 of 10");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

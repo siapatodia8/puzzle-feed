@@ -34,6 +34,11 @@ test("posts add local_date to the body", async () => {
   ]);
 });
 
+test("endCard survives the page closing (keepalive)", async () => {
+  await endCard(7, { reason: "moved_on", started: false, elapsed_ms: 0 });
+  expect(fetchMock.mock.calls[0][1]).toMatchObject({ keepalive: true });
+});
+
 test("a failed response throws", async () => {
   fetchMock.mockImplementation(async () => new Response("nope", { status: 500 }));
   await expect(nextCards(1)).rejects.toThrow();

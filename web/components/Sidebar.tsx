@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import TodayProgress from "@/components/TodayProgress";
+import { flushLeave } from "@/lib/activeCard";
 
 const TABS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/", label: "For you", icon: House },
@@ -26,6 +27,10 @@ export default function Sidebar() {
                 key={href}
                 href={href}
                 aria-current={current ? "page" : undefined}
+                onClick={() => {
+                  // Leaving the feed ends the card on screen, like scrolling past it would.
+                  if (pathname === "/" && href !== "/") flushLeave();
+                }}
                 className={`flex items-center gap-2.5 rounded-full px-3 py-2 text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                   current ? "bg-ink font-semibold text-page" : "font-medium text-muted hover:text-ink"
                 }`}
