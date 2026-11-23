@@ -1,0 +1,9 @@
+.venv/
+node_modules/
+.next/
+*.db
+.superpowers/
+.env*
+__pycache__/
+.pytest_cache/
+web/AGENTS.md

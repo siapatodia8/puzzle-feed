@@ -1,0 +1,43 @@
+# api/ (FastAPI + SQLModel)
+
+FastAPI owns all game and engine logic. The frontend never decides anything.
+
+## Commands (run in api/)
+- `uv sync` install; `uv run pytest -v` all tests; `uv run pytest tests/test_x.py -v` one file
+- Dev server alone: `.venv/bin/uvicorn app.main:app --reload --port 8000`
+- Add deps with `uv add` / `uv add --dev`; commit `pyproject.toml` and `uv.lock`.
+
+## Layout (planned; files appear as tasks land)
+```
+app/main.py            FastAPI app (lifespan calls init_db), includes routers
+app/db.py              make_engine(url), engine from DATABASE_URL, get_session, init_db, get_rng
+app/models.py          SQLModel tables: Puzzle, Card, Event, GameState
+app/schemas.py         request/response models
+app/words.py           tiered word lists
+app/games/             base.py (Game protocol), __init__.py (GAMES registry), one file per game
+app/engine/            signals.py, difficulty.py, picker.py, streaks.py, elo.py (stretch)
+app/services.py        serve_cards, apply_move, end_card, react
+app/routes/            feed.py, cards.py, games.py, stats.py
+data/words/            tier1-3, allowed, blocklist .txt
+scripts/build_wordlists.py
+tests/                 conftest.py + test_*.py
+```
+
+## Rules
+- Game logic and the engine are plain Python modules with no web code. Pure engine functions
+  take plain values, not database rows.
+- Services depend on the `Game` protocol, an injected session and an injected rng, not on
+  concrete games or a global database.
+- SQLModel only: no raw `sqlite3`, no SQLite-only SQL. Timestamps in UTC.
+- Database address comes from `DATABASE_URL` (default `sqlite:///./puzzle_feed.db`).
+
+## Tests
+- Fixtures in `tests/conftest.py`: `client` (TestClient with `get_session` and `get_rng`
+  overridden; rng is `random.Random(42)`) and `session`. Both run on an in-memory engine
+  (`sqlite://`, StaticPool), so tests never create a `.db` file. Check with `ls *.db`.
+- The app lifespan runs `init_db(db.engine)`; the fixtures patch `db.engine` to the in-memory one.
+- TDD loop: write the test, run it and see it fail for the right reason, implement, run it
+  green, then the full suite, then commit. Output must be warning-free.
+
+## Conventions added by later tasks
+The `Game` protocol and `GAMES` registry arrive in Task 3. Add their conventions here then.

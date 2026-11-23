@@ -1,0 +1,10 @@
+{
+  "name": "puzzle-feed",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n web,api \"npm --prefix web run dev\" \"cd api && .venv/bin/uvicorn app.main:app --reload --port 8000\""
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7"
+  }
+}
