@@ -20,6 +20,7 @@ FastAPI + SQLModel + SQLite backend in `api/`.
 | docs/build-log.md | rarely | finished tasks and how they work |
 | api/CLAUDE.md | backend work | layout, fixtures, backend rules |
 | web/CLAUDE.md | frontend work | layout, key handling, frontend rules |
+| docs/design.md | frontend work | visual design tokens and screen states |
 | docs/superpowers/specs/2026-11-23-puzzle-feed-design.md | design questions | the spec |
 | docs/superpowers/plans/2026-11-23-puzzle-feed.md | task details | the plan |
 

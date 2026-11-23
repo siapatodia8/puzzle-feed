@@ -1,14 +1,14 @@
 # Status
 
-Last updated: 2026-11-23 · Task 4 implementer
+Last updated: 2026-11-23 · Task 5 implementer
 
 ## Next
-Task 5: Frontend shell, feed and word guess screen · Next step: grill-me with Sia, then Step 1
+Task 6: Word ladder game logic · Next step: grill-me with Sia, then Step 1
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## In progress
-Nothing. Task 4 is on branch `feat/card-api`, awaiting review and PR. Task 3 is merged (PR #3, squash be4561d).
+Nothing. Task 5 is on branch `feat/feed-and-word-guess-screen`, awaiting review and PR. Task 4 is merged (PR #4).
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -41,6 +41,16 @@ Nothing. Task 4 is on branch `feat/card-api`, awaiting review and PR. Task 3 is 
   bad `local_date` 422. A move with an error returns 200 and does not mark the card started.
 - Like and show-less happen once per card each (repeat returns 200, writes nothing), allowed after end.
 - Git rules (squash-merge, no Co-Authored-By): see docs/workflow.md
+- App name: Nybblets (wordmark, `<title>`, metadata description).
+- Visual design "Sticker", locked by Sia: tokens, pieces and screen states in docs/design.md. Gabarito is the
+  only font; lucide-react (ISC) for icons; light mode, laptop layout only; one motion moment (tile pop).
+- Sidebar shows Today's progress instead of a streak list: goal = games with a streak >= 3 days, progress =
+  how many of those were solved today. Task 5 renders zeros; Task 11 wires the data.
+- Stats tab gets an activity calendar in Task 12 (GitHub/LeetCode-style day blocks); /stats gains per-day solve counts.
+- The plan's "Stats" card button is labelled Level and opens a level popover. Order: Like, Give up, Level, Less.
+- Game registries on the client: `GAME_THEME` (lib/games.ts), `GAME_SCREENS` and `GAME_RESULTS`
+  (components/games/index.ts). Word ladder and Mini sudoku map to a ComingSoon screen until Tasks 7 and 10.
+- Each `CardFrame` owns its card's `/end` (completed, gave_up, moved_on) behind one guard, so at most one is sent.
 
 ## Problems / blockers
 None.

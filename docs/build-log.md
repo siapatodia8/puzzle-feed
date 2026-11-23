@@ -21,8 +21,14 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   from the level's tiers minus plural and -ed forms (a suffix heuristic); every allowed word is a valid guess.
   `WordGuess` implements the `Game` protocol in `app/games/base.py` and is registered in `GAMES`.
 
-- [x] Task 4: Data model and card API (word guess only) · `feat/card-api` · tests: 45 passing in api (16 new, cards)
+- [x] Task 4: Data model and card API (word guess only) · `feat/card-api` · merged via PR #4 (squash 4a1c894) · tests: 45 passing in api (16 new, cards)
   How it works: The card row is the source of truth. Each card stores its progress, mistakes and result, and
   the first `/end` freezes the outcome on the card (`ended`, `signal`, levels) and writes one event. A repeat
   `/end` just reads that back, so it returns the same body and writes nothing. Services raise small domain
   errors and the routes map them to 404 or 409; the solution never appears in a response schema.
+
+- [x] Task 5: Frontend shell, feed and word guess screen · `feat/feed-and-word-guess-screen` · tests: 42 passing in web (41 new)
+  How it works: The feed is a scroll-snapped list, one card per screen, and an IntersectionObserver (60%)
+  decides which card is active; the active card's game listens for keys. Each card sends exactly one `/end`
+  (solved or failed, Give up, or scrolling away), guarded on the client; the server makes repeats harmless
+  anyway. The "Sticker" look lives in Tailwind theme tokens (docs/design.md).
