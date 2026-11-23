@@ -9,7 +9,7 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   on startup through FastAPI's lifespan, and tests swap in an in-memory database and a seeded
   `Random(42)` through dependency overrides.
 
-- [x] Task 2: Word lists · `feat/word-lists` · tests: 6 passing (words)
+- [x] Task 2: Word lists · `feat/word-lists` · tests: 8 passing (words)
   How it works: SCOWL sizes are commonness ranks, so the tiers are just size buckets (tier1 = 10+20,
   tier2 = 35, tier3 = 40+50) and each word is kept only in its lowest bucket. `allowed.txt` holds every
   word up to size 70, so any answer is also a valid guess. `scripts/build_wordlists.py` filters to 3-6
