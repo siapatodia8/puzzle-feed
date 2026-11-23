@@ -1,7 +1,12 @@
-from sqlmodel import select
+import random
 
+from sqlmodel import Session, select
+
+from app.db import init_db, make_engine
 from app.games import GAMES
+from app.schemas import EndIn
 from app.models import Card, Event, GameState, Puzzle
+from app import services
 
 DATE = "2026-12-01"
 
@@ -32,12 +37,13 @@ def _end_events(session, card_id):
 
 
 def test_feed_next_returns_cards(client):
-    cards = _feed(client)
+    response = client.get(f"/feed/next?count=2&local_date={DATE}")
+    cards = response.json()
     assert len(cards) == 2
     for card in cards:
         assert card["game"] == "word_guess"
         assert card["level"] == 1
-    assert "answer" not in client.get(f"/feed/next?count=2&local_date={DATE}").text
+    assert "answer" not in response.text
 
 
 def test_move_scores_guess(client):
@@ -138,10 +144,20 @@ def test_bad_local_date_422(client):
     card_id = _feed(client, 1)[0]["card_id"]
     bad = {"move": {"guess": "tree"}, "local_date": "nope"}
     assert client.post(f"/cards/{card_id}/move", json=bad).status_code == 422
+    end = {"reason": "moved_on", "started": True, "elapsed_ms": 1, "local_date": "nope"}
+    assert client.post(f"/cards/{card_id}/end", json=end).status_code == 422
+    assert client.post(f"/cards/{card_id}/like", json={"local_date": "nope"}).status_code == 422
+    assert client.post(f"/cards/{card_id}/show-less", json={"local_date": "nope"}).status_code == 422
+
+
+def test_negative_elapsed_422(client):
+    card_id = _feed(client, 1)[0]["card_id"]
+    assert _end(client, card_id, elapsed_ms=-1).status_code == 422
 
 
 def test_answers_not_repeated(client, session):
-    ids = [c["card_id"] for c in _feed(client, 2)]
+    # Two requests, each with a fresh Random(42): only `exclude` keeps the answers apart.
+    ids = [_feed(client, 1)[0]["card_id"] for _ in range(2)]
     assert _answer(session, ids[0]) != _answer(session, ids[1])
 
 
@@ -159,3 +175,38 @@ def test_game_state_seeded(client, session):
         state = session.get(GameState, game_id)
         assert state is not None
         assert state.level == 1
+
+
+def _two_sessions(tmp_path, client):
+    """Two sessions on one temp-file database, each with the card already loaded (stale view)."""
+    engine = make_engine(f"sqlite:///{tmp_path}/race.db")
+    init_db(engine)
+    with Session(engine) as setup:
+        cards = services.serve_cards(setup, random.Random(1), 1, "feed", DATE)
+    a, b = Session(engine), Session(engine)
+    # Keep references: the identity map is weak, and a dropped card would be re-read fresh.
+    loaded = [s.get(Card, cards[0].card_id) for s in (a, b)]
+    return engine, a, b, cards[0].card_id, loaded
+
+
+def test_concurrent_end_counts_once(tmp_path, client):
+    engine, a, b, card_id, _loaded = _two_sessions(tmp_path, client)
+    body = EndIn(reason="moved_on", started=True, elapsed_ms=10, local_date=DATE)
+    first = services.end_card(a, card_id, body)
+    second = services.end_card(b, card_id, body)
+    assert first == second
+    with Session(engine) as check:
+        events = check.exec(select(Event).where(Event.card_id == card_id)).all()
+    assert [e.type for e in events] == ["end"]
+    a.close(); b.close(); engine.dispose()
+
+
+def test_concurrent_like_and_show_less_count_once(tmp_path, client):
+    engine, a, b, card_id, _loaded = _two_sessions(tmp_path, client)
+    for kind in ("like", "show_less"):
+        services.react(a, card_id, kind, DATE)
+        services.react(b, card_id, kind, DATE)
+    with Session(engine) as check:
+        types = sorted(e.type for e in check.exec(select(Event).where(Event.card_id == card_id)).all())
+    assert types == ["like", "show_less"]
+    a.close(); b.close(); engine.dispose()

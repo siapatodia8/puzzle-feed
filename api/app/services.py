@@ -3,6 +3,7 @@
 import random
 from typing import Literal
 
+from sqlalchemy import update
 from sqlmodel import Session, select
 
 from app.games import GAMES
@@ -55,7 +56,7 @@ def serve_cards(session: Session, rng: random.Random, count: int, source: str,
     cards = []
     for _ in range(count):
         exclude = set(session.exec(
-            select(Puzzle.answer_key).where(Puzzle.game == game_id, Puzzle.answer_key != None)  # noqa: E711
+            select(Puzzle.answer_key).where(Puzzle.game == game_id, Puzzle.answer_key.is_not(None))
         ).all())
         made = impl.generate(level, rng, exclude)
         puzzle = Puzzle(game=game_id, level=level, public=made.public,
@@ -104,24 +105,30 @@ def end_card(session: Session, card_id: int, body: EndIn) -> EndOut:
     if body.reason == "completed" and card.result is None:
         raise CardNotFinished(card_id)
     level = _state(session, puzzle.game).level  # Task 8 changes level and sets the signal
-    card.ended = True
-    card.signal = None
-    card.level_before = card.level_after = level
-    session.add(Event(card_id=card.id, game=puzzle.game, type="end", elapsed_ms=body.elapsed_ms,
+    # Claim the end atomically: only one of several in-flight requests can flip ended False -> True.
+    claimed = session.execute(
+        update(Card).where(Card.id == card_id, Card.ended.is_(False))
+        .values(ended=True, signal=None, level_before=level, level_after=level)
+    )
+    if claimed.rowcount == 0:  # another request ended it first: read its outcome back
+        session.rollback()
+        session.refresh(card)
+        return _end_out(card, puzzle)
+    session.add(Event(card_id=card_id, game=puzzle.game, type="end", elapsed_ms=body.elapsed_ms,
                       mistakes=card.mistakes, local_date=body.local_date))
     session.commit()
+    session.refresh(card)
     return _end_out(card, puzzle)
 
 
 def react(session: Session, card_id: int, kind: Literal["like", "show_less"], local_date: str) -> None:
     card = _card(session, card_id)
     puzzle = session.get(Puzzle, card.puzzle_id)
-    already = session.exec(
-        select(Event).where(Event.card_id == card.id, Event.type == kind)
-    ).first()
-    if already:
+    flag = Card.liked if kind == "like" else Card.showed_less
+    # Claim the reaction atomically so two requests in flight write one event.
+    claimed = session.execute(update(Card).where(Card.id == card_id, flag.is_(False)).values({flag.key: True}))
+    if claimed.rowcount == 0:
+        session.rollback()
         return
-    if kind == "like":
-        card.liked = True
-    session.add(Event(card_id=card.id, game=puzzle.game, type=kind, local_date=local_date))
+    session.add(Event(card_id=card_id, game=puzzle.game, type=kind, local_date=local_date))
     session.commit()

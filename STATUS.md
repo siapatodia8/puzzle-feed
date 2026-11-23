@@ -35,13 +35,12 @@ Nothing. Task 4 is on branch `feat/card-api`, awaiting review and PR. Task 3 is 
 - Word guess error strings: "Use {length} letters", "Letters only", "Not in word list", "Game over" (a move after
   solved/failed). Check order: game over, letters only, length, word list.
 - Word guess reuses answers when `exclude` covers the whole pool, rather than failing.
-- No `Co-Authored-By` lines in commit messages (Sia's standing rule).
 - Moves are not events (move details live on `Card.progress`); only end, like and show-less are events.
 - End event type is `"end"` until Task 8 replaces it with the engine signal. Added `Card.mistakes`.
 - Card routes: unknown card 404; move on an ended card 409; `/end` "completed" before solving 409;
   bad `local_date` 422. A move with an error returns 200 and does not mark the card started.
 - Like and show-less happen once per card each (repeat returns 200, writes nothing), allowed after end.
-- PRs are merged with squash and merge, then the branch is deleted (see docs/workflow.md).
+- Git rules (squash-merge, no Co-Authored-By): see docs/workflow.md
 
 ## Problems / blockers
 None.

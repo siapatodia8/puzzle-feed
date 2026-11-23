@@ -32,6 +32,7 @@ class Card(SQLModel, table=True):
     started: bool = False
     ended: bool = False
     liked: bool = False
+    showed_less: bool = False
     mistakes: int = 0
     signal: str | None = None
     level_before: int | None = None

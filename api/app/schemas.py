@@ -36,7 +36,7 @@ class MoveOut(BaseModel):
 class EndIn(BaseModel):
     reason: Literal["completed", "gave_up", "moved_on"]
     started: bool
-    elapsed_ms: int
+    elapsed_ms: int = Field(ge=0)
     local_date: str = Field(pattern=LOCAL_DATE_PATTERN)
 
 
