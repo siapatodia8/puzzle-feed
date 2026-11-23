@@ -1,14 +1,14 @@
 # Status
 
-Last updated: 2026-11-23 · Task 3 implementer
+Last updated: 2026-11-23 · Task 4 implementer
 
 ## Next
-Task 4: Data model and card API · Next step: grill-me with Sia, then Step 1
+Task 5: Frontend shell, feed and word guess screen · Next step: grill-me with Sia, then Step 1
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## In progress
-Nothing. Task 3 is on branch `feat/word-guess-logic`, awaiting review and PR. Task 2 is merged (PR #2, squash).
+Nothing. Task 4 is on branch `feat/card-api`, awaiting review and PR. Task 3 is merged (PR #3, squash be4561d).
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -35,7 +35,12 @@ Nothing. Task 3 is on branch `feat/word-guess-logic`, awaiting review and PR. Ta
 - Word guess error strings: "Use {length} letters", "Letters only", "Not in word list", "Game over" (a move after
   solved/failed). Check order: game over, letters only, length, word list.
 - Word guess reuses answers when `exclude` covers the whole pool, rather than failing.
-- No `Co-Authored-By` lines in commit messages (Sia's standing rule).
+- Moves are not events (move details live on `Card.progress`); only end, like and show-less are events.
+- End event type is `"end"` until Task 8 replaces it with the engine signal. Added `Card.mistakes`.
+- Card routes: unknown card 404; move on an ended card 409; `/end` "completed" before solving 409;
+  bad `local_date` 422. A move with an error returns 200 and does not mark the card started.
+- Like and show-less happen once per card each (repeat returns 200, writes nothing), allowed after end.
+- Git rules (squash-merge, no Co-Authored-By): see docs/workflow.md
 
 ## Problems / blockers
 None.

@@ -15,8 +15,14 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   word up to size 70, so any answer is also a valid guess. `scripts/build_wordlists.py` filters to 3-6
   letter American words and drops `blocklist.txt`; `app/words.py` loads the files once and serves them.
 
-- [x] Task 3: Word guess game logic · `feat/word-guess-logic` · tests: 20 passing (word guess)
+- [x] Task 3: Word guess game logic · `feat/word-guess-logic` · merged via PR #3 (squash be4561d) · tests: 20 passing (word guess)
   How it works: `score_guess` makes two passes. First it marks exact hits, so a repeated letter can't be
   counted twice; then it hands out "present" only from the answer's leftover letter counts. Answers come
   from the level's tiers minus plural and -ed forms (a suffix heuristic); every allowed word is a valid guess.
   `WordGuess` implements the `Game` protocol in `app/games/base.py` and is registered in `GAMES`.
+
+- [x] Task 4: Data model and card API (word guess only) · `feat/card-api` · tests: 45 passing in api (16 new, cards)
+  How it works: The card row is the source of truth. Each card stores its progress, mistakes and result, and
+  the first `/end` freezes the outcome on the card (`ended`, `signal`, levels) and writes one event. A repeat
+  `/end` just reads that back, so it returns the same body and writes nothing. Services raise small domain
+  errors and the routes map them to 404 or 409; the solution never appears in a response schema.

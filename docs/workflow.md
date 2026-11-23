@@ -25,7 +25,9 @@ Implementers don't need this file. They work from their task brief.
 - Remote: `git@github-personal:siapatodia8/puzzle-feed.git`.
 - One PR per task. The active `gh` account is the work one, so open PRs with
   `GH_TOKEN=$(gh auth token --user siapatodia8) gh pr create ...`.
-- Sia merges after the review passes and CI is green.
+- Sia merges after the review passes and CI is green. Merge with **squash and merge** (one commit on
+  main, clean message), then delete the branch; never another method without asking Sia.
+- Commits never carry a `Co-Authored-By` line.
 - Parallel work goes in git worktrees (Task 9 may run alongside Tasks 6-8).
 
 ## CI
