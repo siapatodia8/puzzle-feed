@@ -30,8 +30,6 @@ tests/                 conftest.py + test_*.py
   concrete games or a global database.
 - SQLModel only: no raw `sqlite3`, no SQLite-only SQL. Timestamps in UTC.
 - Database address comes from `DATABASE_URL` (default `sqlite:///./puzzle_feed.db`).
-- Answers never appear in any response before the puzzle is over.
-- JSON fields are snake_case.
 
 ## Tests
 - Fixtures in `tests/conftest.py`: `client` (TestClient with `get_session` and `get_rng`

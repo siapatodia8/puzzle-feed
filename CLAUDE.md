@@ -40,7 +40,7 @@ Agreed changes to the plan live under Decisions in STATUS.md and override the pl
 - Dev (both apps): `npm run dev` -> http://localhost:3000
 - API tests: `cd api && uv run pytest -v`
 - Web tests: `npm --prefix web test`
-- Install API deps: `cd api && uv sync`; web deps: `npm --prefix web ci`
+- Install: `npm install` (repo root, for `npm run dev`), `cd api && uv sync`, `npm --prefix web ci`
 
 ## Config
 - `DATABASE_URL`: database address, default `sqlite:///./puzzle_feed.db` (relative to `api/`).

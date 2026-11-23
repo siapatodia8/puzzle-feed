@@ -12,8 +12,7 @@ Next.js 16 differs from older versions: check `node_modules/next/dist/docs/` bef
 - The browser calls `/api/*`; `next.config.ts` rewrites it to FastAPI on :8000. No CORS.
 - Feed and game screens are client components (`"use client"`). The three tabs are routes
   sharing one layout (the sidebar).
-- Tailwind for styling. The app's own colors; nothing that looks like Wordle.
-- JSON fields are snake_case, in `lib/types.ts` too.
+- Tailwind for styling. Colors and naming rules: see CLAUDE.md.
 - Tests: Vitest + React Testing Library, next to the code (`*.test.ts(x)`), TDD every task.
   Pure feed rules live in `lib/feedLogic.ts` so they test without a DOM.
 
