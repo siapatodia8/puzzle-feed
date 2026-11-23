@@ -16,7 +16,8 @@ def engine(monkeypatch):
     # The app lifespan runs init_db(db.engine); point it at the in-memory engine, never a file.
     monkeypatch.setattr(db, "engine", engine)
     init_db(engine)
-    return engine
+    yield engine
+    engine.dispose()
 
 
 @pytest.fixture

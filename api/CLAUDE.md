@@ -31,6 +31,9 @@ tests/                 conftest.py + test_*.py
 - SQLModel only: no raw `sqlite3`, no SQLite-only SQL. Timestamps in UTC.
 - Word lists: `app/words.py` reads `data/words/*.txt`, which `scripts/build_wordlists.py` generates (see
   `data/words/README`); don't hand-edit them except `blocklist.txt`.
+- Routes are thin: parse, call a service in `app/services.py`, return a schema, map domain errors to HTTP codes.
+  Services take an injected session and rng and never raise `HTTPException`.
+- Never put a puzzle's `solution` or `answer_key` in any response schema.
 - Database address comes from `DATABASE_URL` (default `sqlite:///./puzzle_feed.db`).
 
 ## Tests
