@@ -37,6 +37,11 @@ def test_score_extra_copy_is_miss():
     assert score_guess("lolly", "hello") == ["miss", "present", "hit", "hit", "miss"]
 
 
+def test_score_length_mismatch_raises():
+    with pytest.raises(ValueError):
+        score_guess("cran", "crane")
+
+
 def test_generate_respects_level():
     exclude = set(words(6, 1)[:500])
     gen = WordGuess().generate(7, random.Random(3), exclude)
@@ -65,6 +70,24 @@ def test_invalid_guess_rejected():
         assert result.solved is False and result.failed is False
         assert result.feedback == {}
     assert progress == before
+
+
+def test_non_string_guess_rejected():
+    # Level 1 is 4 letters, so str(None) == "none" and str(True) == "true" would pass as words.
+    game, gen, progress = make(level=1)
+    for move in ({"guess": None}, {"guess": True}, {"guess": 12345}, {}):
+        result = game.apply_move(gen.public, gen.solution, progress, move)
+        assert result.error == "Letters only", move
+        assert result.progress == {"guesses": []}
+        assert result.mistake is False
+        assert result.feedback == {}
+
+
+def test_feedback_not_linked_to_progress():
+    game, gen, progress = make()
+    result = game.apply_move(gen.public, gen.solution, progress, {"guess": "crane"})
+    assert result.feedback["marks"] == result.progress["guesses"][-1]["marks"]
+    assert result.feedback["marks"] is not result.progress["guesses"][-1]["marks"]
 
 
 def test_error_strings():
@@ -110,6 +133,20 @@ def test_move_after_end_rejected():
     assert result.error == "Game over"
     assert result.progress == done
     assert result.mistake is False and result.solved is False and result.failed is False
+
+
+def test_move_after_fail_rejected():
+    game, gen, progress = make()
+    answer = gen.solution["answer"]
+    guesses = wrong_words(answer, gen.public["max_guesses"] + 1)
+    for guess in guesses[:-1]:
+        result = game.apply_move(gen.public, gen.solution, progress, {"guess": guess})
+        progress = result.progress
+    assert result.failed is True
+    after = game.apply_move(gen.public, gen.solution, progress, {"guess": guesses[-1]})
+    assert after.error == "Game over"
+    assert after.progress == progress
+    assert after.mistake is False and after.solved is False and after.failed is False
 
 
 def test_guess_normalized():

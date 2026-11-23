@@ -43,6 +43,6 @@ tests/                 conftest.py + test_*.py
 
 ## Conventions added by later tasks
 - Every game implements the `Game` protocol in `app/games/base.py` and registers in `GAMES`
-  (`app/games/__init__.py`). A new game is a registry entry plus a screen, no engine edits.
+  (`app/games/__init__.py`).
 - Game modules are pure: no FastAPI or SQLModel imports.
 - Answers live only in `solution` (and `answer_key`): never in `public`, nor in `progress`/`feedback` before the end.

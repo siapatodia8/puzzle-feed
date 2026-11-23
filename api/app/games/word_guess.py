@@ -19,6 +19,8 @@ LEVELS: dict[int, tuple[int, int, int]] = {
 
 def score_guess(guess: str, answer: str) -> list[Mark]:
     """Two passes: exact hits first, then "present" only from the answer's unused letters."""
+    if len(guess) != len(answer):
+        raise ValueError(f"guess and answer lengths differ: {len(guess)} != {len(answer)}")
     marks: list[Mark] = ["miss"] * len(guess)
     left = Counter(a for g, a in zip(guess, answer) if g != a)
     for i, (g, a) in enumerate(zip(guess, answer)):
@@ -76,7 +78,9 @@ class WordGuess:
         return {"guesses": []}
 
     def apply_move(self, public: dict, solution: dict, progress: dict, move: dict) -> MoveResult:
-        guess = str(move.get("guess", "")).strip().lower()
+        raw = move.get("guess")
+        # A missing or non-string guess becomes "" so it fails the "Letters only" check.
+        guess = raw.strip().lower() if isinstance(raw, str) else ""
         error = self._check(public, solution, progress, guess)
         if error:
             return MoveResult(progress=progress, feedback={}, solved=False, failed=False,
@@ -86,7 +90,7 @@ class WordGuess:
         solved = guess == solution["answer"]
         return MoveResult(
             progress={"guesses": guesses},
-            feedback={"marks": marks},
+            feedback={"marks": list(marks)},
             solved=solved,
             failed=not solved and len(guesses) >= public["max_guesses"],
             mistake=False,  # a wrong word is normal play; guesses are counted in solve_stats
