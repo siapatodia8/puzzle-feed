@@ -2010,7 +2010,6 @@ bolero
 boles
 bolide
 boll
-bollix
 bolls
 bolo
 bolos
@@ -2041,9 +2040,6 @@ bongs
 bonier
 boning
 bonito
-bonk
-bonked
-bonks
 bonne
 bonnet
 bonny
@@ -2054,9 +2050,6 @@ bony
 bonze
 bonzer
 boo
-boob
-boobed
-boobs
 booby
 boodle
 booed
@@ -2436,7 +2429,6 @@ buffs
 bug
 bugeye
 bugged
-bugger
 buggy
 bugle
 bugled
@@ -7321,10 +7313,6 @@ gawky
 gawp
 gawped
 gawps
-gay
-gayer
-gayest
-gays
 gaze
 gazebo
 gazed
@@ -8068,7 +8056,6 @@ gypped
 gypper
 gyps
 gypsum
-gypsy
 gyral
 gyrate
 gyre
@@ -11762,8 +11749,6 @@ morgue
 morion
 morn
 morns
-moron
-morons
 morose
 morphs
 morris
@@ -12243,14 +12228,11 @@ ninon
 ninth
 ninths
 niobic
-nip
 nipa
 nipas
-nipped
 nipper
 nipple
 nippy
-nips
 nisei
 nisi
 nisus
@@ -13238,7 +13220,6 @@ pecan
 pecans
 peck
 pecked
-pecker
 pecks
 pecs
 pecten
@@ -13307,7 +13288,6 @@ pended
 pends
 peng
 penile
-penis
 penman
 penmen
 penna
@@ -16229,9 +16209,7 @@ shaduf
 shady
 shaft
 shafts
-shag
 shaggy
-shags
 shah
 shahs
 shake
@@ -17398,9 +17376,6 @@ spumed
 spumes
 spumy
 spun
-spunk
-spunks
-spunky
 spur
 spurge
 spurn
@@ -18877,7 +18852,6 @@ tosh
 toshes
 toss
 tossed
-tosser
 tosses
 tossup
 tot
@@ -19270,7 +19244,6 @@ twined
 twiner
 twines
 twinge
-twink
 twins
 twirl
 twirls

@@ -487,7 +487,6 @@ bucks
 budget
 buffer
 bug
-bugger
 bugs
 build
 builds
@@ -1487,7 +1486,6 @@ gate
 gates
 gather
 gave
-gay
 gear
 geared
 gears
@@ -2306,8 +2304,6 @@ moons
 moral
 morals
 more
-moron
-morons
 mortal
 most
 mostly

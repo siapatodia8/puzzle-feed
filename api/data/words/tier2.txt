@@ -2305,9 +2305,6 @@ gawk
 gawked
 gawks
 gawky
-gayer
-gayest
-gays
 gaze
 gazed
 gazes
@@ -3927,11 +3924,8 @@ ninety
 ninny
 ninth
 ninths
-nip
-nipped
 nipple
 nippy
-nips
 nit
 nits
 nitwit
@@ -4260,7 +4254,6 @@ pelts
 pelvic
 pelvis
 penal
-penis
 penned
 peon
 peons
@@ -5682,7 +5675,6 @@ spry
 spud
 spuds
 spun
-spunk
 spurn
 spurns
 spurs
