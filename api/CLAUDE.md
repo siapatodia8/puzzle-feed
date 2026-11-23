@@ -42,4 +42,7 @@ tests/                 conftest.py + test_*.py
   green, then the full suite, then commit. Output must be warning-free.
 
 ## Conventions added by later tasks
-The `Game` protocol and `GAMES` registry arrive in Task 3. Add their conventions here then.
+- Every game implements the `Game` protocol in `app/games/base.py` and registers in `GAMES`
+  (`app/games/__init__.py`).
+- Game modules are pure: no FastAPI or SQLModel imports.
+- Answers live only in `solution` (and `answer_key`): never in `public`, nor in `progress`/`feedback` before the end.
