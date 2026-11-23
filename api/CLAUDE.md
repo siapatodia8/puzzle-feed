@@ -29,6 +29,8 @@ tests/                 conftest.py + test_*.py
 - Services depend on the `Game` protocol, an injected session and an injected rng, not on
   concrete games or a global database.
 - SQLModel only: no raw `sqlite3`, no SQLite-only SQL. Timestamps in UTC.
+- Word lists: `app/words.py` reads `data/words/*.txt`, which `scripts/build_wordlists.py` generates (see
+  `data/words/README`); don't hand-edit them except `blocklist.txt`.
 - Database address comes from `DATABASE_URL` (default `sqlite:///./puzzle_feed.db`).
 
 ## Tests
