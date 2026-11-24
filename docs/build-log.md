@@ -54,3 +54,10 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   to `.bak-<UTC time>` and rebuilt, once. Test fixtures build their in-memory database through the same
   migrations, and a drift test compares `models.py` with the migrations so a model change without one fails CI.
   CI also runs the migrations on a real Postgres 17 (pg8000 driver) to keep the Supabase path open.
+
+- [x] Task 9: Mini sudoku game logic · `feat/mini-sudoku-logic` · tests: 121 api (26 mini sudoku) + 2 Postgres-only
+  How it works: `full_grid` fills a 4x4 or 6x6 grid by backtracking with shuffled digits; `make_puzzle` removes
+  cells in random order and puts one back whenever `count_solutions` (a bitmask solver that stops at 2) finds a
+  second solution, keeping the best of up to 20 grids, so every puzzle has exactly one answer (all levels hit
+  their givens target, under 10 ms). A move rebuilds `conflicts` from scratch, so both clashing cells light up and
+  fixing either clears them; a move is a mistake when its own cell clashes. There is no fail state.

@@ -1,11 +1,11 @@
 # Status
 
-Last updated: 2026-11-24 · main chat, Task 5c PR #8 open (main merged in after PR #7)
+Last updated: 2026-11-24 · main chat, Task 9 PR open (Tasks 5c and 6 merged)
 
 ## Next
-- Main chat: Sia merges PR #8 (Task 5c) once CI, incl. the first Postgres run, is green. Then Task 9–10
-  (Mini sudoku), or Task 8 (engine) once Task 7 is merged.
-- Ladder chat: Task 7 (Word ladder screen) grill-me and mockups.
+- Main chat: Sia merges the Task 9 PR; then Task 10 (Mini sudoku screen): grill-me starts with a mock-up
+  (none exists yet). Task 8 (engine) once Task 7 is merged.
+- Ladder chat: Task 7 (Word ladder screen).
 
 Finished tasks and how they work: docs/build-log.md.
 
@@ -15,7 +15,7 @@ Finished tasks and how they work: docs/build-log.md.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Task 5c: Alembic migrations · `chore/alembic-migrations` · PR #8, review approved, waiting for CI and Sia.
+Task 9: Mini sudoku logic · `feat/mini-sudoku-logic` · review approved; PR open, waiting for CI and Sia.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -74,11 +74,12 @@ Task 5c: Alembic migrations · `chore/alembic-migrations` · PR #8, review appro
 - Task 5b: How to play card (GAME_INFO) and Word guess keypad · see docs/design.md.
 - A card counts as seen after 1.5s on screen or as soon as you type into it (a started card always gets an /end) · see web/CLAUDE.md.
 - Pace: Sia plays every merged task locally and asks for UX changes; expect follow-up tasks like 5b.
-- Task 5c (not in the plan): Alembic migrations run on startup; an old unversioned SQLite file is renamed to
-  `.bak-<UTC time>` once and rebuilt (Postgres refuses instead); a drift test fails when a model changes
-  without a migration · see api/CLAUDE.md, "Schema changes".
-- Task 5c: CI api job has a Postgres 17 service; only migration tests run on it (`TEST_POSTGRES_URL`, skipped
-  locally). Driver pg8000 (BSD), not psycopg (LGPL) · keeps the no-GPL rule; dev dependency until we move.
+- Task 5c (not in the plan): Alembic migrations on startup; an old unversioned SQLite file is renamed to `.bak-<UTC>`
+  once; a drift test catches model changes without a migration; CI runs migration tests on Postgres 17 with pg8000
+  (BSD, not LGPL psycopg) · see api/CLAUDE.md, "Schema changes".
+- Mini sudoku (Task 9): mistakes = visible clashes; `conflicts` recomputed per move (both cells, givens too); no
+  fail. Errors in order: "Game over", "Not a cell", "Use 1 to {size}", "That number is fixed". Same value = no-op.
+- `MiniSudoku.reveal(solution, progress=None)` · Task 7 moves the protocol to two args; drop the default after it merges.
 
 ## Problems / blockers
 - None.
