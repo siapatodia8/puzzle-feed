@@ -94,7 +94,16 @@ See them all at /kit (dev only).
    "Right letter, right spot", present "In the word, wrong spot", miss "Not in the word"); "Example: the
    word is MOST" with rows SAND, MOPS, MOST and muted 12px captions; a black pill "Got it". Closes on
    Got it, × or Escape (Escape only on the active card). Rules and body per game: `GAME_INFO` (web/CLAUDE.md).
-7. **Games and Stats tabs.** Heading plus one muted line "Coming soon" until Tasks 11 and 12.
+7. **Word ladder** (mint `wl` card). Playing: chips "Par N" (flag-triangle-right) and "Step N" (footprints); the
+   ladder: start word (white, ink border), each step with the letter that changed in `present` and the rest
+   `miss`, the typing row (typed / dashed empty; `error` look after a rejected word), a dashed connector, then the
+   target in `hit`. The steps scroll once the ladder is tall; start and target stay. Under it: the status line and
+   the undo "life" pill (`LifePill`: filled pink heart "1 undo left", then outline "No undos left"), then the
+   keypad without marks. Solved: the last row turns `hit`; chips add "N steps" and a par chip ("Par!" or
+   "N under par" in `hit`, "+N" white); then "The shortest was N steps, and there were K ways." Gave up / moved on
+   (after Reveal answer): the same line, then "From WORD you were N steps away:" with a 28px mini ladder, or
+   "WORD was a dead end: no path from there."; if you never moved, one shortest ladder from the start.
+8. **Games and Stats tabs.** Heading plus one muted line "Coming soon" until Tasks 11 and 12.
 
 ## Today's progress (sidebar)
 - Goal = games with a streak of at least `STREAK_GOAL_MIN` (3) days, in `web/lib/progress.ts`.
