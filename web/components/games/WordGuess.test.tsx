@@ -123,11 +123,17 @@ test("each key shows the best mark its letter got (hit > present > miss)", () =>
     }),
   });
   const state = (k: string) => key(k).getAttribute("data-key");
-  expect(state("L")).toBe("hit");
-  expect(state("O")).toBe("present");
-  expect(state("Y")).toBe("gone");
-  expect(state("T")).toBe("gone");
+  expect(state("L, right spot")).toBe("hit");
+  expect(state("O, in the word")).toBe("present");
+  expect(state("Y, ruled out")).toBe("gone");
+  expect(state("T, ruled out")).toBe("gone");
   expect(state("Q")).toBe("untried");
+});
+
+test("keys are not tab stops; typing works without them", () => {
+  setup();
+  const keys = screen.getByRole("group", { name: "Keyboard" }).querySelectorAll("button");
+  expect([...keys].every((k) => k.tabIndex === -1)).toBe(true);
 });
 
 test("clicking letters, Backspace and Enter drives the guess", async () => {
@@ -143,7 +149,7 @@ test("clicking letters, Backspace and Enter drives the guess", async () => {
 
 test("a ruled-out key does nothing, clicked or typed", async () => {
   const { container } = setup({ card: makeView({ progress: { guesses: [lolly] } }) });
-  const y = key("Y");
+  const y = key("Y, ruled out");
   expect(y).toHaveAttribute("aria-disabled", "true");
   await userEvent.click(y);
   await userEvent.keyboard("y");

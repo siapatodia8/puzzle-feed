@@ -58,6 +58,8 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
   `rounded-key`, 38px high, 800 13px, 5px gaps. Key = best mark of its letter (hit > present > miss):
   untried `page`/ink; hit `hit`/`on-hit`; present `present`/`on-present`; ruled out (best is miss)
   `key-gone`/`key-gone-text`, aria-disabled. Enter: ink fill, white text. Replaced by the result panel.
+  Keys are not tab stops (`tabIndex=-1`); names carry the state ("L, right spot", "S, in the word",
+  "A, ruled out", "Q").
 - Icons: lucide-react only.
 
 ## Screen states
@@ -72,6 +74,7 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
    (arrow-down, white) only if level_after < level_before.
    Moved on: chip "Skipped" (never started) or "Moved on" (started), time, and a "Reveal answer" pill
    (white, 2px ink border, 13px/600). No answer shows until it is pressed; then "The word was" as above.
+   If loading fails: "Couldn't load the answer" (`error`, 13px/600) under the pill, which stays usable.
 4. **Level popover.** From the Level button, a `bubble` to its right: game name (muted 11px) over
    "Level N of 10" (800, 16px). Closes on a click outside or Escape.
 5. **Loading / error.** A `sticker` card with `wg` fill: "Loading puzzles…", or "Couldn't reach the
@@ -81,7 +84,7 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
    an × (lucide `X`, aria-label "Close how to play"); the rules sentence; a color key (28px tiles: hit
    "Right letter, right spot", present "In the word, wrong spot", miss "Not in the word"); "Example: the
    word is MOST" with rows SAND, MOPS, MOST and muted 12px captions; a black pill "Got it". Closes on
-   Got it, × or Escape. Copy per game lives in `GAME_INFO` (web/CLAUDE.md).
+   Got it, × or Escape (Escape only on the active card). Rules and body per game: `GAME_INFO` (web/CLAUDE.md).
 7. **Games and Stats tabs.** Heading plus one muted line "Coming soon" until Tasks 11 and 12.
 
 ## Today's progress (sidebar)

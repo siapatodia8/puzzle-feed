@@ -43,4 +43,4 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
   `CardFrame` renders the screen, sends moves, and owns the card's single `/end`.
 - A new game adds one entry each to `GAME_THEME` (lib/games.ts: name, pastel class), `GAME_SCREENS`
   and `GAME_RESULTS` (components/games/index.ts: screen, result-panel copy). No feed or frame edits.
-- How to play: one `GAME_INFO` entry (lib/gameInfo.ts: rules, legend, example); no entry, no i button.
+- How to play: one `GAME_INFO` entry (lib/gameInfo.ts: `rules` string + `Body` component with the game's key and example, e.g. `WordGuessHowTo`) inside HowToCard's fixed frame; no entry, no i button.

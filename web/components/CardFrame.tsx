@@ -67,9 +67,11 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
   const [progress, setProgress] = useState(view.progress);
   const [liked, setLiked] = useState(false);
   const [less, setLess] = useState(false);
-  const reactions = useRef(0);
+  /** Like/Less calls go out one at a time, in click order; `confirmed` is what the server last accepted. */
+  const reactions = useRef({ queue: Promise.resolve(), latest: 0, confirmed: { liked: false, less: false } });
   const [howTo, setHowTo] = useState(false);
   const [answer, setAnswer] = useState<Record<string, unknown> | null>(null);
+  const [revealFailed, setRevealFailed] = useState(false);
 
   const send = useCallback(
     async (body: EndBody) => {
@@ -187,26 +189,39 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
 
   const giveUp = () => finish({ reason: "gave_up", started: started.current, elapsed_ms: playedMs() });
 
-  /** Optimistic Like/Less; the server keeps them exclusive too. Rolls back unless a newer click won. */
+  /**
+   * Optimistic Like/Less; the server keeps them exclusive too. Each call waits for the previous one, so
+   * they reach the server in click order. When the last queued call settles, the buttons show what the
+   * server confirmed (so a failure rolls back to it).
+   */
   const react = (next: { liked: boolean; less: boolean }, call: (cardId: number) => Promise<void>) => {
-    const before = { liked, less };
-    const n = ++reactions.current;
+    const r = reactions.current;
+    const n = ++r.latest;
     setLiked(next.liked);
     setLess(next.less);
-    call(id).catch(() => {
-      if (reactions.current !== n) return;
-      setLiked(before.liked);
-      setLess(before.less);
-    });
+    r.queue = r.queue
+      .then(() => call(id))
+      .then(
+        () => {
+          r.confirmed = next;
+        },
+        () => {},
+      )
+      .then(() => {
+        if (r.latest !== n) return;
+        setLiked(r.confirmed.liked);
+        setLess(r.confirmed.less);
+      });
   };
   const toggleLike = () => (liked ? react({ liked: false, less }, unlike) : react({ liked: true, less: false }, like));
   const toggleLess = () =>
     less ? react({ liked, less: false }, undoShowLess) : react({ liked: false, less: true }, showLess);
 
   const reveal = () => {
+    setRevealFailed(false);
     revealAnswer(id)
       .then(setAnswer)
-      .catch(() => {});
+      .catch(() => setRevealFailed(true));
   };
 
   // How to play: the i button flips the card; Got it, the close button or Escape flips it back.
@@ -221,8 +236,9 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
     if (!howToUsed.current) return;
     (howTo ? closeButton : infoButton).current?.focus({ preventScroll: true });
   }, [howTo]);
+  // Only the active card's How to play answers Escape.
   useEffect(() => {
-    if (!howTo) return;
+    if (!howTo || !active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
@@ -230,7 +246,7 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [howTo, toggleHowTo]);
+  }, [howTo, active, toggleHowTo]);
 
   const endReveal = outcome?.end?.reveal ?? answer;
 
@@ -286,6 +302,7 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
                 revealed={endReveal ? copy.reveal(endReveal) : null}
                 failedLabel={copy.failedLabel}
                 onReveal={outcome.end && !endReveal ? reveal : undefined}
+                revealFailed={revealFailed}
                 onRetry={failedBody ? () => void send(failedBody) : undefined}
               />
             )}
@@ -320,6 +337,7 @@ type ResultPanelProps = {
   failedLabel: string;
   /** Set for a moved-on card whose answer hasn't been asked for yet. */
   onReveal?: () => void;
+  revealFailed: boolean;
   onRetry?: () => void;
 };
 
@@ -329,7 +347,8 @@ function stopLabelFor(outcome: Outcome, failed: boolean, failedLabel: string): s
   return outcome.started ? "Moved on" : "Skipped";
 }
 
-function ResultPanel({ outcome, solved, failed, tally, revealed, failedLabel, onReveal, onRetry }: ResultPanelProps) {
+function ResultPanel(props: ResultPanelProps) {
+  const { outcome, solved, failed, tally, revealed, failedLabel, onReveal, revealFailed, onRetry } = props;
   const { end } = outcome;
   const before = end?.level_before ?? null;
   const after = end?.level_after ?? null;
@@ -362,6 +381,9 @@ function ResultPanel({ outcome, solved, failed, tally, revealed, failedLabel, on
         >
           Reveal answer
         </button>
+      )}
+      {!solved && onReveal && revealFailed && (
+        <p className="text-[13px] font-semibold text-error">Couldn&apos;t load the answer</p>
       )}
       {onRetry && (
         <div className="flex flex-col items-center gap-2">

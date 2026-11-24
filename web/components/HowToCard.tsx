@@ -1,10 +1,7 @@
 import { X } from "lucide-react";
 import type { Ref } from "react";
 
-import { MARK_CLASS } from "@/components/tiles";
 import type { GameInfo } from "@/lib/gameInfo";
-
-const SMALL_TILE = "flex size-7 items-center justify-center rounded-key text-sm font-semibold";
 
 type Props = {
   info: GameInfo;
@@ -15,10 +12,12 @@ type Props = {
 };
 
 /**
- * The back of a card: How to play, from GAME_INFO. Always rendered so the flip can show it; hidden from
- * assistive tech and inert while the card shows its front.
+ * The back of a card: the same frame for every game (header, close button, rules, "Got it") around the
+ * game's own `Body` from GAME_INFO. Always rendered so the flip can show it; hidden from assistive tech
+ * and inert while the card shows its front.
  */
 export default function HowToCard({ info, pastel, open, onClose, closeRef }: Props) {
+  const { rules, Body } = info;
   return (
     <section
       aria-label="How to play"
@@ -32,30 +31,8 @@ export default function HowToCard({ info, pastel, open, onClose, closeRef }: Pro
           <X size={16} strokeWidth={2.75} aria-hidden />
         </button>
       </header>
-      <p className="px-1 text-sm">{info.rules}</p>
-      <ul className="flex flex-col gap-2 px-1">
-        {info.legend.map(({ mark, label }) => (
-          <li key={mark} className="flex items-center gap-3 text-[13px] font-semibold">
-            <span data-mark={mark} className={`${SMALL_TILE} ${MARK_CLASS[mark]}`} aria-hidden />
-            {label}
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-col gap-2 px-1">
-        <p className="text-[13px] font-extrabold">{info.example.title}</p>
-        {info.example.rows.map(({ word, marks, caption }) => (
-          <div key={word} className="flex items-center gap-3">
-            <div className="flex gap-1" aria-label={word.toUpperCase()} role="img">
-              {[...word].map((ch, i) => (
-                <span key={i} data-mark={marks[i]} className={`${SMALL_TILE} ${MARK_CLASS[marks[i]]}`}>
-                  {ch.toUpperCase()}
-                </span>
-              ))}
-            </div>
-            <p className="text-xs text-muted">{caption}</p>
-          </div>
-        ))}
-      </div>
+      <p className="px-1 text-sm">{rules}</p>
+      <Body />
       <button
         type="button"
         onClick={onClose}

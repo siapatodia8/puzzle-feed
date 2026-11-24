@@ -26,6 +26,9 @@ export function keyStates(guesses: { word: string; marks: Mark[] }[]): Record<st
 }
 
 const KEY = "flex h-[38px] items-center justify-center rounded-key text-[13px] font-extrabold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink";
+/** Spoken after the letter, so a screen reader hears what the colors show. */
+const STATE_NAME: Record<KeyState, string> = { untried: "", hit: ", right spot", present: ", in the word", gone: ", ruled out" };
+
 const STATE_CLASS: Record<KeyState, string> = {
   untried: "bg-page text-ink",
   hit: "bg-hit text-on-hit",
@@ -43,7 +46,8 @@ type Props = {
 
 /** On-screen QWERTY keypad under the Word guess grid. Flat keys; see docs/design.md. */
 export default function Keypad({ states, onKey, shake }: Props) {
-  // Keys never take focus on click, so Space and Enter keep going to the game, not the last key clicked.
+  // Keys never take focus (no tab stops, no focus on click): typing on the keyboard is the keyboard path,
+  // and Space and Enter keep going to the game instead of the last key clicked.
   const noFocus = (e: React.MouseEvent) => e.preventDefault();
 
   return (
@@ -51,7 +55,13 @@ export default function Keypad({ states, onKey, shake }: Props) {
       {ROWS.map((row, r) => (
         <div key={row} className={`flex gap-[5px] ${r === 1 ? "px-[5%]" : ""}`}>
           {r === 2 && (
-            <button type="button" onMouseDown={noFocus} onClick={() => onKey("Enter")} className={`${KEY} flex-[1.6] bg-ink text-page`}>
+            <button
+              type="button"
+              tabIndex={-1}
+              onMouseDown={noFocus}
+              onClick={() => onKey("Enter")}
+              className={`${KEY} flex-[1.6] bg-ink text-page`}
+            >
               Enter
             </button>
           )}
@@ -63,6 +73,8 @@ export default function Keypad({ states, onKey, shake }: Props) {
               <button
                 key={shaking ? `${ch}-${shake.n}` : ch}
                 type="button"
+                tabIndex={-1}
+                aria-label={ch.toUpperCase() + STATE_NAME[state]}
                 data-key={state}
                 aria-disabled={state === "gone" || undefined}
                 onMouseDown={noFocus}
@@ -76,6 +88,7 @@ export default function Keypad({ states, onKey, shake }: Props) {
           {r === 2 && (
             <button
               type="button"
+              tabIndex={-1}
               aria-label="Backspace"
               onMouseDown={noFocus}
               onClick={() => onKey("Backspace")}

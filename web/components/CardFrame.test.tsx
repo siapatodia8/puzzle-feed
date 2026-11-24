@@ -214,6 +214,7 @@ test("How to play shows the rules, the color key and the MOST example", async ()
   renderCard();
   await userEvent.click(screen.getByRole("button", { name: "How to play" }));
   for (const text of [
+    "Guess the hidden word. Each guess must be a real word of the right length, and the colors tell you how close you got.",
     "Right letter, right spot",
     "In the word, wrong spot",
     "Not in the word",
@@ -236,6 +237,14 @@ test.each([
   await close();
   expect(howToHeading()).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "How to play" })).toBeInTheDocument();
+});
+
+test("Escape does not close How to play on a card that isn't active", async () => {
+  const { moveTo } = renderCard();
+  await userEvent.click(screen.getByRole("button", { name: "How to play" }));
+  await moveTo({ active: false });
+  await userEvent.keyboard("{Escape}");
+  expect(howToHeading()).toBeInTheDocument();
 });
 
 test("game keys and the keypad do nothing while How to play is open", async () => {
@@ -366,6 +375,17 @@ test("a started card you moved on from shows Moved on, and no answer until Revea
   expect(screen.queryByRole("button", { name: "Reveal answer" })).not.toBeInTheDocument();
 });
 
+test("a failed reveal says so and Reveal answer can be tried again", async () => {
+  vi.mocked(api.revealAnswer).mockRejectedValueOnce(new Error("down"));
+  await moveOnFrom(makeView(), "cr");
+  await userEvent.click(await screen.findByRole("button", { name: "Reveal answer" }));
+  expect(await screen.findByText("Couldn't load the answer")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Reveal answer" }));
+  expect(await screen.findByText("CRANE")).toBeInTheDocument();
+  expect(screen.queryByText("Couldn't load the answer")).not.toBeInTheDocument();
+  expect(api.revealAnswer).toHaveBeenCalledTimes(2);
+});
+
 test("a card you never started shows Skipped", async () => {
   await moveOnFrom(makeView());
   expect(await screen.findByText("Skipped")).toBeInTheDocument();
@@ -421,6 +441,37 @@ test("Like and Less are mutually exclusive", async () => {
   // The server turns the other one off itself, so no DELETE is sent for it.
   expect(api.unlike).not.toHaveBeenCalled();
   expect(api.undoShowLess).not.toHaveBeenCalled();
+});
+
+test("Like/Less requests go out one at a time, in click order", async () => {
+  let resolveLike: () => void = () => {};
+  vi.mocked(api.like).mockImplementation(() => new Promise<void>((resolve) => (resolveLike = resolve)));
+  renderCard();
+  const button = screen.getByRole("button", { name: "Like" });
+  await userEvent.click(button);
+  await userEvent.click(button);
+  expect(button).toHaveAttribute("aria-pressed", "false");
+  expect(api.like).toHaveBeenCalledTimes(1);
+  expect(api.unlike).not.toHaveBeenCalled();
+  await act(async () => resolveLike());
+  expect(api.unlike).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(api.like).mock.invocationCallOrder[0]).toBeLessThan(
+    vi.mocked(api.unlike).mock.invocationCallOrder[0],
+  );
+  expect(button).toHaveAttribute("aria-pressed", "false");
+});
+
+test("a failure re-syncs to the last state the server confirmed", async () => {
+  renderCard();
+  const button = screen.getByRole("button", { name: "Like" });
+  await userEvent.click(button);
+  await act(async () => {});
+  let failUnlike: () => void = () => {};
+  vi.mocked(api.unlike).mockImplementation(() => new Promise<void>((_, reject) => (failUnlike = () => reject(new Error("down")))));
+  await userEvent.click(button);
+  expect(button).toHaveAttribute("aria-pressed", "false");
+  await act(async () => failUnlike());
+  expect(button).toHaveAttribute("aria-pressed", "true");
 });
 
 test("a failed Like rolls back, and so does Less's switch", async () => {

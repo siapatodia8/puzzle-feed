@@ -1,30 +1,21 @@
-import type { GameId, Mark } from "@/lib/types";
+import type { ComponentType } from "react";
 
-/** What the How to play card shows for one game. */
+import WordGuessHowTo from "@/components/games/WordGuessHowTo";
+import type { GameId } from "@/lib/types";
+
+/** What the How to play card shows for one game, inside HowToCard's fixed frame. */
 export type GameInfo = {
-  /** One sentence. */
+  /** The rules, shown under the "How to play" header. */
   rules: string;
-  /** The color key: one tile per mark. */
-  legend: { mark: Mark; label: string }[];
-  example: { title: string; rows: { word: string; marks: Mark[]; caption: string }[] };
+  /** The game's own color key and example. */
+  Body: ComponentType;
 };
 
-/** How to play, per game. A new game adds one entry; a game without one shows no i button. */
+/** How to play, per game. A new game adds one entry and its Body component; no entry, no i button. */
 export const GAME_INFO: Partial<Record<GameId, GameInfo>> = {
   word_guess: {
-    rules: "Guess the hidden word, and after each guess the colors show how close you are.",
-    legend: [
-      { mark: "hit", label: "Right letter, right spot" },
-      { mark: "present", label: "In the word, wrong spot" },
-      { mark: "miss", label: "Not in the word" },
-    ],
-    example: {
-      title: "Example: the word is MOST",
-      rows: [
-        { word: "sand", marks: ["present", "miss", "miss", "miss"], caption: "S is in it, somewhere else" },
-        { word: "mops", marks: ["hit", "hit", "miss", "present"], caption: "M and O are placed, S moves" },
-        { word: "most", marks: ["hit", "hit", "hit", "hit"], caption: "Solved in 3" },
-      ],
-    },
+    rules:
+      "Guess the hidden word. Each guess must be a real word of the right length, and the colors tell you how close you got.",
+    Body: WordGuessHowTo,
   },
 };

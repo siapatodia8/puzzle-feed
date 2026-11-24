@@ -239,7 +239,7 @@ def test_ruled_out_check_order():
     assert err("aaaaa") == "Use 4 letters"   # length before ruled-out
     assert err("zzza") == "A is ruled out"    # ruled-out before word list
     assert err("zzzz") == "Not in word list"
-    assert err("sots") != "S is ruled out"   # S was present, still allowed
+    assert err("sots") is None               # S was present, still allowed (and "sots" is a word)
 
 
 def test_ruled_out_reports_first_offending_letter():

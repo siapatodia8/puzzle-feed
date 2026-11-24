@@ -8,7 +8,10 @@ Task 6: Word ladder game logic · Next step: grill-me with Sia, then Step 1
 Finished tasks and how they work: docs/build-log.md.
 
 ## In progress
-Task 5b (card UX follow-ups, Sia's request) on branch `feat/card-ux`: Parts A and B done, awaiting review and PR.
+Task 5b (card UX follow-ups, Sia's request) on branch `feat/card-ux`: Parts A and B done, fix round 1 done, awaiting review and PR.
+
+## Parallel work
+Tasks 6–7 (Word ladder) run in a separate chat in the worktree ~/personal/puzzle-feed-ladder, branch feat/word-ladder-logic; this chat does 5b, then 5c (Alembic migrations).
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -50,11 +53,12 @@ Task 5b (card UX follow-ups, Sia's request) on branch `feat/card-ux`: Parts A an
 - Client game registries (GAME_THEME, GAME_SCREENS, GAME_RESULTS) · see web/CLAUDE.md.
 - One `/end` per card from CardFrame; leaving the feed or closing the page ends the active card;
   one wheel gesture moves one card · see web/CLAUDE.md.
-- Task 5b (not in the plan): leaving a card is pending until 2 cards away or the feed is left; seen after
-  1.5s; time only while active and visible · see web/CLAUDE.md, "Leaving a card".
+- Task 5b (not in the plan): leaving a card is pending until 2 cards away or the feed is left; time only
+  while active and visible · see web/CLAUDE.md, "Leaving a card".
 - Task 5b: answers for moved-on cards only on request (Reveal answer, GET /reveal); Like/Less undoable
   and exclusive; ruled-out letters rejected · see api/CLAUDE.md and docs/design.md.
 - Task 5b: How to play card (GAME_INFO) and Word guess keypad · see docs/design.md.
+- A card counts as seen after 1.5s on screen or as soon as you type into it (so a started card always gets an /end). · see web/CLAUDE.md.
 
 ## Problems / blockers
 - Task 5b added columns (`card.end_reason`) and there are no migrations: delete a local `api/puzzle_feed.db` before `npm run dev`.
