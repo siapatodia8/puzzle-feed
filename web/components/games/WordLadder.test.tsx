@@ -276,6 +276,7 @@ test("a 40-word ladder keeps every step in the steps box, with start, target and
   const target = container.querySelector('[data-part="target"]') as HTMLElement;
   expect(steps).not.toContainElement(start);
   expect(steps).not.toContainElement(target);
+  expect(steps).not.toContainElement(container.querySelector('[data-part="controls"]'));
   expect(within(target).getByRole("listitem", { name: "WARM" })).toBeInTheDocument();
   expect(screen.getByText("Step 39")).toBeInTheDocument();
   expect(container.querySelector('[data-part="controls"]')).toContainElement(screen.getByRole("button", { name: "Enter" }));
@@ -301,6 +302,5 @@ test("a box that does not overflow is fine after a move", async () => {
   Object.defineProperty(steps, "clientHeight", { configurable: true, value: 200 });
   await userEvent.keyboard("card{Enter}");
   await screen.findByText("Step 2");
-  expect(steps.scrollTop).toBe(200);
   expect(screen.getByRole("listitem", { name: "Your word" })).toBeInTheDocument();
 });

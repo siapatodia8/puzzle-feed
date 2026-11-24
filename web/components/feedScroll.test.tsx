@@ -55,7 +55,7 @@ function showCard(index: number) {
 }
 
 const scrolledTo = () => scrollIntoView.mock.contexts.map((el) => (el as Element).getAttribute("data-card-index"));
-const ladderCard = () => document.querySelector('[data-card-index="1"]') as HTMLElement;
+const ladderCard = () => document.querySelector('[data-card-index="2"]') as HTMLElement;
 
 /** Fake the scroll geometry jsdom lacks. */
 function geometry(el: HTMLElement, scrollTop: number, clientHeight = 200, scrollHeight = 800) {
@@ -64,13 +64,14 @@ function geometry(el: HTMLElement, scrollTop: number, clientHeight = 200, scroll
   el.scrollTop = scrollTop;
 }
 
-/** Cards 0 and 2 are plain; the active card, 1, is the ladder. */
+/** Five cards; the active card, 2, is the ladder, so a double move would land on 4 (or 0), not stop at the edge. */
 async function feedWithLadder(ladder: CardView) {
-  vi.mocked(api.nextCards).mockResolvedValueOnce([asCard(makeView({ card_id: 10 })), asCard(ladder), asCard(makeView({ card_id: 12 }))]);
+  const plain = (id: number) => asCard(makeView({ card_id: id }));
+  vi.mocked(api.nextCards).mockResolvedValueOnce([plain(10), plain(11), asCard(ladder), plain(13), plain(14)]);
   vi.mocked(api.nextCards).mockResolvedValue([]);
   render(<Feed />);
-  await waitFor(() => expect(observed).toHaveLength(3));
-  showCard(1);
+  await waitFor(() => expect(observed).toHaveLength(5));
+  showCard(2);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   scrollIntoView.mockReset();
 }
@@ -90,7 +91,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const longLadder = () => makeLadderView({ card_id: 11, progress: { path: longPath(40), undo_used: false } });
+const longLadder = () => makeLadderView({ card_id: 12, progress: { path: longPath(40), undo_used: false } });
 const steps = () => within(ladderCard()).getByTestId("ladder-steps");
 const gesture = () => act(() => vi.advanceTimersByTime(1000));
 
@@ -103,29 +104,34 @@ test("wheel on a step row, mid-scroll, scrolls the box and leaves the feed", asy
   expect(scrolledTo()).toEqual([]);
 });
 
-test("wheel down at the bottom of the steps moves the feed exactly one card", async () => {
+/** Several wheel events inside one gesture (no time passes), like trackpad momentum. */
+const momentum = (el: Element, deltaY: number, n = 4) => {
+  for (let i = 0; i < n; i++) fireEvent.wheel(el, { deltaY });
+};
+
+test("wheel down at the bottom of the steps moves the feed exactly one card, however many events", async () => {
   await feedWithLadder(longLadder());
   geometry(steps(), 600);
-  fireEvent.wheel(steps().querySelector('[role="listitem"]')!, { deltaY: 100 });
-  expect(scrolledTo()).toEqual(["2"]);
+  momentum(steps().querySelector('[role="listitem"]')!, 100);
+  expect(scrolledTo()).toEqual(["3"]);
 });
 
-test("wheel up at the top of the steps moves the feed back exactly one card", async () => {
+test("wheel up at the top of the steps moves the feed back exactly one card, however many events", async () => {
   await feedWithLadder(longLadder());
   geometry(steps(), 0);
-  fireEvent.wheel(steps().querySelector('[role="listitem"]')!, { deltaY: -100 });
-  expect(scrolledTo()).toEqual(["0"]);
+  momentum(steps().querySelector('[role="listitem"]')!, -100);
+  expect(scrolledTo()).toEqual(["1"]);
 });
 
 test("wheel on the start or target row moves the feed even while the steps could scroll", async () => {
   await feedWithLadder(longLadder());
   geometry(steps(), 300);
   const list = within(ladderCard()).getByRole("list", { name: "Ladder" });
-  fireEvent.wheel(list.querySelector('[data-part="start"] [role="listitem"]')!, { deltaY: 100 });
-  expect(scrolledTo()).toEqual(["2"]);
+  momentum(list.querySelector('[data-part="start"] [role="listitem"]')!, 100);
+  expect(scrolledTo()).toEqual(["3"]);
   gesture();
-  fireEvent.wheel(list.querySelector('[data-part="target"] [role="listitem"]')!, { deltaY: -100 });
-  expect(scrolledTo()).toEqual(["2", "1"]);
+  momentum(list.querySelector('[data-part="target"] [role="listitem"]')!, -100);
+  expect(scrolledTo()).toEqual(["3", "2"]);
 });
 
 test("the result's mini ladder takes the wheel mid-scroll and hands it back at its edges", async () => {
@@ -136,7 +142,7 @@ test("the result's mini ladder takes the wheel mid-scroll and hands it back at i
     level_after: 1,
     reveal: { path: ["cold", "cord", "card", "ward", "warm"], shortest_count: 2, from_last: { word: "cord", path: fromLast } },
   });
-  await feedWithLadder(makeLadderView({ card_id: 11 }));
+  await feedWithLadder(makeLadderView({ card_id: 12 }));
   vi.useRealTimers();
   fireEvent.click(within(ladderCard()).getByRole("button", { name: "Give up" }));
   const mini = (await within(ladderCard()).findByRole("list", { name: "Shortest path from CORD" })).parentElement as HTMLElement;
@@ -148,12 +154,15 @@ test("the result's mini ladder takes the wheel mid-scroll and hands it back at i
   fireEvent.wheel(row, { deltaY: 100 });
   expect(scrolledTo()).toEqual([]);
 
+  fireEvent.wheel(row, { deltaY: -100 });
+  expect(scrolledTo()).toEqual([]);
+
   geometry(mini, 244, 156, 400);
-  fireEvent.wheel(row, { deltaY: 100 });
-  expect(scrolledTo()).toEqual(["2"]);
+  momentum(row, 100);
+  expect(scrolledTo()).toEqual(["3"]);
   gesture();
 
   geometry(mini, 0, 156, 400);
-  fireEvent.wheel(row, { deltaY: -100 });
-  expect(scrolledTo()).toEqual(["2", "1"]);
+  momentum(row, -100);
+  expect(scrolledTo()).toEqual(["3", "2"]);
 });

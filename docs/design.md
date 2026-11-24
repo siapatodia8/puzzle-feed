@@ -106,7 +106,7 @@ See them all at /kit (dev only).
    the undo "life" pill (`LifePill`: filled pink heart "1 undo left", then outline "No undos left"), then the
    keypad without marks. Solved: the last row turns `hit`; chips add "N steps" and a par chip ("Par!" or
    "N under par" in `hit`, "+N" white); then "The shortest was N steps, and there were K ways." Gave up / moved on
-   (after Reveal answer): the same line, then "From WORD you were N steps away:" with a 28px mini ladder, or
+   (after Reveal answer): the same line, then "From WORD you were N steps away:" with a 28px mini ladder (scrolls in a `ScrollBox` capped at 156px), or
    "WORD was a dead end: no path from there."; if you never moved, one shortest ladder from the start.
 8. **Games and Stats tabs.** Heading plus one muted line "Coming soon" until Tasks 11 and 12.
 
