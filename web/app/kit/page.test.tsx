@@ -5,7 +5,8 @@ import KitPage from "@/app/kit/page";
 
 describe("/kit", () => {
   it("renders the shared pieces", () => {
-    render(<KitPage />);
+    const { container } = render(<KitPage />);
+    expect(container.firstElementChild?.className).toContain("overflow-y-auto");
     expect(screen.getByRole("heading", { name: "Tiles" })).toBeInTheDocument();
     expect(screen.getByText("No undos left")).toBeInTheDocument();
     expect(screen.getByText("Not a word")).toBeInTheDocument();

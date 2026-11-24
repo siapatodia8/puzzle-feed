@@ -42,7 +42,7 @@ const SHAPES = [
 const LOOKS: TileLook[] = ["hit", "present", "miss", "typed", "empty", "start", "error"];
 
 const CHIPS: { icon: LucideIcon; text: string; tone?: "hit" }[] = [
-  { icon: Check, text: "Solved", tone: undefined },
+  { icon: Check, text: "Solved" },
   { icon: Clock, text: "0:48" },
   { icon: List, text: "4 steps" },
   { icon: Target, text: "Par!", tone: "hit" },
@@ -68,7 +68,7 @@ export default function KitPage() {
   if (process.env.NODE_ENV === "production") notFound();
 
   return (
-    <div className="flex flex-col gap-8 p-8">
+    <div className="flex h-full flex-col gap-8 overflow-y-auto p-8">
       <h1 className="text-xl font-extrabold">Kit</h1>
 
       <Section title="Tokens">
@@ -117,7 +117,7 @@ export default function KitPage() {
         <LifePill left={1} onUse={NOOP} />
         <LifePill left={1} onUse={NOOP} disabled />
         <LifePill left={0} onUse={NOOP} />
-        <button type="button" className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-page">
+        <button type="button" className="rounded-full bg-ink px-6 py-2 text-sm font-semibold text-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
           Got it
         </button>
       </Section>

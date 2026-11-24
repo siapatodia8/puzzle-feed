@@ -77,10 +77,12 @@ export function StatusLine({ error, children }: { error: string | null; children
 export function LifePill({ left, onUse, disabled }: { left: number; onUse: () => void; disabled?: boolean }) {
   const none = left <= 0;
   const inert = none || disabled;
+  const text = none ? "No undos left" : `${left} ${left === 1 ? "undo" : "undos"} left`;
   return (
     <button
       type="button"
-      aria-label={`Undo last word (${left} left)`}
+      // The name starts with the visible text (WCAG 2.5.3); none left: the text alone.
+      aria-label={none ? undefined : `${text}, undo last word`}
       aria-disabled={inert || undefined}
       // Never take focus from the game on a mouse click (same as the keypad keys).
       onMouseDown={(e) => e.preventDefault()}
@@ -92,7 +94,7 @@ export function LifePill({ left, onUse, disabled }: { left: number; onUse: () =>
       } aria-disabled:cursor-default`}
     >
       <Heart size={15} strokeWidth={2.25} aria-hidden className={none ? "text-ink" : "fill-present text-present"} />
-      {none ? "No undos left" : `${left} ${left === 1 ? "undo" : "undos"} left`}
+      {text}
     </button>
   );
 }

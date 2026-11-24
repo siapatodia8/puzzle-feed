@@ -22,7 +22,7 @@ describe("LifePill", () => {
   it("shows the count and calls onUse", () => {
     const onUse = vi.fn();
     render(<LifePill left={1} onUse={onUse} />);
-    const b = screen.getByRole("button", { name: "Undo last word (1 left)" });
+    const b = screen.getByRole("button", { name: "1 undo left, undo last word" });
     expect(b).toHaveTextContent("1 undo left");
     expect(b).not.toHaveAttribute("aria-disabled");
     fireEvent.click(b);
@@ -39,6 +39,8 @@ describe("LifePill", () => {
     render(<LifePill left={0} onUse={onUse} />);
     const b = screen.getByRole("button");
     expect(b).toHaveTextContent("No undos left");
+    expect(b).not.toHaveAttribute("aria-label");
+    expect(b).toHaveAccessibleName("No undos left");
     expect(b).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(b);
     expect(onUse).not.toHaveBeenCalled();
