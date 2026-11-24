@@ -12,6 +12,7 @@ from app.games.word_ladder import (
     build_graph,
     common_graph,
     count_shortest_paths,
+    full_graph,
     shortest_path,
 )
 from app.words import allowed_words, is_allowed, words
@@ -303,4 +304,68 @@ def test_solve():
     par = gen.public["par"]
     assert game.solve_stats(gen.public, result.progress) == {"steps": par, "par": par}
     assert game.reveal(gen.solution, result.progress) == {"path": gen.solution["path"],
-                                         "shortest_count": gen.solution["shortest_count"]}
+                                                          "shortest_count": gen.solution["shortest_count"]}
+
+
+def assert_from_last(reveal, last, target):
+    """from_last is a shortest path last..target over all allowed words."""
+    from_last = reveal["from_last"]
+    assert from_last["word"] == last
+    path = from_last["path"]
+    assert path[0] == last and path[-1] == target
+    assert all(one_letter_off(a, b) for a, b in zip(path, path[1:]))
+    assert all(is_allowed(w) for w in path)
+    assert len(path) - 1 == bfs_distances(full_graph(len(last)), last)[target]
+
+
+def test_full_graph_has_every_allowed_word():
+    graph = full_graph(4)
+    assert set(graph) == set(allowed_words(4)) | set(words(4, 3))
+    assert full_graph(4) is graph  # built once per length
+
+
+def test_reveal_without_moves_has_no_from_last():
+    game, gen, progress = make()
+    expected = {"path": gen.solution["path"], "shortest_count": gen.solution["shortest_count"]}
+    assert game.reveal(gen.solution, progress) == expected
+    assert game.reveal(gen.solution, {}) == expected  # missing progress counts as the start
+    assert game.reveal(gen.solution, {"path": [], "undo_used": False}) == expected
+    stepped = play(game, gen, progress, {"word": gen.solution["path"][1]}).progress
+    undone = play(game, gen, stepped, {"undo": True}).progress
+    assert game.reveal(gen.solution, undone) == expected  # undid back to the start
+
+
+def test_reveal_from_last_word():
+    game, gen, progress = make(level=5, seed=3)
+    step = gen.solution["path"][1]
+    reveal = game.reveal(gen.solution, play(game, gen, progress, {"word": step}).progress)
+    assert reveal["path"] == gen.solution["path"]
+    assert reveal["shortest_count"] == gen.solution["shortest_count"]
+    assert_from_last(reveal, step, gen.public["target"])
+
+
+def test_reveal_from_rare_last_word():
+    game, gen, progress = make(level=1, seed=0)
+    start = gen.public["start"]
+    # Allowed but in no tier at all, so it is in no level's common graph.
+    rare = next(w for w in allowed_words(3) if w not in set(words(3, 3)) and one_letter_off(w, start))
+    progress = play(game, gen, progress, {"word": rare}).progress
+    assert_from_last(game.reveal(gen.solution, progress), rare, gen.public["target"])
+
+
+def test_reveal_dead_end(monkeypatch):
+    # cat-cot can't reach dog-dig.
+    monkeypatch.setattr(word_ladder, "full_graph", lambda length: build_graph(["cat", "cot", "dog", "dig"]))
+    solution = {"path": ["cat", "dog", "dig"], "shortest_count": 1}
+    progress = {"path": ["cat", "cot"], "undo_used": False}
+    reveal = WordLadder().reveal(solution, progress)
+    assert reveal == {**solution, "from_last": {"word": "cot", "path": None}}
+    # A last word missing from the graph (shouldn't happen) is a dead end too.
+    missing = WordLadder().reveal(solution, {"path": ["cat", "zzz"], "undo_used": False})
+    assert missing["from_last"] == {"word": "zzz", "path": None}
+
+
+def test_reveal_after_solve_has_no_from_last():
+    game, gen, progress = make(level=5, seed=3)
+    solved = play(game, gen, progress, *({"word": w} for w in gen.solution["path"][1:])).progress
+    assert "from_last" not in game.reveal(gen.solution, solved)
