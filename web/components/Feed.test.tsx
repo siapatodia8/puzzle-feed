@@ -98,7 +98,8 @@ async function feedWithCards() {
   render(<Feed />);
   await cardsReady(3);
   showCard(0);
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  // Wheel gestures are timed from event timestamps (Date.now() in jsdom), so fake Date as well.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
 }
 
 test("shows a loading card, then the first three cards", async () => {
@@ -223,6 +224,29 @@ test("a negative wheel delta moves up", async () => {
   showCard(1);
   fireEvent.wheel(scroller(), { deltaY: -100 });
   expect(scrolledTo()).toEqual(["0"]);
+});
+
+test("two quick wheel gestures move two cards before the observer catches up", async () => {
+  await feedWithCards();
+  fireEvent.wheel(scroller(), { deltaY: 100 });
+  act(() => vi.advanceTimersByTime(600));
+  fireEvent.wheel(scroller(), { deltaY: 100 });
+  expect(scrolledTo()).toEqual(["1", "2"]);
+});
+
+test("reversing straight away goes back to the card you came from", async () => {
+  await feedWithCards();
+  fireEvent.wheel(scroller(), { deltaY: 100 });
+  act(() => vi.advanceTimersByTime(16));
+  fireEvent.wheel(scroller(), { deltaY: -100 });
+  expect(scrolledTo()).toEqual(["1", "0"]);
+});
+
+test("two quick ArrowDowns move two cards", async () => {
+  await feedWithCards();
+  fireEvent.keyDown(window, { key: "ArrowDown" });
+  fireEvent.keyDown(window, { key: "ArrowDown" });
+  expect(scrolledTo()).toEqual(["1", "2"]);
 });
 
 test("the wheel's default scroll is cancelled", async () => {
