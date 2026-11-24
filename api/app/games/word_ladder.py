@@ -15,7 +15,7 @@ LEVELS: dict[int, tuple[int, int, int]] = {
     1: (3, 3, 1), 2: (3, 4, 1), 3: (4, 3, 1), 4: (4, 4, 1), 5: (4, 5, 1),
     6: (4, 5, 2), 7: (5, 4, 1), 8: (5, 5, 1), 9: (5, 6, 2), 10: (5, 7, 2),
 }
-ATTEMPTS = 50  # random starts tried before settling for the farthest target seen
+ATTEMPTS = 50  # random starts tried before settling for the closest distance seen
 
 
 def build_graph(words: Iterable[str]) -> dict[str, list[str]]:
@@ -90,7 +90,9 @@ def _pick_pair(level: int, rng: random.Random, exclude: set[str]) -> tuple[str, 
     length, path_length, max_tier = LEVELS[level]
     graph, pool = full_graph(length), _pool(length, max_tier)
     reuse: tuple[str, str, int] | None = None  # an exact pair that is excluded
-    farthest: tuple[tuple[bool, int], str, str] | None = None  # ((fresh, dist), start, target)
+    # Fallback: fresh pairs first, then distance closest to path_length, then the shorter one;
+    # strict "<" keeps the earliest seen on a full tie.
+    closest: tuple[tuple[bool, int, int], str, str] | None = None  # (key, start, target)
     for _ in range(ATTEMPTS):
         start = rng.choice(pool)
         dist = bfs_distances(graph, start)
@@ -102,14 +104,14 @@ def _pick_pair(level: int, rng: random.Random, exclude: set[str]) -> tuple[str, 
             reuse = start, rng.choice(exact), path_length
         for t in pool:
             if dist.get(t, 0) >= 1:
-                key = (f"{start}-{t}" not in exclude, dist[t])
-                if farthest is None or key > farthest[0]:
-                    farthest = key, start, t
+                key = (f"{start}-{t}" in exclude, abs(dist[t] - path_length), dist[t])
+                if closest is None or key < closest[0]:
+                    closest = key, start, t
     if reuse:
         return reuse
-    if farthest is None:
+    if closest is None:
         raise RuntimeError(f"no word ladder found for level {level}")
-    (_, par), start, target = farthest
+    (_, _, par), start, target = closest
     return start, target, par
 
 

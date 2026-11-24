@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from app.games import GAMES
+from app.games import GAMES, word_ladder
 from app.games.word_ladder import (
     LEVELS,
     WordLadder,
@@ -115,6 +115,52 @@ def test_exclude_skips_pair():
     assert again.public["par"] == LEVELS[4][1]
 
 
+@pytest.fixture
+def tiny(monkeypatch):
+    """Chain cat-cot-cog-dog-dig; only cat, cot and dig can be start or target.
+
+    Pool distances: cat-cot 1, cot-dig 3, cat-dig 4 (no pool pair is 2 apart).
+    """
+    graph = build_graph(["cat", "cot", "cog", "dog", "dig"])
+    monkeypatch.setattr(word_ladder, "full_graph", lambda length: graph)
+    monkeypatch.setattr(word_ladder, "_pool", lambda length, max_tier: ("cat", "cot", "dig"))
+
+    def level(path_length: int) -> int:
+        monkeypatch.setitem(LEVELS, 1, (3, path_length, 1))
+        return 1
+
+    return level
+
+
+def test_fallback_picks_closest_distance(tiny):
+    # No pair is 2 apart; 1 and 3 are equally close, and the shorter one wins (the farthest would be 4).
+    for seed in range(5):
+        gen = WordLadder().generate(tiny(2), random.Random(seed), set())
+        assert gen.public["par"] == 1, seed
+        assert gen.answer_key in {"cat-cot", "cot-cat"}
+        assert len(gen.solution["path"]) - 1 == 1
+
+
+def test_fallback_reuses_excluded_exact_pair(tiny):
+    # The only pairs 3 apart are cot-dig and dig-cot; with both excluded, one is reused.
+    gen = WordLadder().generate(tiny(3), random.Random(1), {"cot-dig", "dig-cot"})
+    assert gen.answer_key in {"cot-dig", "dig-cot"}
+    assert gen.public["par"] == 3
+
+
+def test_fallback_impossible_path_length(monkeypatch):
+    monkeypatch.setitem(LEVELS, 10, (5, 99, 2))
+    began = time.perf_counter()
+    gen = WordLadder().generate(10, random.Random(1), set())
+    assert time.perf_counter() - began < 2
+    par, path = gen.public["par"], gen.solution["path"]
+    assert par >= 1
+    assert len(path) - 1 == par
+    assert path[0] == gen.public["start"] and path[-1] == gen.public["target"]
+    assert all(one_letter_off(a, b) for a, b in zip(path, path[1:]))
+    assert all(is_allowed(w) for w in path)
+
+
 def test_generate_rejects_bad_level():
     for level in (0, 11):
         with pytest.raises(ValueError):
@@ -139,7 +185,8 @@ def test_valid_step_extends_path():
 def test_errors():
     game, gen, progress = make()  # level 3: four letters
     start = gen.public["start"]
-    two_off = next(w for w in full_graph(4) if sum(x != y for x, y in zip(w, start)) == 2)
+    two_off = next(w for w in full_graph(4)
+                   if is_allowed(w) and sum(x != y for x, y in zip(w, start)) == 2)
     cases = [
         ({}, "Letters only"),
         ({"word": 42}, "Letters only"),
