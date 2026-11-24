@@ -1,0 +1,203 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test, vi } from "vitest";
+
+import WordLadder from "@/components/games/WordLadder";
+import { makeLadderView } from "@/test/fixtures/cards";
+import type { MoveOut } from "@/lib/types";
+
+const onMove = vi.fn<(m: object) => Promise<MoveOut>>();
+const onFirstInput = vi.fn();
+
+const ok = (path: string[], over: Partial<MoveOut> = {}, undo_used = false): MoveOut => ({
+  progress: { path, undo_used },
+  feedback: {},
+  solved: false,
+  failed: false,
+  error: null,
+  ...over,
+});
+
+beforeEach(() => {
+  onMove.mockReset();
+  onFirstInput.mockReset();
+  onMove.mockResolvedValue(ok(["cold", "cord"]));
+});
+
+function setup(over: Partial<Parameters<typeof WordLadder>[0]> = {}) {
+  return render(
+    <WordLadder card={makeLadderView()} active ended={false} onMove={onMove} onFirstInput={onFirstInput} {...over} />,
+  );
+}
+
+const ladder = () => screen.getByRole("list", { name: "Ladder" });
+const rows = () => within(ladder()).getAllByRole("listitem");
+const looks = (row: HTMLElement) => [...row.querySelectorAll("[data-mark], [data-state]")].map(
+  (t) => (t as HTMLElement).dataset.mark ?? (t as HTMLElement).dataset.state,
+);
+
+test("typing a word and pressing Enter sends it as a move", async () => {
+  setup();
+  await userEvent.keyboard("cord{Enter}");
+  expect(onMove).toHaveBeenCalledWith({ word: "cord" });
+});
+
+test("the first key press calls onFirstInput once", async () => {
+  setup();
+  await userEvent.keyboard("co");
+  expect(onFirstInput).toHaveBeenCalledTimes(1);
+});
+
+test("Enter with fewer letters still sends it, so the server can say how many", async () => {
+  setup();
+  await userEvent.keyboard("co{Enter}");
+  expect(onMove).toHaveBeenCalledWith({ word: "co" });
+});
+
+test("typing is capped at the word length", async () => {
+  setup();
+  await userEvent.keyboard("cordxx{Enter}");
+  expect(onMove).toHaveBeenCalledWith({ word: "cord" });
+});
+
+test("shows Par and the step count while playing", () => {
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  expect(screen.getByText("Par 4")).toBeInTheDocument();
+  expect(screen.getByText("Step 1")).toBeInTheDocument();
+});
+
+test("the ladder shows start, the path, the typing row and the target", () => {
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  const r = rows();
+  expect(r.map((x) => x.getAttribute("aria-label"))).toEqual(["COLD", "CORD", null, "WARM"]);
+  expect(looks(r[0])).toEqual(["start", "start", "start", "start"]);
+  expect(looks(r[3])).toEqual(["hit", "hit", "hit", "hit"]);
+});
+
+test("the changed letter of a step is present, the rest miss", () => {
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  expect(looks(rows()[1])).toEqual(["miss", "miss", "present", "miss"]);
+});
+
+test("typed letters show as typed and the rest as empty slots", async () => {
+  setup();
+  await userEvent.keyboard("co");
+  expect(looks(rows()[1])).toEqual(["typed", "typed", "empty", "empty"]);
+});
+
+test("an error shows inline, the path doesn't grow, and the letters show as error until the next key", async () => {
+  onMove.mockResolvedValue({ ...ok(["cold"]), error: "Not in word list" });
+  setup();
+  await userEvent.keyboard("cxrd{Enter}");
+  expect(await screen.findByText("Not in word list")).toBeInTheDocument();
+  expect(rows()).toHaveLength(3);
+  expect(looks(rows()[1])).toEqual(["error", "error", "error", "error"]);
+  await userEvent.keyboard("{Backspace}");
+  expect(screen.queryByText("Not in word list")).not.toBeInTheDocument();
+  expect(looks(rows()[1])).toEqual(["typed", "typed", "typed", "empty"]);
+});
+
+test("a move that lands adds the word and clears the typing row", async () => {
+  setup();
+  await userEvent.keyboard("cord{Enter}");
+  expect(await screen.findByRole("listitem", { name: "CORD" })).toBeInTheDocument();
+  expect(screen.getByText("Step 1")).toBeInTheDocument();
+  expect(looks(rows()[2])).toEqual(["empty", "empty", "empty", "empty"]);
+});
+
+test("a network failure says so", async () => {
+  onMove.mockRejectedValue(new Error("down"));
+  setup();
+  await userEvent.keyboard("cord{Enter}");
+  expect(await screen.findByText("Couldn't reach the puzzle server")).toBeInTheDocument();
+});
+
+test("the on-screen keypad types, and Enter sends", async () => {
+  setup();
+  for (const k of ["C", "O", "R", "D"]) await userEvent.click(screen.getByRole("button", { name: k }));
+  await userEvent.click(screen.getByRole("button", { name: "Enter" }));
+  expect(onMove).toHaveBeenCalledWith({ word: "cord" });
+});
+
+test("the undo pill sends undo true", async () => {
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  await userEvent.click(screen.getByRole("button", { name: "1 undo left, undo last word" }));
+  expect(onMove).toHaveBeenCalledWith({ undo: true });
+});
+
+test("undo is inert at path length 1", async () => {
+  setup();
+  await userEvent.click(screen.getByRole("button", { name: "1 undo left, undo last word" }));
+  expect(onMove).not.toHaveBeenCalled();
+});
+
+test("a spent undo shows No undos left and does nothing", async () => {
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: true } }) });
+  await userEvent.click(screen.getByRole("button", { name: "No undos left" }));
+  expect(onMove).not.toHaveBeenCalled();
+});
+
+test("an undo drops the last word", async () => {
+  onMove.mockResolvedValue(ok(["cold"], {}, true));
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  await userEvent.click(screen.getByRole("button", { name: "1 undo left, undo last word" }));
+  await screen.findByRole("button", { name: "No undos left" });
+  expect(screen.queryByRole("listitem", { name: "CORD" })).not.toBeInTheDocument();
+});
+
+test("keys do nothing on an inactive card", async () => {
+  setup({ active: false });
+  await userEvent.keyboard("cord{Enter}");
+  expect(onMove).not.toHaveBeenCalled();
+  expect(onFirstInput).not.toHaveBeenCalled();
+});
+
+test("keys do nothing on an ended card, which is read-only", async () => {
+  setup({ ended: true });
+  await userEvent.keyboard("cord{Enter}");
+  expect(onMove).not.toHaveBeenCalled();
+  expect(screen.queryByText("Par 4")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Enter" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Type a word, press Enter")).not.toBeInTheDocument();
+  expect(rows()).toHaveLength(2);
+});
+
+test("Space is not used, so the feed can scroll", () => {
+  setup();
+  expect(fireEvent.keyDown(window, { key: " " })).toBe(true);
+  expect(fireEvent.keyDown(window, { key: "a" })).toBe(false);
+});
+
+test("keys with ctrl, meta or alt are left alone", async () => {
+  setup();
+  await userEvent.keyboard("{Control>}c{/Control}");
+  expect(onFirstInput).not.toHaveBeenCalled();
+});
+
+test("solved: the last row is all hit, there is no separate target, and the screen is read-only", async () => {
+  onMove.mockResolvedValue(ok(["cold", "cord", "card", "ward", "warm"], { solved: true }));
+  setup();
+  await userEvent.keyboard("warm{Enter}");
+  await screen.findByRole("listitem", { name: "WARM" });
+  const r = rows();
+  expect(r).toHaveLength(5);
+  expect(looks(r[4])).toEqual(["hit", "hit", "hit", "hit"]);
+  expect(screen.queryByText("Par 4")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Enter" })).not.toBeInTheDocument();
+  await userEvent.keyboard("cord{Enter}");
+  expect(onMove).toHaveBeenCalledTimes(1);
+});
+
+test("a card that arrives solved is read-only with the last row hit", () => {
+  setup({
+    card: makeLadderView({ result: "solved", ended: true, progress: { path: ["cold", "cord", "card", "ward", "warm"], undo_used: false } }),
+    ended: true,
+  });
+  expect(looks(rows()[4])).toEqual(["hit", "hit", "hit", "hit"]);
+});
+
+test("a tall ladder scrolls its middle", () => {
+  const path = ["cold", "cord", "card", "ward", "word", "wore", "wire", "wise"];
+  setup({ card: makeLadderView({ progress: { path, undo_used: false } }) });
+  expect(screen.getByTestId("ladder-steps")).toHaveClass("overflow-y-auto");
+});

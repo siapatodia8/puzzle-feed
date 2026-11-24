@@ -2,12 +2,14 @@ import type { ComponentType } from "react";
 
 import ComingSoon from "@/components/games/ComingSoon";
 import WordGuess, { wordGuessResult } from "@/components/games/WordGuess";
+import WordLadder from "@/components/games/WordLadder";
+import { wordLadderResult } from "@/components/games/WordLadderResult";
 import type { GameId, GameProps } from "@/lib/types";
 
 /** The screen for each game. A new game adds its screen here (Tasks 7 and 10 replace ComingSoon). */
 export const GAME_SCREENS: Record<GameId, ComponentType<GameProps>> = {
   word_guess: WordGuess,
-  word_ladder: ComingSoon,
+  word_ladder: WordLadder,
   mini_sudoku: ComingSoon,
 };
 
@@ -43,6 +45,6 @@ const genericResult: GameResult = {
 
 export const GAME_RESULTS: Record<GameId, GameResult> = {
   word_guess: wordGuessResult,
-  word_ladder: genericResult,
+  word_ladder: wordLadderResult,
   mini_sudoku: genericResult,
 };

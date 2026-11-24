@@ -6,7 +6,7 @@ import CardFrame from "@/components/CardFrame";
 import { GAME_RESULTS } from "@/components/games";
 import * as api from "@/lib/api";
 import { flushLeave, resetLeaves } from "@/lib/activeCard";
-import { makeView } from "@/test/fixtures/cards";
+import { makeLadderView, makeView } from "@/test/fixtures/cards";
 import type { CardView, EndOut } from "@/lib/types";
 
 vi.mock("@/lib/api", () => ({
@@ -533,4 +533,23 @@ describe("a game with a result badge and section", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Reveal answer" }));
     expect(await screen.findByText("section later true not solved")).toBeInTheDocument();
   });
+});
+
+test("a solved Word ladder card shows its tally, Par! and the shortest-path line", async () => {
+  vi.mocked(api.move).mockResolvedValue({
+    progress: { path: ["cold", "cord", "card", "ward", "warm"], undo_used: false },
+    feedback: {},
+    solved: true,
+    failed: false,
+    error: null,
+  });
+  vi.mocked(api.endCard).mockResolvedValue(
+    endOut({ reveal: { path: ["cold", "cord", "card", "ward", "warm"], shortest_count: 1 } }),
+  );
+  renderCard(makeLadderView());
+  await userEvent.keyboard("warm{Enter}");
+  expect(await screen.findByText("Par!")).toBeInTheDocument();
+  expect(screen.getAllByText("4 steps").some((el) => el.closest(".chip"))).toBe(true);
+  expect(screen.getByRole("region", { name: "Result" })).toHaveTextContent("The shortest was 4 steps, and there was 1 way.");
+  expect(screen.queryByText("The word was")).not.toBeInTheDocument();
 });
