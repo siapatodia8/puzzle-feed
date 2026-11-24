@@ -32,3 +32,12 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   decides which card is active; the active card's game listens for keys. Each card sends exactly one `/end`
   (solved or failed, Give up, or scrolling away), guarded on the client; the server makes repeats harmless
   anyway. The "Sticker" look lives in Tailwind theme tokens (docs/design.md).
+
+- [x] Task 6: Word ladder game logic · `feat/word-ladder-logic` · tests: 68 passing in api (20 new, word ladder)
+  How it works: Words are linked when they differ by one letter, found with wildcard buckets (`c_ld` holds
+  cold and cord). One graph per length covers every allowed word, so par (a BFS distance) is the true fewest
+  steps any player can take. Start and target come from the level's tier words minus plurals and -ed forms;
+  up to 50 random starts look for a target at exactly the level's distance, else the closest distance found.
+  The stored solution path walks back down BFS distances from the target, preferring common words. Any allowed
+  word one letter off the last word is a step (repeats allowed), one undo per game, and rejected words only
+  return a message: nothing is saved or counted. `WordLadder` is registered in `GAMES`.

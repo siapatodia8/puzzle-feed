@@ -3,7 +3,8 @@
 Last updated: 2026-11-23 · Task 5 implementer
 
 ## Next
-Task 6 (word ladder logic) in progress in the ladder chat; see Parallel work.
+Ladder chat: Task 7 (word ladder screen) · Next step: grill-me and mockups with Sia, after feat/card-ux merges.
+Task 6 is on `feat/word-ladder-logic`, awaiting PR merge.
 
 Finished tasks and how they work: docs/build-log.md.
 
@@ -59,12 +60,16 @@ Nothing. Task 5 is on branch `feat/feed-and-word-guess-screen`, awaiting review 
   all allowed words; start/target come from the level's tier words. progress `{path, undo_used}`,
   solve_stats `{steps, par}`, answer_key `"start-target"`.
 - Word ladder fast solve (Task 8): steps == par AND under 120 s (replaces `< 60_000, steps <= par + 1, invalid <= 2`).
-- Word ladder screen (Task 7): after solving show "You took N" and "Fewest possible: M" plus the shortest ladder.
+- Word ladder generation falls back to the target closest to the level's distance (the plan said farthest).
+- Word ladder screen (Task 7): undo is sent as `{"undo": true}` (JSON true). After solving show "You took N" and "Fewest possible: M" plus the shortest ladder.
 
 ## Problems / blockers
 None.
 
 ## Later (not scheduled)
+- word_ladder.py reads allowed.txt itself (lane rule kept words.py untouched); add a public
+  `allowed_words(length)` to app/words.py and use it.
+- Revealed ladder paths can include obscure allowed words (bey, crore) because par counts every allowed word.
 - Word guess answer filter: the plural/-ed check is a suffix heuristic with known false positives (feed skipped because
   fee exists). Improve with a real inflection source (a lemma list, or SCOWL/ESDB part-of-speech data) and compare which
   answers change; update test_is_inflected's feed case when it does.
