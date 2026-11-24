@@ -1,20 +1,20 @@
 # Status
 
-Last updated: 2026-11-24 · ladder chat, Task 7 PR open
+Last updated: 2026-11-24 · ladder chat, after merging PRs #10 (Task 7) and #9 (Task 9)
 
 ## Next
-- Sudoku chat: Task 9 (Mini sudoku logic), using `reveal(solution, progress)`. Task 8 (engine) after Task 7 merges.
-- Ladder chat: Task 7 PR waiting for Sia's merge.
+- Main chat: Task 10 (Mini sudoku screen): grill-me starts with a mock-up built from the /kit pieces;
+  Task 8 (engine) is unblocked (see the pass-not-end Decisions once that lands).
+- Ladder chat: fixed card size, then pass-not-end (plans: docs/superpowers/plans/2026-11-24-*.md).
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## Parallel work
-- Word ladder chat (worktree `~/personal/puzzle-feed-ladder`) owns Task 7 on `feat/word-ladder-screen`.
-  Word ladder plugs in through the registries only; don't edit its files here.
+- Ladder chat (worktree `~/personal/puzzle-feed-ladder`): fixed card size and pass-not-end; both edit CardFrame.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Task 7: Word ladder screen · `feat/word-ladder-screen` · PR open, reviews approved, waiting for CI and Sia.
+Ladder chat: fixed card size on `feat/fixed-card-size` (plan in docs/superpowers/plans/).
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -71,11 +71,12 @@ Task 7: Word ladder screen · `feat/word-ladder-screen` · PR open, reviews appr
 - Task 5b: How to play card (GAME_INFO) and Word guess keypad · see docs/design.md.
 - A card counts as seen after 1.5s on screen or as soon as you type into it (a started card always gets an /end) · see web/CLAUDE.md.
 - Pace: Sia plays every merged task locally and asks for UX changes; expect follow-up tasks like 5b.
-- Task 5c (not in the plan): Alembic migrations run on startup; an old unversioned SQLite file is renamed to
-  `.bak-<UTC time>` once and rebuilt (Postgres refuses instead); a drift test fails when a model changes
-  without a migration · see api/CLAUDE.md, "Schema changes".
-- Task 5c: CI api job has a Postgres 17 service; only migration tests run on it (`TEST_POSTGRES_URL`, skipped
-  locally). Driver pg8000 (BSD), not psycopg (LGPL) · keeps the no-GPL rule; dev dependency until we move.
+- Task 5c (not in the plan): Alembic migrations on startup; an old unversioned SQLite file is renamed to `.bak-<UTC>`
+  once; a drift test catches model changes without a migration; CI runs migration tests on Postgres 17 with pg8000
+  (BSD, not LGPL psycopg) · see api/CLAUDE.md, "Schema changes".
+- Mini sudoku (Task 9): mistakes = visible clashes; `conflicts` recomputed per move (both cells, givens too); no
+  fail. Errors in order: "Game over", "Not a cell", "Use 1 to {size}", "That number is fixed". Same value = no-op.
+- `MiniSudoku.reveal(solution, progress=None)` · Task 7 moves the protocol to two args; drop the default after it merges.
 
 ## Problems / blockers
 - None.
