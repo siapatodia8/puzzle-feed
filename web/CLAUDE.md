@@ -25,9 +25,10 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
   `preventDefault` on every key it uses.
 - The feed listens in the bubble phase and ignores events with `defaultPrevented`.
 - One wheel or trackpad gesture moves one card (`wheelGesture`, lib/feedLogic.ts): the feed cancels the
-  native wheel scroll and ignores the gesture's momentum. A new gesture starts on a change of direction,
-  on a fresh swipe (|dy| jumps out of a decaying tail), or after 450ms of quiet. Wheel, arrow keys and
-  arrow buttons step from where the feed is heading (`target`), not the observed card.
+  native wheel scroll and ignores the gesture's momentum. A new gesture starts on a change of direction
+  (not a single tiny opposite event), on a fresh swipe (two events in a row jump out of a decaying tail;
+  one is a coalesced frame), or after 450ms of quiet. Wheel, arrow keys and arrow buttons step from where
+  the feed is heading (`target`), not the observed card.
 
 ## Leaving a card
 - `CardFrame` sends the card's one `/end`. Deliberate ends are immediate: solved, out of guesses, Give up.

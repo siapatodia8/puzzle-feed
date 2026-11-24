@@ -35,6 +35,12 @@ export default function Feed() {
   const fetching = useRef(false);
   /** The card the feed is on or scrolling to. */
   const target = useRef(0);
+  /** `target` for rendering (the arrow buttons); the ref is what quick repeats read. */
+  const [targetIndex, setTargetIndex] = useState(0);
+  const aim = useCallback((index: number) => {
+    target.current = index;
+    setTargetIndex(index);
+  }, []);
   /** Set while a scroll we started is on its way to `target`; the observer's cards in between don't count. */
   const heading = useRef<number | null>(null);
   /** The last card the observer reported. */
@@ -93,7 +99,7 @@ export default function Feed() {
           // Arrived where we were heading, or the user scrolled some other way: follow the observer.
           if (heading.current === null || heading.current === index) {
             heading.current = null;
-            target.current = index;
+            aim(index);
           }
         }
       },
@@ -101,20 +107,20 @@ export default function Feed() {
     );
     root.querySelectorAll("[data-card-index]").forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [views.length]);
+  }, [views.length, aim]);
 
   /** Move one card from where the feed is heading. Arrow keys, arrow buttons and the wheel all use it. */
   const step = useCallback(
     (dir: number) => {
       const index = target.current + dir;
       if (index < 0 || index >= views.length) return;
-      target.current = index;
+      aim(index);
       heading.current = index === observed.current ? null : index;
       list.current
         ?.querySelector(`[data-card-index="${index}"]`)
         ?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     },
-    [views.length],
+    [views.length, aim],
   );
 
   // A scroll that ends wherever it ends (smooth scroll interrupted, scrollbar drag) settles the target.
@@ -124,11 +130,11 @@ export default function Feed() {
     if (!root) return;
     const onEnd = () => {
       heading.current = null;
-      target.current = observed.current;
+      aim(observed.current);
     };
     root.addEventListener("scrollend", onEnd);
     return () => root.removeEventListener("scrollend", onEnd);
-  }, [hasCards]);
+  }, [hasCards, aim]);
 
   // Arrow keys move one card. Games handle their own keys first (capture phase) and mark them handled.
   useEffect(() => {
@@ -227,7 +233,7 @@ export default function Feed() {
         <button
           type="button"
           aria-label="Previous card"
-          disabled={active === 0}
+          disabled={targetIndex === 0}
           onClick={() => step(-1)}
           className="press flex size-9 items-center justify-center rounded-full disabled:opacity-40"
         >
@@ -236,7 +242,7 @@ export default function Feed() {
         <button
           type="button"
           aria-label="Next card"
-          disabled={active >= views.length - 1}
+          disabled={targetIndex >= views.length - 1}
           onClick={() => step(1)}
           className="press flex size-9 items-center justify-center rounded-full disabled:opacity-40"
         >

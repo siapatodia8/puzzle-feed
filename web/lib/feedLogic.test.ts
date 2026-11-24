@@ -113,6 +113,28 @@ describe("wheelGesture", () => {
     expect(replay(notches)).toEqual([1]);
   });
 
+  /** Index of the first event whose |dy| is at or under `size`. */
+  const firstAtOrUnder = (events: Ev[], size: number) => events.findIndex((e) => Math.abs(e.dy) <= size);
+
+  test.each([31, 22, 15])("a coalesced momentum frame (two frames in one) after |dy|≈%i is not a new swipe", (prev) => {
+    const events = swipe(0, 1);
+    const k = firstAtOrUnder(events, prev) + 1;
+    const merged = { dy: events[k].dy + events[k + 1].dy, at: events[k + 1].at };
+    expect(merged.dy / events[k - 1].dy).toBeGreaterThan(1.6);
+    expect(replay([...events.slice(0, k), merged, ...events.slice(k + 2)])).toEqual([1]);
+  });
+
+  test.each([29, 14, 6.8])("a single -1 jitter in a tail at |dy|≈%s is not a reversal", (size) => {
+    const events = swipe(0, 1);
+    const k = firstAtOrUnder(events, size);
+    const jitter = { dy: -1, at: events[k].at + 8 };
+    expect(replay([...events.slice(0, k + 1), jitter, ...events.slice(k + 1)])).toEqual([1]);
+  });
+
+  test("a real reversal during the tail still moves up", () => {
+    expect(replay(timeline(swipe(0, 1), swipe(600, -1, 30)))).toEqual([1, -1]);
+  });
+
   test("after 450ms of quiet the next notch is a new gesture", () => {
     expect(replay([{ dy: 100, at: 0 }, { dy: 100, at: 200 }, { dy: 100, at: 700 }])).toEqual([1, 1]);
   });
