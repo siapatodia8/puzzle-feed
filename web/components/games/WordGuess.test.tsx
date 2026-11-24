@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
@@ -174,4 +174,24 @@ test("the keypad goes away as soon as the puzzle is solved", async () => {
   setup();
   await userEvent.keyboard("crane{Enter}");
   expect(screen.queryByRole("group", { name: "Keyboard" })).not.toBeInTheDocument();
+});
+
+test("splits into a board and controls", () => {
+  const { container, unmount } = setup();
+  const board = container.querySelector('[data-part="board"]') as HTMLElement;
+  const controls = container.querySelector('[data-part="controls"]') as HTMLElement;
+  expect(within(board).getByRole("grid")).toBeInTheDocument();
+  expect(within(controls).getByRole("group", { name: "Keyboard" })).toBeInTheDocument();
+  expect(within(controls).getByText("Type a word, press Enter")).toBeInTheDocument();
+  unmount();
+  const solved = setup({ card: makeView({ result: "solved" }) });
+  expect(solved.container.querySelector('[data-part="controls"]')).toBeNull();
+  expect(solved.container.querySelector('[data-part="board"]')).not.toBeNull();
+});
+
+test("the board centres safely and scrolls as a last resort", () => {
+  const { container } = render(
+    <WordGuess card={makeView()} active ended={false} onMove={vi.fn()} onFirstInput={vi.fn()} />,
+  );
+  expect(container.querySelector('[data-part="board"]')).toHaveClass("items-[safe_center]", "overflow-y-auto");
 });

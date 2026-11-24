@@ -223,3 +223,84 @@ test("a network failure shows in the status line but doesn't turn the typed lett
   expect(await screen.findByText("Couldn't reach the puzzle server")).toBeInTheDocument();
   expect(looks(screen.getByRole("listitem", { name: "Your word" }))).toEqual(["typed", "typed", "typed", "typed"]);
 });
+
+test("packs the ladder at the top of the board; the steps shrink and scroll only when it is full", () => {
+  const { container } = setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  const board = container.querySelector('[data-part="board"]') as HTMLElement;
+  const controls = container.querySelector('[data-part="controls"]') as HTMLElement;
+  const steps = screen.getByTestId("ladder-steps");
+  expect(steps).toHaveClass("min-h-0");
+  expect(steps).not.toHaveClass("flex-1");
+  expect(steps).not.toHaveClass("grow");
+  expect(ladder()).not.toHaveClass("flex-1");
+  expect(container.querySelector('[data-part="target"]')).toHaveClass("shrink-0");
+  expect(board).toContainElement(ladder());
+  expect(board).toContainElement(screen.getByText("Par 4"));
+  expect(controls).toContainElement(screen.getByText("Type a word, press Enter"));
+  expect(controls).toContainElement(screen.getByRole("button", { name: /undo/ }));
+  expect(controls).toContainElement(screen.getByRole("button", { name: "Enter" }));
+});
+
+test("no controls once solved", () => {
+  const { container } = setup({
+    card: makeLadderView({ result: "solved", ended: true, progress: { path: ["cold", "cord", "card", "ward", "warm"], undo_used: false } }),
+    ended: true,
+  });
+  expect(container.querySelector('[data-part="board"]')).not.toBeNull();
+  expect(container.querySelector('[data-part="controls"]')).toBeNull();
+});
+
+test("clears the error look when a later send fails on the network", async () => {
+  onMove.mockResolvedValueOnce({ ...ok(["cold"]), error: "Not in word list" });
+  onMove.mockRejectedValueOnce(new Error("down"));
+  setup();
+  await userEvent.keyboard("cxrd{Enter}");
+  expect(await screen.findByText("Not in word list")).toBeInTheDocument();
+  expect(looks(screen.getByRole("listitem", { name: "Your word" }))).toEqual(["error", "error", "error", "error"]);
+  await userEvent.keyboard("{Enter}");
+  expect(await screen.findByText("Couldn't reach the puzzle server")).toBeInTheDocument();
+  expect(looks(screen.getByRole("listitem", { name: "Your word" }))).toEqual(["typed", "typed", "typed", "typed"]);
+});
+
+const WORDS = ["cold", "cord", "card", "ward", "word", "wore", "wire", "wise", "wile", "mile", "male", "mole"];
+const longPath = (n: number) => Array.from({ length: n }, (_, i) => WORDS[i % WORDS.length]);
+
+test("a 40-word ladder keeps every step in the steps box, with start, target and controls outside it", () => {
+  const { container } = setup({ card: makeLadderView({ progress: { path: longPath(40), undo_used: false } }) });
+  const steps = screen.getByTestId("ladder-steps");
+  const items = within(steps).getAllByRole("listitem");
+  // 39 steps plus the typing row.
+  expect(items).toHaveLength(40);
+  expect(items[39]).toHaveAttribute("aria-label", "Your word");
+  const start = container.querySelector('[data-part="start"]') as HTMLElement;
+  const target = container.querySelector('[data-part="target"]') as HTMLElement;
+  expect(steps).not.toContainElement(start);
+  expect(steps).not.toContainElement(target);
+  expect(steps).not.toContainElement(container.querySelector('[data-part="controls"]'));
+  expect(within(target).getByRole("listitem", { name: "WARM" })).toBeInTheDocument();
+  expect(screen.getByText("Step 39")).toBeInTheDocument();
+  expect(container.querySelector('[data-part="controls"]')).toContainElement(screen.getByRole("button", { name: "Enter" }));
+});
+
+test("after a move lands, the steps box is pinned to its newest step", async () => {
+  onMove.mockResolvedValue(ok(["cold", "cord", "card"]));
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  const steps = screen.getByTestId("ladder-steps");
+  Object.defineProperty(steps, "scrollHeight", { configurable: true, value: 800 });
+  Object.defineProperty(steps, "clientHeight", { configurable: true, value: 200 });
+  steps.scrollTop = 0;
+  await userEvent.keyboard("card{Enter}");
+  await screen.findByText("Step 2");
+  expect(steps.scrollTop).toBe(800);
+});
+
+test("a box that does not overflow is fine after a move", async () => {
+  onMove.mockResolvedValue(ok(["cold", "cord", "card"]));
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  const steps = screen.getByTestId("ladder-steps");
+  Object.defineProperty(steps, "scrollHeight", { configurable: true, value: 200 });
+  Object.defineProperty(steps, "clientHeight", { configurable: true, value: 200 });
+  await userEvent.keyboard("card{Enter}");
+  await screen.findByText("Step 2");
+  expect(screen.getByRole("listitem", { name: "Your word" })).toBeInTheDocument();
+});

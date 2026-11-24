@@ -44,6 +44,7 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
 ## Games on the client
 - `GameProps` (lib/types.ts): `{card, active, ended, onMove(m) => Promise<MoveOut>, onFirstInput()}`.
   `CardFrame` renders the screen, sends moves, and owns the card's single `/end`.
+- Cards are a fixed `CARD_SIZE` (380x600). A screen renders a full-height column (`h-full flex-col`): a `data-part="board"` child (`flex-1 min-h-0`) and, while playing only, a `data-part="controls"` child (`shrink-0`).
 - A new game adds one entry each to `GAME_THEME` (lib/games.ts: name, pastel class), `GAME_SCREENS`
   and `GAME_RESULTS` (components/games/index.ts: screen, result-panel copy). No feed or frame edits.
 - How to play: one `GAME_INFO` entry (lib/gameInfo.ts: `rules` string + `Body` component with the game's key and example, e.g. `WordGuessHowTo`) inside HowToCard's fixed frame; no entry, no i button.

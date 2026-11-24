@@ -8,3 +8,6 @@ export const GAME_THEME: Record<GameId, { name: string; pastel: string }> = {
 };
 
 export const MAX_LEVEL = 10;
+
+/** The fixed card size: every card is this big, playing or over, so nothing jumps. */
+export const CARD_SIZE = "w-[380px] h-[600px]";

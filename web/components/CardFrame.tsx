@@ -24,7 +24,7 @@ import { endCard, like, move, revealAnswer, showLess, undoShowLess, unlike } fro
 import { leaveBody, readWatch, runWatch, SEEN_MS, STOPPED } from "@/lib/feedLogic";
 import { formatTime } from "@/lib/format";
 import { GAME_INFO } from "@/lib/gameInfo";
-import { GAME_THEME, MAX_LEVEL } from "@/lib/games";
+import { CARD_SIZE, GAME_THEME, MAX_LEVEL } from "@/lib/games";
 import type { CardView, EndIn, EndOut, EndReason, MoveOut } from "@/lib/types";
 
 type EndBody = Omit<EndIn, "local_date">;
@@ -253,9 +253,9 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
 
   return (
     <div className="flex items-center gap-6">
-      <div className="w-[380px] perspective-[1200px]">
+      <div className={`${CARD_SIZE} perspective-[1200px]`}>
         <div
-          className={`relative transition-transform duration-350 ease-out transform-3d motion-reduce:transition-none ${
+          className={`relative h-full transition-transform duration-350 ease-out transform-3d motion-reduce:transition-none ${
             howTo ? "rotate-y-180" : ""
           }`}
         >
@@ -263,7 +263,7 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
             aria-label={theme.name}
             aria-hidden={howTo || undefined}
             inert={howTo}
-            className={`sticker ${theme.pastel} flex flex-col gap-4 p-4 backface-hidden`}
+            className={`sticker ${theme.pastel} flex h-full flex-col gap-4 p-4 backface-hidden`}
           >
             <header className="flex items-center justify-between px-1">
               <h2 className="text-lg font-extrabold tracking-tight">{theme.name}</h2>
@@ -287,13 +287,15 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
                 )}
               </div>
             </header>
-            <Screen
-              card={view}
-              active={active && !howTo}
-              ended={ended}
-              onMove={handleMove}
-              onFirstInput={handleFirstInput}
-            />
+            <div data-part="screen" className="flex min-h-0 flex-1 flex-col">
+              <Screen
+                card={view}
+                active={active && !howTo}
+                ended={ended}
+                onMove={handleMove}
+                onFirstInput={handleFirstInput}
+              />
+            </div>
             {outcome && (
               <ResultPanel
                 outcome={outcome}
@@ -365,7 +367,7 @@ function ResultPanel(props: ResultPanelProps) {
   const stopLabel = stopLabelFor(outcome, failed, failedLabel);
 
   return (
-    <section aria-label="Result" className="flex flex-col items-center gap-3 border-t-2 border-ink pt-4">
+    <section aria-label="Result" className="flex shrink-0 flex-col items-center gap-3 border-t-2 border-ink pt-4">
       {!solved && revealed && (
         <div className="flex flex-col items-center gap-0.5">
           <p className="text-xs text-muted">{revealed.label}</p>

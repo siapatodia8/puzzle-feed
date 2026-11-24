@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import ScrollBox from "@/components/ScrollBox";
 
@@ -55,4 +55,60 @@ test("a box that doesn't overflow always passes through", () => {
   const { box, parent } = setup(0, 100, 100);
   wheel(box, 40);
   expect(parent).toHaveBeenCalledTimes(1);
+});
+
+test("lets the feed have the wheel at the bottom even with a fractional scrollTop", () => {
+  const { box, parent } = setup(199.5);
+  wheel(box, 10);
+  expect(parent).toHaveBeenCalledTimes(1);
+});
+
+test("at the top, a fractional scrollTop still passes the wheel up to the feed", () => {
+  const { box, parent } = setup(0.5);
+  wheel(box, -10);
+  expect(parent).toHaveBeenCalledTimes(1);
+});
+
+describe("pinned to the bottom", () => {
+  let fire: () => void;
+  beforeEach(() => {
+    class FakeRO {
+      constructor(cb: () => void) {
+        fire = cb;
+      }
+      observe() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", FakeRO);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const mount = () => {
+    render(
+      <ScrollBox bottomKey={1}>
+        <p>content</p>
+      </ScrollBox>,
+    );
+    const box = screen.getByText("content").parentElement as HTMLElement;
+    Object.defineProperty(box, "scrollHeight", { configurable: true, value: 300 });
+    Object.defineProperty(box, "clientHeight", { configurable: true, value: 100 });
+    return box;
+  };
+
+  test("a resize while at the bottom re-pins to the bottom", () => {
+    const box = mount();
+    box.scrollTop = 200;
+    box.dispatchEvent(new Event("scroll"));
+    Object.defineProperty(box, "scrollHeight", { configurable: true, value: 340 });
+    fire();
+    expect(box.scrollTop).toBe(340);
+  });
+
+  test("a resize after the user scrolled up leaves the position alone", () => {
+    const box = mount();
+    box.scrollTop = 50;
+    box.dispatchEvent(new Event("scroll"));
+    fire();
+    expect(box.scrollTop).toBe(50);
+  });
 });

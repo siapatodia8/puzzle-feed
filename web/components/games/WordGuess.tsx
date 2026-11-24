@@ -109,44 +109,46 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput }:
   const cols = Array.from({ length }, (_, c) => c);
 
   return (
-    <div className="flex flex-col items-center gap-3">
-      <div role="grid" aria-label="Guesses" className="flex flex-col gap-1.5">
-        {rows.map((r) => {
-          const guess = guesses[r];
-          const current = !guess && r === guesses.length && !over;
-          return (
-            <div role="row" key={r} className="flex gap-1.5">
-              {cols.map((c) => {
-                if (guess) {
-                  const mark = guess.marks[c];
-                  const fresh = r >= firstFresh;
-                  return (
-                    <Tile
-                      role="gridcell"
-                      key={c}
-                      look={mark}
-                      letter={guess.word[c]}
-                      className={fresh ? "motion-safe:animate-pop" : undefined}
-                      style={fresh ? { animationDelay: `${c * 60}ms` } : undefined}
-                    />
+    <div className="flex h-full flex-col items-center gap-3">
+      <div data-part="board" className="flex min-h-0 flex-1 items-[safe_center] overflow-y-auto">
+        <div role="grid" aria-label="Guesses" className="flex flex-col gap-1.5">
+          {rows.map((r) => {
+            const guess = guesses[r];
+            const current = !guess && r === guesses.length && !over;
+            return (
+              <div role="row" key={r} className="flex gap-1.5">
+                {cols.map((c) => {
+                  if (guess) {
+                    const mark = guess.marks[c];
+                    const fresh = r >= firstFresh;
+                    return (
+                      <Tile
+                        role="gridcell"
+                        key={c}
+                        look={mark}
+                        letter={guess.word[c]}
+                        className={fresh ? "motion-safe:animate-pop" : undefined}
+                        style={fresh ? { animationDelay: `${c * 60}ms` } : undefined}
+                      />
+                    );
+                  }
+                  const letter = current ? typed[c] : undefined;
+                  return letter ? (
+                    <Tile role="gridcell" key={c} look="typed" letter={letter} />
+                  ) : (
+                    <Tile role="gridcell" key={c} look="empty" />
                   );
-                }
-                const letter = current ? typed[c] : undefined;
-                return letter ? (
-                  <Tile role="gridcell" key={c} look="typed" letter={letter} />
-                ) : (
-                  <Tile role="gridcell" key={c} look="empty" />
-                );
-              })}
-            </div>
-          );
-        })}
+                })}
+              </div>
+            );
+          })}
+        </div>
       </div>
       {!over && (
-        <>
+        <div data-part="controls" className="flex w-full shrink-0 flex-col items-center gap-3">
           <StatusLine error={error}>Type a word, press Enter</StatusLine>
           <Keypad states={states} onKey={onKeypad} shake={shake} />
-        </>
+        </div>
       )}
     </div>
   );

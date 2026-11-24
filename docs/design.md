@@ -60,6 +60,10 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
   `key-gone`/`key-gone-text`, aria-disabled. Enter: ink fill, white text. Replaced by the result panel.
   Keys are not tab stops (`tabIndex=-1`); names carry the state ("L, right spot", "S, in the word",
   "A, ruled out", "Q").
+- Card size: every card is 380 by 600 (`CARD_SIZE`, lib/games.ts), playing or over, so nothing jumps. The
+  header sits on top and the result panel (when over) at the bottom; the game screen fills the space between.
+  A screen is a full-height column: `data-part="board"` (fills the space; Word guess centers its grid, Word ladder packs from the top) and,
+  while playing, `data-part="controls"` (status line, keypad or buttons, pinned to the bottom).
 - Icons: lucide-react only.
 
 ### Shared components
@@ -75,7 +79,7 @@ See them all at /kit (dev only).
 ## Screen states
 1. **Playing.** Sticker card, header "Word guess" (800, 18px); on the right the flame and streak number
    (only when streak > 0), then the `info-button` with lucide `Info` (aria-label "How to play"). Grid = max_guesses rows by length tiles: past guesses colored by mark, the
-   current row shows typed letters (white, 2.5px ink border), empty slots dashed. Under the grid:
+   current row shows typed letters (white, 2.5px ink border), empty slots dashed. In the controls under the grid:
    "Type a word, press Enter" (muted, 13px) or the server's error verbatim in `error`, then the keypad.
 2. **Solved.** Grid read-only. Below a 2px ink divider, centered chips: "Solved" (check), time m:ss
    (clock), "N guesses" (list), and "Level up" (arrow-up, `hit` fill) only if level_after > level_before.
@@ -98,11 +102,11 @@ See them all at /kit (dev only).
 7. **Word ladder** (mint `wl` card). Playing: chips "Par N" (flag-triangle-right) and "Step N" (footprints); the
    ladder: start word (`miss` look, like any placed word; only the typing row gets the bold ink border), each step with the letter that changed in `present` and the rest
    `miss`, the typing row (typed / dashed empty; `error` look after a rejected word), a dashed connector, then the
-   target in `hit`. The steps scroll once the ladder is tall; start and target stay. Under it: the status line and
+   target in `hit`. The ladder is compact and packed at the top of the board: chips, start, steps, typing row, a short dashed connector, target. Each new step pushes the target down one row; the spare space sits below the target, above the controls. Only once the ladder reaches the board's full height (target just above the controls) do the steps scroll, with the newest step kept in view, up to the step cap. Inner scrolling uses `ScrollBox`, which takes the wheel only while it can scroll and hands it to the feed at its edges. Under it: the status line and
    the undo "life" pill (`LifePill`: filled pink heart "1 undo left", then outline "No undos left"), then the
    keypad without marks. Solved: the last row turns `hit`; chips add "N steps" and a par chip ("Par!" or
    "N under par" in `hit`, "+N" white); then "The shortest was N steps, and there were K ways." Gave up / moved on
-   (after Reveal answer): the same line, then "From WORD you were N steps away:" with a 28px mini ladder, or
+   (after Reveal answer): the same line, then "From WORD you were N steps away:" with a 28px mini ladder (scrolls in a `ScrollBox` capped at 156px), or
    "WORD was a dead end: no path from there."; if you never moved, one shortest ladder from the start.
 8. **Games and Stats tabs.** Heading plus one muted line "Coming soon" until Tasks 11 and 12.
 
