@@ -3,8 +3,8 @@ import random
 import pytest
 
 from app.games import GAMES
-from app.games.word_guess import LEVELS, WordGuess, is_inflected, ruled_out, score_guess
-from app.words import words
+from app.games.word_guess import LEVELS, WordGuess, ruled_out, score_guess
+from app.words import is_inflected, words
 
 
 def make(level: int = 3, seed: int = 1):
@@ -174,20 +174,6 @@ def test_repeated_guess_counts():
     for _ in range(2):
         progress = game.apply_move(public, solution, progress, {"guess": "toms"}).progress
     assert game.solve_stats(public, progress) == {"guesses": 2}
-
-
-def test_is_inflected():
-    for word in ("areas", "acts", "acted", "aged"):
-        assert is_inflected(word) is True, word
-    for word in ("house", "crane", "glass"):
-        assert is_inflected(word) is False, word
-    # Known false positive of the suffix heuristic: "fee" is a word (see STATUS.md "Later").
-    assert is_inflected("feed") is True
-
-
-def test_is_inflected_uses_injected_list():
-    assert is_inflected("cats", allowed=lambda w: w == "cat") is True
-    assert is_inflected("cats", allowed=lambda w: False) is False
 
 
 def test_answers_skip_inflections():

@@ -2,11 +2,10 @@
 
 import random
 from collections import Counter
-from collections.abc import Callable
 from typing import Literal
 
 from app.games.base import GameId, Generated, MoveResult
-from app.words import is_allowed, words
+from app.words import is_allowed, is_inflected, words
 
 Mark = Literal["hit", "present", "miss"]
 
@@ -31,23 +30,6 @@ def score_guess(guess: str, answer: str) -> list[Mark]:
             marks[i] = "present"
             left[g] -= 1
     return marks
-
-
-def is_inflected(word: str, allowed: Callable[[str], bool] = is_allowed) -> bool:
-    """True if `word` looks like a plural or an -ed past form of another word.
-
-    A suffix heuristic with known false positives (e.g. "feed", because "fee" is a word);
-    see STATUS.md "Later". Used only to keep such words out of the answer pool.
-    """
-    if word.endswith("s") and not word.endswith("ss"):
-        if allowed(word[:-1]) or (word.endswith("es") and allowed(word[:-2])):
-            return True
-    if word.endswith("ed"):
-        if allowed(word[:-2]) or allowed(word[:-1]):
-            return True
-        if len(word) > 4 and word[-3] == word[-4] and allowed(word[:-3]):
-            return True
-    return False
 
 
 def answer_pool(level: int) -> list[str]:
