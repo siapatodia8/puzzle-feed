@@ -543,7 +543,7 @@ test("Word ladder has How to play with its rules, key and COLD to WARM example",
   await userEvent.click(screen.getByRole("button", { name: "How to play" }));
   for (const text of [
     "Change one letter at a time to turn the top word into the bottom one. Every step must be a real word. Try to match par, the fewest steps.",
-    "A letter you changed that's in the bottom word",
+    "A letter already in its spot in the bottom word",
     "The word you're heading for",
     "One undo per game",
     "Example: COLD to WARM, par 4",
@@ -555,13 +555,14 @@ test("Word ladder has How to play with its rules, key and COLD to WARM example",
   ]) {
     expect(screen.getByText(text)).toBeInTheDocument();
   }
-  // The example colours its changed letters by the same rule as the game: R, A and W are all in WARM.
+  // The example colours letters by the same rule as the game: pink once a letter sits in its spot in WARM.
   const looksOf = (word: string) =>
     [...screen.getByRole("img", { name: word }).querySelectorAll("[data-mark], [data-state]")].map(
       (t) => (t as HTMLElement).dataset.mark ?? (t as HTMLElement).dataset.state,
     );
   expect(looksOf("CORD")).toEqual(["miss", "miss", "present", "miss"]);
-  expect(looksOf("WARD")).toEqual(["present", "miss", "miss", "miss"]);
+  expect(looksOf("CARD")).toEqual(["miss", "present", "present", "miss"]);
+  expect(looksOf("WARD")).toEqual(["present", "present", "present", "miss"]);
   expect(looksOf("WARM")).toEqual(["hit", "hit", "hit", "hit"]);
 });
 

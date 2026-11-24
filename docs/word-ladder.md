@@ -23,8 +23,10 @@ state: you either reach the target or give up.
 | 3 | ward | C becomes W |
 | 4 | warm | D becomes M: par! |
 
-Colors: a letter you just changed is pink only if the target contains that letter (FRY toward THY shows no pink;
-FRY to TRY shows pink on T). The target row is green.
+Colors: in each step, every letter already in its spot in the target is pink, whichever step changed it; a letter
+that is in the target but in another spot is not (TIN to TEN to PEN toward PET: TEN shows pink on E only, PEN on P
+and E). In the example above, CORD has R pink, CARD A and R, WARD W, A and R. The start row is plain and the target
+row is green.
 
 ## 3. Rules the server enforces
 A step is the word you type (trimmed, lowercased). Checks run in this order; the first failure wins. A rejected move

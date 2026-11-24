@@ -18,7 +18,7 @@ export default function WordLadderHowTo() {
       <ul className="flex flex-col gap-2 px-1">
         <li className="flex items-center gap-3 text-[13px] font-semibold">
           <Tile look="present" size="sm" letter="r" aria-hidden />
-          A letter you changed that's in the bottom word
+          A letter already in its spot in the bottom word
         </li>
         <li className="flex items-center gap-3 text-[13px] font-semibold">
           <Tile look="hit" size="sm" letter="w" aria-hidden />
@@ -33,9 +33,9 @@ export default function WordLadderHowTo() {
       </ul>
       <div className="flex flex-col gap-2 px-1">
         <p className="text-[13px] font-extrabold">Example: COLD to WARM, par 4</p>
-        {EXAMPLE.map(({ word, kind, caption }, i) => (
+        {EXAMPLE.map(({ word, kind, caption }) => (
           <div key={word} className="flex items-center gap-3">
-            <LadderRow word={word} kind={kind} prev={EXAMPLE[i - 1]?.word} target={EXAMPLE[EXAMPLE.length - 1].word} size="sm" role="img" />
+            <LadderRow word={word} kind={kind} target={EXAMPLE[EXAMPLE.length - 1].word} size="sm" role="img" />
             <p className="text-xs text-muted">{caption}</p>
           </div>
         ))}

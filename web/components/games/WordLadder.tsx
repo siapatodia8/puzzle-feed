@@ -139,7 +139,7 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
           </div>
           <ScrollBox testId="ladder-steps" bottomKey={path.length} className="flex min-h-0 shrink flex-col gap-1.5">
             {middle.map((word, i) => (
-              <LadderRow key={i} word={word} kind={kinds[i + 1]} prev={path[i]} target={target} />
+              <LadderRow key={i} word={word} kind={kinds[i + 1]} target={target} />
             ))}
             {!over && (
               <div role="listitem" aria-label="Your word" className="flex shrink-0 gap-1.5">

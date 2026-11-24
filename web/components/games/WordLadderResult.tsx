@@ -23,7 +23,7 @@ function MiniLadder({ path, label }: { path: string[]; label: string }) {
     <ScrollBox className="max-h-[156px]">
       <div role="list" aria-label={label} className="flex flex-col items-center gap-1">
         {path.map((word, i) => (
-          <LadderRow key={i} word={word} kind={kinds[i]} prev={path[i - 1]} target={path[path.length - 1]} size="sm" />
+          <LadderRow key={i} word={word} kind={kinds[i]} target={path[path.length - 1]} size="sm" />
         ))}
       </div>
     </ScrollBox>

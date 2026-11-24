@@ -74,22 +74,22 @@ test("the ladder shows start, the path, the typing row and the target", () => {
   expect(looks(r[3])).toEqual(["hit", "hit", "hit", "hit"]);
 });
 
-test("the changed letter of a step is present when the target has it (R is in WARM), the rest miss", () => {
+test("a step's letter is present when it sits in the same spot in the target (R in WARM), the rest miss", () => {
   setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
   expect(looks(rows()[1])).toEqual(["miss", "miss", "present", "miss"]);
 });
 
-test("a changed letter is pink only when it is in the target word", () => {
+test("every letter already in its spot is pink, whichever step changed it", () => {
   const card = makeLadderView({
-    puzzle: { start: "fly", target: "thy", length: 3, par: 2 },
-    progress: { path: ["fly", "fry", "try"], undo_used: false },
+    puzzle: { start: "tin", target: "pet", length: 3, par: 3 },
+    progress: { path: ["tin", "ten", "pen"], undo_used: false },
   });
   setup({ card });
   const r = rows();
-  // FLY -> FRY: R is not in THY, so nothing turns pink.
-  expect(looks(r[1])).toEqual(["miss", "miss", "miss"]);
-  // FRY -> TRY: T is in THY, so only the T turns pink (Y was not changed).
-  expect(looks(r[2])).toEqual(["present", "miss", "miss"]);
+  // TEN toward PET: E is in its spot; T is in PET but not first, so it stays plain.
+  expect(looks(r[1])).toEqual(["miss", "present", "miss"]);
+  // PEN toward PET: P (just changed) and E (changed a step earlier) are both pink, N is not.
+  expect(looks(r[2])).toEqual(["present", "present", "miss"]);
 });
 
 test("typed letters show as typed and the rest as empty slots", async () => {
