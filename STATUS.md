@@ -1,19 +1,18 @@
 # Status
 
-Last updated: 2026-11-24 · main chat, Task 8 PR open (Task 10 merged)
+Last updated: 2026-11-24 · main chat, Task 7b PR open (Tasks 8 and 10 merged)
 
 ## Next
-- Main chat: Sia merges the Task 8 PR (engine + docs/engine.md + one doc per game); then Task 11 (streaks and
-  Games tab): grill-me first.
+- Main chat: Sia merges the Task 7b PR (ladder pink + start words); then Task 11 (streaks and Games tab): grill-me
+  first. After Task 11, daily lives (see Later) fits next.
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## Parallel work
-- Ladder chat (worktree `~/personal/puzzle-feed-ladder`): idle, parked on main's latest commit.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Task 8: Engine v1 · `feat/engine-v1` · review approved; PR open, waiting for CI and Sia.
+Task 7b: Word ladder pink + start words · `fix/ladder-pink-and-start` · review approved; PR open, waiting for Sia.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -54,7 +53,8 @@ Task 8: Engine v1 · `feat/engine-v1` · review approved; PR open, waiting for C
 - Word ladder rules (Tasks 6–7): steps are any allowed word one letter off (repeats ok, 40 max, one undo); rejected
   words only show a message. Par, start, target and the revealed path use the level's common words, so rarer words
   can beat par; the fallback is the closest distance (plan: farthest). answer_key is direction-independent.
-  Reveal `{path, shortest_count, from_last}` via `reveal(solution, progress)` · see docs/build-log.md.
+  Reveal `{path, shortest_count, from_last}` via `reveal(solution, progress)` · see docs/word-ladder.md.
+- Task 7b (Sia): pink = right letter in its final spot; start/target differ in every letter; par >= length · word-ladder.md
 - `is_inflected` and `allowed_words(length)` live in app/words.py, so games don't import each other.
 - Result panel hook (Task 7, Sia approved a generic CardFrame edit): `GAME_RESULTS` may add `badge` and `Section`.
   Shared `Tile`, `StatusLine`, `LifePill` and a dev-only `/kit` page · see docs/design.md.
@@ -65,8 +65,8 @@ Task 8: Engine v1 · `feat/engine-v1` · review approved; PR open, waiting for C
   while active and visible · see web/CLAUDE.md, "Leaving a card".
 - Pass, not end (spec 2026-11-24-pass-not-end-design.md): leaving a seen card sends `POST /cards/{id}/pass`
   and never ends it; `/end` is completed | gave_up and always reveals; no Reveal answer, Skipped, Moved on.
-- Task 5b: Like/Less undoable and exclusive; ruled-out letters rejected · see api/CLAUDE.md, docs/design.md.
-- Task 5b: How to play card (GAME_INFO) and Word guess keypad · see docs/design.md.
+- Task 5b: Like/Less undoable and exclusive; ruled-out letters rejected; How to play card (GAME_INFO); Word guess
+  keypad · see api/CLAUDE.md, docs/design.md.
 - A card counts as seen after 1.5s on screen or as soon as you type into it · see web/CLAUDE.md.
 - Pace: Sia plays every merged task locally and asks for UX changes; expect follow-up tasks like 5b.
 - Task 5c (not in the plan): Alembic migrations on startup; an old unversioned SQLite file is renamed to `.bak-<UTC>`
@@ -86,6 +86,8 @@ Task 8: Engine v1 · `feat/engine-v1` · review approved; PR open, waiting for C
 - Deferred review minors for the final review: `.superpowers/sdd/2026-11-23-puzzle-feed/progress.md` (local ledger).
 
 ## Later (not scheduled)
+- Daily lives (Sia, after Task 11): 3 hearts/day in the sidebar only, reset at local midnight, shared by all games (ladder
+  undo, sudoku hint, extra Word guess row; ladder undo pill leaves the card); used = broken heart. Grill-me first.
 - Mini sudoku (Sia): a compare view (your entries vs the answer) to learn from mistakes.
 - Word ladder stretch: an "Is there a way?" hint (move `{hint: true}`, marks the card hinted, not a fast solve), and a
   flip to show a shortest ladder after solving. Both agreed with Sia as stretch.
