@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -548,8 +548,28 @@ test("a solved Word ladder card shows its tally, Par! and the shortest-path line
   );
   renderCard(makeLadderView());
   await userEvent.keyboard("warm{Enter}");
-  expect(await screen.findByText("Par!")).toBeInTheDocument();
-  expect(screen.getAllByText("4 steps").some((el) => el.closest(".chip"))).toBe(true);
-  expect(screen.getByRole("region", { name: "Result" })).toHaveTextContent("The shortest was 4 steps, and there was 1 way.");
+  const result = await screen.findByRole("region", { name: "Result" });
+  expect(within(result).getByText("Par!").closest(".chip")).toHaveClass("bg-hit");
+  expect(within(result).getAllByText("4 steps").some((el) => el.closest(".chip"))).toBe(true);
+  expect(result).toHaveTextContent("The shortest was 4 steps, and there was 1 way.");
   expect(screen.queryByText("The word was")).not.toBeInTheDocument();
+});
+
+test("Word ladder has How to play with its rules, key and COLD to WARM example", async () => {
+  renderCard(makeLadderView());
+  await userEvent.click(screen.getByRole("button", { name: "How to play" }));
+  for (const text of [
+    "Change one letter at a time to turn the top word into the bottom one. Every step must be a real word. Try to match par, the fewest steps.",
+    "The letter you changed",
+    "The word you're heading for",
+    "One undo per game",
+    "Example: COLD to WARM, par 4",
+    "Start",
+    "L becomes R",
+    "O becomes A",
+    "C becomes W",
+    "Par!",
+  ]) {
+    expect(screen.getByText(text)).toBeInTheDocument();
+  }
 });
