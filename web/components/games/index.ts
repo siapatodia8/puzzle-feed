@@ -21,6 +21,8 @@ export type GameResult = {
   reveal: (reveal: Record<string, unknown>) => { label: string; value: string } | null;
   /** Chip text when the player ran out of tries. */
   failedLabel: string;
+  /** Show the tally chip when the player gave up too, not only when solved (Mini sudoku's mistakes). */
+  tallyWhenGaveUp?: boolean;
   /** An extra chip after the tally when solved (icon Target), e.g. "Par!". */
   badge?: (
     puzzle: Record<string, unknown>,

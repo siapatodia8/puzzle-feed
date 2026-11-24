@@ -294,7 +294,7 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
                 outcome={outcome}
                 solved={result === "solved"}
                 failed={result === "failed"}
-                tally={copy.tally(progress)}
+                tally={result === "solved" || copy.tallyWhenGaveUp ? copy.tally(progress) : ""}
                 revealed={endReveal ? copy.reveal(endReveal) : null}
                 failedLabel={copy.failedLabel}
                 badge={result === "solved" ? (copy.badge?.(view.puzzle, progress) ?? null) : null}
@@ -359,7 +359,7 @@ function ResultPanel(props: ResultPanelProps) {
       <div className="flex flex-wrap justify-center gap-2">
         {solved ? <Chip icon={Check}>Solved</Chip> : <Chip icon={Flag}>{stopLabel}</Chip>}
         <Chip icon={Clock}>{formatTime(outcome.elapsed_ms)}</Chip>
-        {solved && tally && <Chip icon={List}>{tally}</Chip>}
+        {tally && <Chip icon={List}>{tally}</Chip>}
         {solved && badge && (
           <Chip icon={Target} tone={badge.tone}>
             {badge.text}

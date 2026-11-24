@@ -6,7 +6,7 @@ import CardFrame from "@/components/CardFrame";
 import { GAME_RESULTS } from "@/components/games";
 import * as api from "@/lib/api";
 import { flushLeave, resetLeaves } from "@/lib/activeCard";
-import { makeLadderView, makeView } from "@/test/fixtures/cards";
+import { makeLadderView, makeSudokuView, makeView, SUDOKU_6_SOLUTION } from "@/test/fixtures/cards";
 import type { CardView, EndOut } from "@/lib/types";
 
 vi.mock("@/lib/api", () => ({
@@ -578,4 +578,30 @@ test("keeps the card 600px tall while playing and after it ends", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Give up" }));
   await screen.findByText("Gave up");
   check();
+});
+
+describe("gave up: the tally chip", () => {
+  test("a gave-up word game has no tally chip", async () => {
+    renderCard(makeView({ progress: { guesses: [{ word: "slate", marks: ["miss", "miss", "miss", "miss", "hit"] }] } }));
+    await userEvent.click(screen.getByRole("button", { name: "Give up" }));
+    await screen.findByText("Gave up");
+    expect(screen.queryByText("1 guess")).not.toBeInTheDocument();
+  });
+
+  const sudoku = (mistakes: number) => makeSudokuView({ progress: { ...makeSudokuView().progress, mistakes } });
+
+  test("a gave-up Mini sudoku shows its mistakes", async () => {
+    vi.mocked(api.endCard).mockResolvedValue(endOut({ reveal: { grid: SUDOKU_6_SOLUTION } }));
+    renderCard(sudoku(2));
+    await userEvent.click(screen.getByRole("button", { name: "Give up" }));
+    expect(await screen.findByText("2 mistakes")).toBeInTheDocument();
+  });
+
+  test("a gave-up Mini sudoku with no mistakes shows no chip for it", async () => {
+    vi.mocked(api.endCard).mockResolvedValue(endOut({ reveal: { grid: SUDOKU_6_SOLUTION } }));
+    renderCard(sudoku(0));
+    await userEvent.click(screen.getByRole("button", { name: "Give up" }));
+    await screen.findByText("Gave up");
+    expect(screen.queryByText(/mistake/)).not.toBeInTheDocument();
+  });
 });

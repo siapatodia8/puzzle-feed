@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { GAME_SCREENS } from "@/components/games";
 import HowToCard from "@/components/HowToCard";
 import Keypad, { type KeyState } from "@/components/games/Keypad";
-import MiniSudoku from "@/components/games/MiniSudoku";
+import MiniSudoku, { miniSudokuResult } from "@/components/games/MiniSudoku";
 import WordLadder from "@/components/games/WordLadder";
 import { WordLadderResult } from "@/components/games/WordLadderResult";
 import ScrollBox from "@/components/ScrollBox";
@@ -289,12 +289,12 @@ export default function KitPage() {
                 <div className="flex justify-center gap-2 border-t-2 border-ink pt-4">
                   <Chip icon={view === SUDOKU_SOLVED ? Check : Flag}>{view === SUDOKU_SOLVED ? "Solved" : "Gave up"}</Chip>
                   <Chip icon={Clock}>2:41</Chip>
-                  {view === SUDOKU_SOLVED ? (
+                  {/* The same copy the result panel uses: tally when gave up (or solved), badge when solved clean. */}
+                  {miniSudokuResult.tally(view.progress) && <Chip icon={List}>{miniSudokuResult.tally(view.progress)}</Chip>}
+                  {view === SUDOKU_SOLVED && miniSudokuResult.badge?.(view.puzzle, view.progress) && (
                     <Chip icon={Target} tone="hit">
-                      No mistakes
+                      {miniSudokuResult.badge(view.puzzle, view.progress)?.text}
                     </Chip>
-                  ) : (
-                    <Chip icon={List}>1 mistake</Chip>
                   )}
                 </div>
               )}

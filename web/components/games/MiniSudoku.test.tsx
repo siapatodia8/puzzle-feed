@@ -342,3 +342,31 @@ test("the How to play body renders on its own", () => {
   expect(screen.getByRole("img", { name: /example/i })).toBeInTheDocument();
   void SUDOKU_4_SOLUTION;
 });
+
+test("ended with the reveal: no cell is a conflict, even the given a wrong entry clashed with", () => {
+  const entries = SUDOKU_6.grid.map((r) => [...r]);
+  entries[0][4] = 4; // wrong (answer 5); clashes with the given 4 at (0,3)
+  setup({
+    card: makeSudokuView({ progress: { entries, mistakes: 1, conflicts: [[0, 3], [0, 4]] } }),
+    ended: true,
+    active: false,
+    reveal: { grid: SUDOKU_6_SOLUTION },
+  });
+  expect(document.querySelectorAll("[data-conflict]")).toHaveLength(0);
+  expect(cell(0, 3)).not.toHaveClass("text-error");
+});
+
+test("a clashing given keeps its bold; a clashing entry stays medium; both turn red", () => {
+  const entries = SUDOKU_6.grid.map((r) => [...r]);
+  entries[0][4] = 4;
+  setup({ card: makeSudokuView({ progress: { entries, mistakes: 1, conflicts: [[0, 3], [0, 4]] } }) });
+  expect(cell(0, 3)).toHaveClass("font-extrabold", "text-error");
+  expect(cell(0, 4)).toHaveClass("font-medium", "text-error");
+  expect(cell(0, 4)).not.toHaveClass("font-extrabold");
+});
+
+test("the How to play example's clashing given is bold", () => {
+  render(<MiniSudokuHowTo />);
+  const clashes = [...document.querySelectorAll<HTMLElement>("[data-conflict]")];
+  expect(clashes.some((c) => c.hasAttribute("data-given") && c.classList.contains("font-extrabold"))).toBe(true);
+});

@@ -45,13 +45,10 @@ export default function SudokuGrid({ cells, boxRows, boxCols, cell, font, onSele
             col < size - 1 ? (boxRight ? "border-r-2 border-r-ink" : "border-r border-r-empty-line") : "",
             r < size - 1 ? (boxBottom ? "border-b-2 border-b-ink" : "border-b border-b-empty-line") : "",
           ].join(" ");
+          // Weight says given or yours; a clash only swaps the color to red.
           const tone = c.answer
             ? "font-semibold text-hit"
-            : c.conflict
-              ? "font-medium text-error"
-              : c.given
-                ? "font-extrabold text-ink"
-                : "font-medium text-ink/70";
+            : `${c.given ? "font-extrabold" : "font-medium"} ${c.conflict ? "text-error" : c.given ? "text-ink" : "text-ink/70"}`;
           const changeable = interactive && !c.given && !c.answer;
           return (
             <div

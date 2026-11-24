@@ -136,7 +136,7 @@ export default function MiniSudoku({ card, active, ended, reveal, onMove, onFirs
         digit: wrongOrBlank ? answer[r][c] : digit,
         given,
         entry: !given && digit !== 0 && !wrongOrBlank,
-        conflict: !wrongOrBlank && conflicts.some(([cr, cc]) => cr === r && cc === c),
+        conflict: !showAnswer && conflicts.some(([cr, cc]) => cr === r && cc === c),
         selected: selected?.[0] === r && selected?.[1] === c,
         answer: wrongOrBlank,
       };
@@ -215,5 +215,6 @@ export const miniSudokuResult: GameResult = {
   },
   reveal: () => null,
   failedLabel: "Out of tries",
+  tallyWhenGaveUp: true,
   badge: (_puzzle, progress) => (mistakesOf(progress) === 0 ? { text: "No mistakes", tone: "hit" } : null),
 };
