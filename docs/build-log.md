@@ -90,3 +90,8 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   server sets `Card.passed` (migration 0002) and logs one `pass` event, atomically and only while the card is not over.
   The card is never ended, so coming back resumes it, time keeps adding up, and only solve, fail or Give up send
   `/end` (which always reveals). Task 8 treats an unfinished passed card as a skip (weak skip if a move was made).
+
+- [x] Ladder pink rule (Sia's request, not in the plan) · `fix/ladder-pink-rule` · PR #14 · tests: 215 web
+  How it works: `LadderRow` takes the target word; on a step, the changed letter is `present` (pink) only if the
+  target contains it, otherwise every tile is `miss`. The game screen, the result's mini ladder and the How to play
+  example all pass the target, so FLY → FRY (towards THY) shows no pink and FRY → TRY shows only the T.
