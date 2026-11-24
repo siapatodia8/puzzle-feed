@@ -293,6 +293,7 @@ test("a card passed in under 1.5s never sends an end", async () => {
   await moveTo({ active: false, far: true });
   act(() => flushLeave());
   expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
 test("leaving a seen card is pending: coming back resumes play with no end", async () => {
@@ -354,6 +355,18 @@ test("a card is only seen after 1.5s of visible active time", async () => {
   await moveTo({ active: false });
   await moveTo({ active: false, far: true });
   expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
+});
+
+test("time adds up across a pass: the later end carries the total", async () => {
+  const { moveTo } = renderCard();
+  advance(2000);
+  await moveTo({ active: false, far: true });
+  expect(api.passCard).toHaveBeenCalledWith(1, { started: false, elapsed_ms: 2000 });
+  await moveTo({ active: true });
+  advance(1000);
+  await userEvent.click(screen.getByRole("button", { name: "Give up" }));
+  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "gave_up", elapsed_ms: 3000 }));
 });
 
 test("leaving the feed passes a pending card once", async () => {
@@ -377,8 +390,6 @@ test("leaving after giving up sends no second end", async () => {
   expect(api.endCard).toHaveBeenCalledTimes(1);
   expect(api.passCard).not.toHaveBeenCalled();
 });
-
-// Result panel
 
 // Like and Less
 

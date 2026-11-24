@@ -8,8 +8,7 @@
  * Entries outlive their CardFrame on purpose: Next swaps the page before the layout sees the new path,
  * so on back/forward the cards have already unmounted when the flush runs.
  */
-/** `immediate`: send now, without waiting for a move in flight (the page is closing). */
-type Leave = (immediate: boolean) => void;
+type Leave = () => void;
 
 const pending = new Map<number, Leave>();
 
@@ -24,10 +23,10 @@ export function clearPendingLeave(cardId: number): void {
 }
 
 /** Leaving the feed: pass every pending card. */
-export function flushLeave({ immediate = false }: { immediate?: boolean } = {}): void {
+export function flushLeave(): void {
   const leaves = [...pending.values()];
   pending.clear();
-  leaves.forEach((leave) => leave(immediate));
+  leaves.forEach((leave) => leave());
 }
 
 /** Tests only: forget every card without ending it. */

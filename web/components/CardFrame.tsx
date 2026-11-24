@@ -28,7 +28,7 @@ import { CARD_SIZE, GAME_THEME, MAX_LEVEL } from "@/lib/games";
 import type { CardView, EndIn, EndOut, EndReason, MoveOut } from "@/lib/types";
 
 type EndBody = Omit<EndIn, "local_date">;
-type Outcome = { reason: EndReason; started: boolean; elapsed_ms: number; end: EndOut | null };
+type Outcome = { reason: EndReason; elapsed_ms: number; end: EndOut | null };
 
 type Props = {
   view: CardView;
@@ -78,7 +78,7 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
       setFailedBody(null);
       try {
         const end = await endCard(id, body);
-        setOutcome({ reason: body.reason, started: body.started, elapsed_ms: body.elapsed_ms, end });
+        setOutcome({ reason: body.reason, elapsed_ms: body.elapsed_ms, end });
       } catch {
         setFailedBody(body);
       }
@@ -88,22 +88,22 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
 
   const start = useCallback(
     (body: EndBody) => {
-      setOutcome({ reason: body.reason, started: body.started, elapsed_ms: body.elapsed_ms, end: null });
+      setOutcome({ reason: body.reason, elapsed_ms: body.elapsed_ms, end: null });
       void send(body);
     },
     [send],
   );
 
-  /** End the card once. `immediate` skips waiting for a move in flight (the page is closing). */
+  /** End the card once, after any move in flight has landed. */
   const finish = useCallback(
-    (body: EndBody, immediate = false) => {
+    (body: EndBody) => {
       if (endSent.current) return;
       endSent.current = true;
       clearPendingLeave(id);
       setEnded(true);
       onEnded?.(id);
       const inFlight = pendingMove.current;
-      if (!inFlight || immediate) {
+      if (!inFlight) {
         start(body);
         return;
       }

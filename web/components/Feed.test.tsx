@@ -165,6 +165,7 @@ test("flying past cards in under 1.5s each sends nothing", async () => {
   showCard(3);
   act(() => window.dispatchEvent(new Event("pagehide")));
   expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
 test("ArrowDown scrolls to exactly the next card", async () => {

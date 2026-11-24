@@ -184,7 +184,7 @@ export default function Feed() {
 
   // Closing or reloading the page passes the card on screen and any pending ones.
   useEffect(() => {
-    const onHide = () => flushLeave({ immediate: true });
+    const onHide = () => flushLeave();
     window.addEventListener("pagehide", onHide);
     return () => window.removeEventListener("pagehide", onHide);
   }, []);

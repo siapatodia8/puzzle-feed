@@ -109,6 +109,7 @@ test("a click something else already handled sends nothing", () => {
   event.preventDefault();
   fireEvent(link, event);
   expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
 test("leaving / with back or forward passes the card once", () => {
@@ -142,6 +143,7 @@ test("clicking For you while on the feed ends nothing", async () => {
   advance(2000);
   await userEvent.click(screen.getByRole("link", { name: /For you/ }));
   expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
 test("an already-ended card sends nothing when the feed is left", async () => {
@@ -151,6 +153,7 @@ test("an already-ended card sends nothing when the feed is left", async () => {
   act(() => flushLeave());
   expect(api.endCard).toHaveBeenCalledTimes(1);
   expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "gave_up" }));
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
 test("a card served already ended sends nothing", () => {
@@ -158,6 +161,7 @@ test("a card served already ended sends nothing", () => {
   advance(2000);
   act(() => flushLeave());
   expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
 test("a card that was never active is not ended", () => {
@@ -165,4 +169,5 @@ test("a card that was never active is not ended", () => {
   advance(2000);
   act(() => flushLeave());
   expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
 });

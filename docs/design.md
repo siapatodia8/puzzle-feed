@@ -83,12 +83,9 @@ See them all at /kit (dev only).
    "Type a word, press Enter" (muted, 13px) or the server's error verbatim in `error`, then the keypad.
 2. **Solved.** Grid read-only. Below a 2px ink divider, centered chips: "Solved" (check), time m:ss
    (clock), "N guesses" (list), and "Level up" (arrow-up, `hit` fill) only if level_after > level_before.
-3. **Not solved.** Out of guesses or gave up: "The word was" (muted 12px), then the answer uppercase
+3. **Not solved.** Out of guesses or gave up (scrolling past is a pass, not an end: the card stays playable): "The word was" (muted 12px), then the answer uppercase
    24px/800, letter-spaced. Chips: "Out of guesses" or "Gave up" (flag), time, and "Level down"
    (arrow-down, white) only if level_after < level_before.
-   Moved on: chip "Skipped" (never started) or "Moved on" (started), time, and a "Reveal answer" pill
-   (white, 2px ink border, 13px/600). No answer shows until it is pressed; then "The word was" as above.
-   If loading fails: "Couldn't load the answer" (`error`, 13px/600) under the pill, which stays usable.
 4. **Level popover.** From the Level button, a `bubble` to its right: game name (muted 11px) over
    "Level N of 10" (800, 16px). Closes on a click outside or Escape.
 5. **Loading / error.** A `sticker` card with `wg` fill: "Loading puzzles…", or "Couldn't reach the
@@ -105,8 +102,8 @@ See them all at /kit (dev only).
    target in `hit`. The ladder is compact and packed at the top of the board: chips, start, steps, typing row, a short dashed connector, target. Each new step pushes the target down one row; the spare space sits below the target, above the controls. Only once the ladder reaches the board's full height (target just above the controls) do the steps scroll, with the newest step kept in view, up to the step cap. Inner scrolling uses `ScrollBox`, which takes the wheel only while it can scroll and hands it to the feed at its edges. Under it: the status line and
    the undo "life" pill (`LifePill`: filled pink heart "1 undo left", then outline "No undos left"), then the
    keypad without marks. Solved: the last row turns `hit`; chips add "N steps" and a par chip ("Par!" or
-   "N under par" in `hit`, "+N" white); then "The shortest was N steps, and there were K ways." Gave up / moved on
-   (after Reveal answer): the same line, then "From WORD you were N steps away:" with a 28px mini ladder (scrolls in a `ScrollBox` capped at 156px), or
+   "N under par" in `hit`, "+N" white); then "The shortest was N steps, and there were K ways." Gave up:
+   the same line, then "From WORD you were N steps away:" with a 28px mini ladder (scrolls in a `ScrollBox` capped at 156px), or
    "WORD was a dead end: no path from there."; if you never moved, one shortest ladder from the start.
 8. **Games and Stats tabs.** Heading plus one muted line "Coming soon" until Tasks 11 and 12.
 
