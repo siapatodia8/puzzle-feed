@@ -40,6 +40,7 @@ class Card(SQLModel, table=True):
     result: str | None = None  # "solved" | "failed" | None
     started: bool = False
     ended: bool = False
+    passed: bool = False  # scrolled past while still in play (POST /pass); the card stays playable
     end_reason: str | None = None  # EndIn.reason of the first /end
     liked: bool = False
     showed_less: bool = False
@@ -53,7 +54,7 @@ class Event(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     card_id: int = Field(foreign_key="card.id", index=True)
     game: str
-    type: str  # "end" | "like" | "unlike" | "show_less" | "undo_show_less"
+    type: str  # "end" | "pass" | "like" | "unlike" | "show_less" | "undo_show_less"
     elapsed_ms: int | None = None
     mistakes: int | None = None
     local_date: str

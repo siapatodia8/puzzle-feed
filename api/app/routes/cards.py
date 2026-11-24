@@ -5,7 +5,7 @@ from sqlmodel import Session
 
 from app import services
 from app.db import get_session
-from app.schemas import EndIn, EndOut, MoveIn, MoveOut, ReactIn, RevealOut
+from app.schemas import EndIn, EndOut, MoveIn, MoveOut, PassIn, ReactIn
 
 router = APIRouter(prefix="/cards")
 
@@ -30,14 +30,12 @@ def end(card_id: int, body: EndIn, session: Session = Depends(get_session)) -> E
         raise HTTPException(409, "Puzzle is not finished")
 
 
-@router.get("/{card_id}/reveal")
-def reveal(card_id: int, session: Session = Depends(get_session)) -> RevealOut:
+@router.post("/{card_id}/pass")
+def pass_(card_id: int, body: PassIn, session: Session = Depends(get_session)) -> None:
     try:
-        return RevealOut(reveal=services.reveal_card(session, card_id))
+        services.pass_card(session, card_id, body)
     except services.CardNotFound:
         raise HTTPException(404, "Card not found")
-    except services.CardNotEnded:
-        raise HTTPException(409, "Card is not over")
 
 
 def _react(card_id: int, kind: Literal["like", "show_less"], body: ReactIn, session: Session) -> None:

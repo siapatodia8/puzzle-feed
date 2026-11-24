@@ -32,15 +32,17 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
   Wheel, arrow keys and arrow buttons step from where the feed is heading (`target`), not the observed card.
 
 ## Leaving a card
-- `CardFrame` sends the card's one `/end`. Deliberate ends are immediate: solved, out of guesses, Give up.
-  An end waits for a move in flight, so a solve that lands counts as completed.
+- `CardFrame` sends the card's one `/end`, only when the card is over: solved, out of guesses, Give up
+  (`completed | gave_up`). An end waits for a move in flight, so a solve that lands counts as completed.
 - Seen: active and visible for `SEEN_MS` (1.5s) in total, or started. Never-seen cards send nothing.
-- Leaving is pending: a seen card that stops being active is not ended; coming back resumes play. Its
-  moved_on goes out when the active card is `LEAVE_DISTANCE` (2) cards away (`far`), or on leaving the
+- Leaving never ends a card. A seen card that stops being active is passed once per mount
+  (`POST /cards/{id}/pass`, `keepalive`; `passBody`, `passCard`) when the active card is `LEAVE_DISTANCE` (2) cards away (`far`), or on leaving the
   feed: a plain sidebar click (not modifier or new-tab clicks), back/forward off "/" (Sidebar's pathname
   effect), or `pagehide`. Each calls `flushLeave()` (`lib/activeCard.ts`); entries outlive unmount.
-- `elapsed_ms` counts only while active, the page is visible and How to play is closed. `/end` uses `keepalive`.
-- A moved_on `/end` returns no answer; the result panel's Reveal answer asks `GET /cards/{id}/reveal`.
+  A pass is a skip signal for the engine: the card stays playable (no result panel, keys work on return).
+- `elapsed_ms` counts only while active, the page is visible and How to play is closed; it keeps adding up
+  across visits and the eventual `/end` carries the total. `/end` uses `keepalive` too.
+- `/end` always returns the answer. There is no Reveal answer, and no Skipped or Moved on chip.
 
 ## Games on the client
 - `GameProps` (lib/types.ts): `{card, active, ended, onMove(m) => Promise<MoveOut>, onFirstInput()}`.

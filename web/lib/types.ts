@@ -25,10 +25,17 @@ export type MoveOut = {
   error: string | null;
 };
 
-export type EndReason = "completed" | "gave_up" | "moved_on";
+export type EndReason = "completed" | "gave_up";
 
 export type EndIn = {
   reason: EndReason;
+  started: boolean;
+  elapsed_ms: number;
+  local_date: string;
+};
+
+/** Leaving a card without finishing it: a skip signal; the card stays open. */
+export type PassIn = {
   started: boolean;
   elapsed_ms: number;
   local_date: string;
@@ -38,8 +45,8 @@ export type EndOut = {
   signal: string | null;
   level_before: number | null;
   level_after: number | null;
-  /** The answer; null when the player moved on without finishing (ask GET /reveal for it). */
-  reveal: Record<string, unknown> | null;
+  /** The answer: an ended card is always over. */
+  reveal: Record<string, unknown>;
 };
 
 /** How a Word guess letter scored. */

@@ -15,7 +15,7 @@ vi.mock("@/lib/api", () => ({
   showLess: vi.fn(),
   unlike: vi.fn(),
   undoShowLess: vi.fn(),
-  revealAnswer: vi.fn(),
+  passCard: vi.fn(),
 }));
 
 let observed: Element[] = [];

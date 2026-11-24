@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 from app.games import GAMES
 from app.games.base import GameId
 from app.models import Card, Event, GameState, Puzzle
-from app.schemas import CardOut, EndIn, EndOut, MoveOut
+from app.schemas import CardOut, EndIn, EndOut, MoveOut, PassIn
 
 
 class CardNotFound(Exception):
@@ -18,10 +18,6 @@ class CardNotFound(Exception):
 
 class CardEnded(Exception):
     """The card is already over, so it takes no more moves."""
-
-
-class CardNotEnded(Exception):
-    """The card is still in play, so its answer stays on the server."""
 
 
 class CardNotFinished(Exception):
@@ -103,18 +99,8 @@ def apply_move(session: Session, card_id: int, move: dict, local_date: str) -> M
 
 
 def _end_out(card: Card, puzzle: Puzzle) -> EndOut:
-    # Solved/failed/gave up show the answer; moving on from an unfinished puzzle doesn't (ask for it).
-    shown = card.result is not None or card.end_reason == "gave_up"
     return EndOut(signal=card.signal, level_before=card.level_before, level_after=card.level_after,
-                  reveal=GAMES[puzzle.game].reveal(puzzle.solution, card.progress) if shown else None)
-
-
-def reveal_card(session: Session, card_id: int) -> dict:
-    card = _card(session, card_id)
-    if not card.ended:
-        raise CardNotEnded(card_id)
-    puzzle = session.get(Puzzle, card.puzzle_id)
-    return GAMES[puzzle.game].reveal(puzzle.solution, card.progress)
+                  reveal=GAMES[puzzle.game].reveal(puzzle.solution, card.progress))
 
 
 def end_card(session: Session, card_id: int, body: EndIn) -> EndOut:
@@ -139,6 +125,25 @@ def end_card(session: Session, card_id: int, body: EndIn) -> EndOut:
     session.commit()
     session.refresh(card)
     return _end_out(card, puzzle)
+
+
+def pass_card(session: Session, card_id: int, body: PassIn) -> None:
+    """Log that the card was scrolled past. It stays in play; once it is over a pass is ignored."""
+    card = _card(session, card_id)
+    if card.ended or card.result is not None:
+        return
+    claimed = session.execute(
+        update(Card)
+        .where(Card.id == card_id, Card.passed.is_(False), Card.ended.is_(False), Card.result.is_(None))
+        .values(passed=True)
+    )
+    if claimed.rowcount == 0:  # already passed, or it ended / was solved since we read it
+        session.rollback()
+        return
+    puzzle = session.get(Puzzle, card.puzzle_id)
+    session.add(Event(card_id=card_id, game=puzzle.game, type="pass", elapsed_ms=body.elapsed_ms,
+                      local_date=body.local_date))
+    session.commit()
 
 
 Kind = Literal["like", "show_less"]

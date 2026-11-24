@@ -16,7 +16,7 @@ vi.mock("@/lib/api", () => ({
   showLess: vi.fn(),
   unlike: vi.fn(),
   undoShowLess: vi.fn(),
-  revealAnswer: vi.fn(),
+  passCard: vi.fn(),
 }));
 const nav = vi.hoisted(() => ({ path: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => nav.path }));
@@ -48,6 +48,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   now = 100_000;
   vi.setSystemTime(now);
+  vi.mocked(api.passCard).mockReset().mockResolvedValue(undefined);
   vi.mocked(api.endCard).mockReset().mockResolvedValue({
     signal: null,
     level_before: 3,
@@ -69,13 +70,14 @@ function feedWithSidebar() {
   );
 }
 
-test("clicking Games while a seen card is active ends it once as moved_on", async () => {
+test("clicking Games while a seen card is active passes it once and sends no end", async () => {
   feedWithSidebar();
   advance(2000);
   await userEvent.click(screen.getByRole("link", { name: /Games/ }));
   await userEvent.click(screen.getByRole("link", { name: /Stats/ }));
-  expect(api.endCard).toHaveBeenCalledTimes(1);
-  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "moved_on", elapsed_ms: 2000 }));
+  expect(api.passCard).toHaveBeenCalledTimes(1);
+  expect(api.passCard).toHaveBeenCalledWith(1, { started: false, elapsed_ms: 2000 });
+  expect(api.endCard).not.toHaveBeenCalled();
 });
 
 test("leaving the feed within 1.5s of a card sends nothing", async () => {
@@ -83,6 +85,7 @@ test("leaving the feed within 1.5s of a card sends nothing", async () => {
   advance(1000);
   await userEvent.click(screen.getByRole("link", { name: /Games/ }));
   expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
 test.each([
@@ -95,7 +98,7 @@ test.each([
   feedWithSidebar();
   advance(2000);
   fireEvent.click(screen.getByRole("link", { name: /Games/ }), init);
-  expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
 test("a click something else already handled sends nothing", () => {
@@ -106,9 +109,10 @@ test("a click something else already handled sends nothing", () => {
   event.preventDefault();
   fireEvent(link, event);
   expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
-test("leaving / with back or forward ends the card once", () => {
+test("leaving / with back or forward passes the card once", () => {
   const { rerender } = feedWithSidebar();
   advance(2000);
   nav.path = "/games";
@@ -120,17 +124,18 @@ test("leaving / with back or forward ends the card once", () => {
   );
   nav.path = "/stats";
   rerender(<Sidebar />);
-  expect(api.endCard).toHaveBeenCalledTimes(1);
-  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "moved_on" }));
+  expect(api.passCard).toHaveBeenCalledTimes(1);
+  expect(api.endCard).not.toHaveBeenCalled();
 });
 
-test("back/forward still ends the card when the feed has already unmounted", () => {
+test("back/forward still passes the card when the feed has already unmounted", () => {
   const { rerender } = feedWithSidebar();
   advance(2000);
   // Next swaps the page and updates the sidebar in one commit, so the card unmounts first.
   nav.path = "/games";
   rerender(<Sidebar />);
-  expect(api.endCard).toHaveBeenCalledTimes(1);
+  expect(api.passCard).toHaveBeenCalledTimes(1);
+  expect(api.endCard).not.toHaveBeenCalled();
 });
 
 test("clicking For you while on the feed ends nothing", async () => {
@@ -138,6 +143,7 @@ test("clicking For you while on the feed ends nothing", async () => {
   advance(2000);
   await userEvent.click(screen.getByRole("link", { name: /For you/ }));
   expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
 test("an already-ended card sends nothing when the feed is left", async () => {
@@ -147,6 +153,7 @@ test("an already-ended card sends nothing when the feed is left", async () => {
   act(() => flushLeave());
   expect(api.endCard).toHaveBeenCalledTimes(1);
   expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "gave_up" }));
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
 test("a card served already ended sends nothing", () => {
@@ -154,6 +161,7 @@ test("a card served already ended sends nothing", () => {
   advance(2000);
   act(() => flushLeave());
   expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
 test("a card that was never active is not ended", () => {
@@ -161,4 +169,5 @@ test("a card that was never active is not ended", () => {
   advance(2000);
   act(() => flushLeave());
   expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
 });

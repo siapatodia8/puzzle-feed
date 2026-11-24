@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { endCard, like, move, nextCards, revealAnswer, undoShowLess, unlike } from "@/lib/api";
+import { endCard, like, move, nextCards, passCard, undoShowLess, unlike } from "@/lib/api";
 
 const fetchMock = vi.fn();
 
@@ -35,8 +35,15 @@ test("posts add local_date to the body", async () => {
 });
 
 test("endCard survives the page closing (keepalive)", async () => {
-  await endCard(7, { reason: "moved_on", started: false, elapsed_ms: 0 });
+  await endCard(7, { reason: "gave_up", started: false, elapsed_ms: 0 });
   expect(fetchMock.mock.calls[0][1]).toMatchObject({ keepalive: true });
+});
+
+test("passCard posts the pass with a local date and survives the page closing (keepalive)", async () => {
+  await passCard(7, { started: false, elapsed_ms: 0 });
+  expect(fetchMock.mock.calls[0][0]).toBe("/api/cards/7/pass");
+  expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", keepalive: true });
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ started: false, elapsed_ms: 0, local_date: "2026-11-23" });
 });
 
 test("a failed response throws", async () => {
@@ -52,10 +59,4 @@ test("undoing Like and Less sends DELETE with the local date", async () => {
     ["/api/cards/7/like", "DELETE", { local_date: "2026-11-23" }],
     ["/api/cards/7/show-less", "DELETE", { local_date: "2026-11-23" }],
   ]);
-});
-
-test("revealAnswer reads the ended card's answer", async () => {
-  fetchMock.mockImplementation(async () => new Response(JSON.stringify({ reveal: { answer: "most" } }), { status: 200 }));
-  await expect(revealAnswer(7)).resolves.toEqual({ answer: "most" });
-  expect(fetchMock).toHaveBeenCalledWith("/api/cards/7/reveal", undefined);
 });

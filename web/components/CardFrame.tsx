@@ -20,20 +20,20 @@ import { GAME_RESULTS, GAME_SCREENS, type GameResult } from "@/components/games"
 import HowToCard from "@/components/HowToCard";
 import { Chip, PillButton, RoundButton } from "@/components/ui";
 import { clearPendingLeave, setPendingLeave } from "@/lib/activeCard";
-import { endCard, like, move, revealAnswer, showLess, undoShowLess, unlike } from "@/lib/api";
-import { leaveBody, readWatch, runWatch, SEEN_MS, STOPPED } from "@/lib/feedLogic";
+import { endCard, like, move, passCard, showLess, undoShowLess, unlike } from "@/lib/api";
+import { passBody, readWatch, runWatch, SEEN_MS, STOPPED } from "@/lib/feedLogic";
 import { formatTime } from "@/lib/format";
 import { GAME_INFO } from "@/lib/gameInfo";
 import { CARD_SIZE, GAME_THEME, MAX_LEVEL } from "@/lib/games";
 import type { CardView, EndIn, EndOut, EndReason, MoveOut } from "@/lib/types";
 
 type EndBody = Omit<EndIn, "local_date">;
-type Outcome = { reason: EndReason; started: boolean; elapsed_ms: number; end: EndOut | null };
+type Outcome = { reason: EndReason; elapsed_ms: number; end: EndOut | null };
 
 type Props = {
   view: CardView;
   active: boolean;
-  /** At least LEAVE_DISTANCE cards from the active one: a left card's pending moved_on goes out. */
+  /** At least LEAVE_DISTANCE cards from the active one: a left card's pending pass goes out. */
   far?: boolean;
   /** The player's first key press on this card. */
   onStart?: (cardId: number) => void;
@@ -45,8 +45,8 @@ type Props = {
  * One card: header, the game screen, the button column, the result panel, and How to play on its back.
  * Every /end for the card goes through `finish`, which sends at most one, and only after any move in
  * flight has landed (so a solve that lands is recorded as completed).
- * Leaving is pending (web/CLAUDE.md, "Leaving a card"): a seen card that stops being active ends as
- * moved_on only once it is `far`, or when the feed is left.
+ * Leaving is pending (web/CLAUDE.md, "Leaving a card"): a seen card that stops being active is passed
+ * (once, never ended) when it is `far` or the feed is left; it stays playable.
  */
 export default function CardFrame({ view, active, far = false, onStart, onEnded }: Props) {
   const id = view.card_id;
@@ -56,6 +56,7 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
   const info = GAME_INFO[view.game];
 
   const endSent = useRef(view.ended);
+  const passSent = useRef(false);
   const started = useRef(view.started);
   const pendingMove = useRef<Promise<MoveOut> | null>(null);
   const finalResult = useRef<"solved" | "failed" | null>(view.result);
@@ -71,15 +72,13 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
   /** Like/Less calls go out one at a time, in click order; `confirmed` is what the server last accepted. */
   const reactions = useRef({ queue: Promise.resolve(), latest: 0, confirmed: { liked: false, less: false } });
   const [howTo, setHowTo] = useState(false);
-  const [answer, setAnswer] = useState<Record<string, unknown> | null>(null);
-  const [revealFailed, setRevealFailed] = useState(false);
 
   const send = useCallback(
     async (body: EndBody) => {
       setFailedBody(null);
       try {
         const end = await endCard(id, body);
-        setOutcome({ reason: body.reason, started: body.started, elapsed_ms: body.elapsed_ms, end });
+        setOutcome({ reason: body.reason, elapsed_ms: body.elapsed_ms, end });
       } catch {
         setFailedBody(body);
       }
@@ -89,22 +88,22 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
 
   const start = useCallback(
     (body: EndBody) => {
-      setOutcome({ reason: body.reason, started: body.started, elapsed_ms: body.elapsed_ms, end: null });
+      setOutcome({ reason: body.reason, elapsed_ms: body.elapsed_ms, end: null });
       void send(body);
     },
     [send],
   );
 
-  /** End the card once. `immediate` skips waiting for a move in flight (the page is closing). */
+  /** End the card once, after any move in flight has landed. */
   const finish = useCallback(
-    (body: EndBody, immediate = false) => {
+    (body: EndBody) => {
       if (endSent.current) return;
       endSent.current = true;
       clearPendingLeave(id);
       setEnded(true);
       onEnded?.(id);
       const inFlight = pendingMove.current;
-      if (!inFlight || immediate) {
+      if (!inFlight) {
         start(body);
         return;
       }
@@ -118,11 +117,11 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
   const playedMs = useCallback(() => readWatch(watch.current.play, Date.now()), []);
   const seen = () => started.current || readWatch(watch.current.seen, Date.now()) >= SEEN_MS;
 
-  /** End a seen, unfinished card as moved_on. Never-seen cards send nothing. */
-  const leave = (immediate: boolean) => {
-    if (endSent.current || !seen()) return;
-    const body = leaveBody({ ended: false, started: started.current }, playedMs());
-    if (body) finish(body, immediate);
+  /** Pass a seen, unfinished card once (fire and forget); the card stays open. Never-seen cards send nothing. */
+  const leave = () => {
+    if (endSent.current || passSent.current || !seen()) return;
+    passSent.current = true;
+    passCard(id, passBody({ started: started.current }, playedMs())).catch(() => {});
   };
   const leaveRef = useRef(leave);
   useEffect(() => {
@@ -150,16 +149,16 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
   }, [active, howTo]);
 
   // The active card, and a seen card after it stops being active (pending), stay registered so that
-  // leaving the feed ends them. No unregister on unmount: see lib/activeCard.ts.
+  // leaving the feed passes them. No unregister on unmount: see lib/activeCard.ts.
   useEffect(() => {
     if (ended) clearPendingLeave(id);
-    else if (active) setPendingLeave(id, (immediate) => leaveRef.current(immediate));
+    else if (active) setPendingLeave(id, () => leaveRef.current());
     else if (!seen()) clearPendingLeave(id);
   }, [active, ended, id]);
 
-  // A pending card ends once the feed is far enough past it.
+  // A pending card is passed once the feed is far enough past it.
   useEffect(() => {
-    if (far && !active) leaveRef.current(false);
+    if (far && !active) leaveRef.current();
   }, [far, active]);
 
   const handleMove = useCallback(
@@ -218,13 +217,6 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
   const toggleLess = () =>
     less ? react({ liked, less: false }, undoShowLess) : react({ liked: false, less: true }, showLess);
 
-  const reveal = () => {
-    setRevealFailed(false);
-    revealAnswer(id)
-      .then(setAnswer)
-      .catch(() => setRevealFailed(true));
-  };
-
   // How to play: the i button flips the card; Got it, the close button or Escape flips it back.
   const infoButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -249,7 +241,7 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
     return () => window.removeEventListener("keydown", onKey, true);
   }, [howTo, active, toggleHowTo]);
 
-  const endReveal = outcome?.end?.reveal ?? answer;
+  const endReveal = outcome?.end?.reveal ?? null;
 
   return (
     <div className="flex items-center gap-6">
@@ -306,8 +298,6 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
                 failedLabel={copy.failedLabel}
                 badge={result === "solved" ? (copy.badge?.(view.puzzle, progress) ?? null) : null}
                 section={endReveal && copy.Section ? { Section: copy.Section, reveal: endReveal, progress } : null}
-                onReveal={outcome.end && !endReveal ? reveal : undefined}
-                revealFailed={revealFailed}
                 onRetry={failedBody ? () => void send(failedBody) : undefined}
               />
             )}
@@ -347,24 +337,15 @@ type ResultPanelProps = {
     reveal: Record<string, unknown>;
     progress: Record<string, unknown>;
   } | null;
-  /** Set for a moved-on card whose answer hasn't been asked for yet. */
-  onReveal?: () => void;
-  revealFailed: boolean;
   onRetry?: () => void;
 };
 
-function stopLabelFor(outcome: Outcome, failed: boolean, failedLabel: string): string {
-  if (failed) return failedLabel;
-  if (outcome.reason === "gave_up") return "Gave up";
-  return outcome.started ? "Moved on" : "Skipped";
-}
-
 function ResultPanel(props: ResultPanelProps) {
-  const { outcome, solved, failed, tally, revealed, failedLabel, badge, section, onReveal, revealFailed, onRetry } = props;
+  const { outcome, solved, failed, tally, revealed, failedLabel, badge, section, onRetry } = props;
   const { end } = outcome;
   const before = end?.level_before ?? null;
   const after = end?.level_after ?? null;
-  const stopLabel = stopLabelFor(outcome, failed, failedLabel);
+  const stopLabel = failed ? failedLabel : "Gave up";
 
   return (
     <section aria-label="Result" className="flex shrink-0 flex-col items-center gap-3 border-t-2 border-ink pt-4">
@@ -391,18 +372,6 @@ function ResultPanel(props: ResultPanelProps) {
         {before !== null && after !== null && after < before && <Chip icon={ArrowDown}>Level down</Chip>}
       </div>
       {section && <section.Section reveal={section.reveal} progress={section.progress} solved={solved} />}
-      {!solved && onReveal && (
-        <button
-          type="button"
-          onClick={onReveal}
-          className="rounded-full border-2 border-ink bg-page px-4 py-1.5 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-        >
-          Reveal answer
-        </button>
-      )}
-      {!solved && onReveal && revealFailed && (
-        <p className="text-[13px] font-semibold text-error">Couldn&apos;t load the answer</p>
-      )}
       {onRetry && (
         <div className="flex flex-col items-center gap-2">
           <p className="text-[13px] font-semibold text-error">Couldn&apos;t save the result</p>

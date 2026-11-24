@@ -16,7 +16,7 @@ vi.mock("@/lib/api", () => ({
   showLess: vi.fn(),
   unlike: vi.fn(),
   undoShowLess: vi.fn(),
-  revealAnswer: vi.fn(),
+  passCard: vi.fn(),
 }));
 
 let observed: Element[] = [];
@@ -76,6 +76,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = scrollIntoView;
   scrollIntoView.mockReset();
   vi.mocked(api.nextCards).mockReset();
+  vi.mocked(api.passCard).mockReset().mockResolvedValue(undefined);
   vi.mocked(api.endCard).mockReset().mockResolvedValue({
     signal: null,
     level_before: 1,
@@ -134,7 +135,7 @@ test("moving to the next card tops up the feed and ends nothing yet", async () =
   expect(api.endCard).not.toHaveBeenCalled();
 });
 
-test("a seen card ends once as moved_on when the feed is two cards past it", async () => {
+test("a seen card is passed once, not ended, when the feed is two cards past it", async () => {
   clock();
   vi.mocked(api.nextCards).mockResolvedValueOnce([card(1), card(2), card(3)]);
   vi.mocked(api.nextCards).mockResolvedValue([card(4), card(5)]);
@@ -145,8 +146,9 @@ test("a seen card ends once as moved_on when the feed is two cards past it", asy
   showCard(1);
   advance(500);
   showCard(2);
-  await waitFor(() => expect(api.endCard).toHaveBeenCalledTimes(1));
-  expect(api.endCard).toHaveBeenCalledWith(1, { reason: "moved_on", started: false, elapsed_ms: 2000 });
+  await waitFor(() => expect(api.passCard).toHaveBeenCalledTimes(1));
+  expect(api.passCard).toHaveBeenCalledWith(1, { started: false, elapsed_ms: 2000 });
+  expect(api.endCard).not.toHaveBeenCalled();
 });
 
 test("flying past cards in under 1.5s each sends nothing", async () => {
@@ -163,6 +165,7 @@ test("flying past cards in under 1.5s each sends nothing", async () => {
   showCard(3);
   act(() => window.dispatchEvent(new Event("pagehide")));
   expect(api.endCard).not.toHaveBeenCalled();
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
 test("ArrowDown scrolls to exactly the next card", async () => {
@@ -273,7 +276,7 @@ test("the wheel's default scroll is cancelled", async () => {
   expect(notCancelled).toBe(false);
 });
 
-test("pagehide ends the active card and a pending one, once each", async () => {
+test("pagehide passes the active card and a pending one, once each", async () => {
   clock();
   vi.mocked(api.nextCards).mockResolvedValueOnce([card(1), card(2), card(3)]);
   vi.mocked(api.nextCards).mockResolvedValue([card(4)]);
@@ -287,9 +290,10 @@ test("pagehide ends the active card and a pending one, once each", async () => {
     window.dispatchEvent(new Event("pagehide"));
     window.dispatchEvent(new Event("pagehide"));
   });
-  expect(api.endCard).toHaveBeenCalledTimes(2);
-  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "moved_on", elapsed_ms: 2000 }));
-  expect(api.endCard).toHaveBeenCalledWith(2, expect.objectContaining({ reason: "moved_on", elapsed_ms: 3000 }));
+  expect(api.passCard).toHaveBeenCalledTimes(2);
+  expect(api.passCard).toHaveBeenCalledWith(1, expect.objectContaining({ elapsed_ms: 2000 }));
+  expect(api.passCard).toHaveBeenCalledWith(2, expect.objectContaining({ elapsed_ms: 3000 }));
+  expect(api.endCard).not.toHaveBeenCalled();
 });
 
 test("when a top-up brings no new cards, the feed says so and can try again", async () => {
