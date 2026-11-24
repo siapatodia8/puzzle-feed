@@ -1,12 +1,21 @@
+import logging
 import os
 import random
 from collections.abc import Iterator
+from datetime import datetime, timezone
+from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, create_engine
+
+logger = logging.getLogger(__name__)
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./puzzle_feed.db")
+MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 
 
 def make_engine(url: str) -> Engine:
@@ -22,12 +31,44 @@ def make_engine(url: str) -> Engine:
 engine = make_engine(DATABASE_URL)
 
 
+def run_migrations(engine: Engine) -> None:
+    """Upgrade the database to the latest migration, using this engine."""
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+
+
+def _set_aside_unversioned(engine: Engine) -> None:
+    """A database with tables but no alembic_version predates migrations.
+
+    A file SQLite database is renamed out of the way (migrations then build a fresh one);
+    anything else is left alone and reported.
+    """
+    tables = inspect(engine).get_table_names()
+    if not tables or "alembic_version" in tables:
+        return
+    database = engine.url.database
+    if engine.dialect.name != "sqlite" or not database or database == ":memory:":
+        raise RuntimeError(
+            "The database has tables but no alembic_version table, so it was not built by migrations. "
+            "Refusing to touch it: stamp it with Alembic or use an empty database."
+        )
+    engine.dispose()
+    path = Path(database)
+    backup = path.with_name(f"{path.name}.bak-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}")
+    path.rename(backup)
+    logger.warning("Database %s predates migrations; moved it to %s and built a new one.", path, backup)
+
+
 def init_db(engine: Engine) -> None:
-    """Create tables and seed one GameState (level 1) per registered game if missing."""
-    from app import models  # noqa: F401  (registers the tables)
+    """Apply migrations and seed one GameState (level 1) per registered game if missing."""
+    from app import models
     from app.games import GAMES
 
-    SQLModel.metadata.create_all(engine)
+    _set_aside_unversioned(engine)
+    run_migrations(engine)
     with Session(engine) as session:
         for game_id in GAMES:
             if session.get(models.GameState, game_id) is None:
