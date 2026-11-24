@@ -98,15 +98,16 @@ Time is the total active time on the card, across visits.
 |---|---|---|---|
 | 1 | 4, common, 7 | 3, 3, common | 4×4, 10 |
 | 2 | 4, common, 6 | 3, 4, common | 4×4, 8 |
-| 3 | 5, common, 6 | 4, 3, common | 4×4, 6 |
-| 4 | 5, tiers 1–2, 6 | 4, 4, common | 6×6, 24 |
-| 5 | 5, tiers 1–3, 6 | 4, 5, common | 6×6, 21 |
-| 6 | 5, tiers 1–3, 5 | 4, 5, tiers 1–2 | 6×6, 18 |
-| 7 | 6, common, 6 | 5, 4, common | 6×6, 16 |
-| 8 | 6, tiers 1–2, 6 | 5, 5, common | 6×6, 14 |
+| 3 | 5, common, 6 | 4, 4, common | 4×4, 6 |
+| 4 | 5, tiers 1–2, 6 | 4, 5, common | 6×6, 24 |
+| 5 | 5, tiers 1–3, 6 | 4, 5, tiers 1–2 | 6×6, 21 |
+| 6 | 5, tiers 1–3, 5 | 4, 6, tiers 1–2 | 6×6, 18 |
+| 7 | 6, common, 6 | 5, 5, common | 6×6, 16 |
+| 8 | 6, tiers 1–2, 6 | 5, 6, common | 6×6, 14 |
 | 9 | 6, tiers 1–3, 6 | 5, 6, tiers 1–2 | 6×6, 12 |
 | 10 | 6, tiers 1–3, 5 | 5, 7, tiers 1–2 | 6×6, 10 |
 Word tiers: 1 = everyday words … 3 = less common (SCOWL sizes, see `api/data/words/README`).
+Word ladder start and target differ in every letter, so its par is never below the word length.
 
 ## 5. Where it lives in code
 | Rule | File |

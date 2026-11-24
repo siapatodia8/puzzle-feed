@@ -4,8 +4,9 @@ Game id `word_ladder`. Part of Nybblets. General rules (points, interest, picker
 [engine.md](engine.md); this page covers only this game.
 
 ## 1. What it is
-You get a start word and a target word of the same length. Change one letter at a time, making a real word at every
-step, until you reach the target. Fewer steps is better; the fewest possible is called **par**. There is no fail
+You get a start word and a target word of the same length that share no letter in the same spot (COLD and WARM:
+every letter has to change at least once). Change one letter at a time, making a real word at every step, until you
+reach the target. Fewer steps is better; the fewest possible is called **par**. There is no fail
 state: you either reach the target or give up.
 
 ## 2. How to play
@@ -77,31 +78,41 @@ or target; "graph" is how many words the puzzle's path is built from.
 |---|---|---|---|---|---|
 | 1 | 3 | 3 | 1 | 275 | 275 |
 | 2 | 3 | 4 | 1 | 275 | 275 |
-| 3 | 4 | 3 | 1 | 798 | 924 |
-| 4 | 4 | 4 | 1 | 798 | 924 |
-| 5 | 4 | 5 | 1 | 798 | 924 |
-| 6 | 4 | 5 | 1-2 | 1,487 | 1,868 |
-| 7 | 5 | 4 | 1 | 895 | 1,364 |
-| 8 | 5 | 5 | 1 | 895 | 1,364 |
+| 3 | 4 | 4 | 1 | 798 | 924 |
+| 4 | 4 | 5 | 1 | 798 | 924 |
+| 5 | 4 | 5 | 1-2 | 1,487 | 1,868 |
+| 6 | 4 | 6 | 1-2 | 1,487 | 1,868 |
+| 7 | 5 | 5 | 1 | 895 | 1,364 |
+| 8 | 5 | 6 | 1 | 895 | 1,364 |
 | 9 | 5 | 6 | 1-2 | 2,068 | 3,445 |
 | 10 | 5 | 7 | 1-2 | 2,068 | 3,445 |
 
+Start and target differ in every letter, so par is never below the word length: every level has par >= letters.
+
 **What gets harder:** longer words, a longer par (more steps to plan), and rarer words in the middle. Par is not
-strictly rising: level 7 (par 4) is easier on paper than level 6 (par 5), but its words are longer.
+strictly rising: level 7 (par 5) is shorter than level 6 (par 6), but its words are longer.
 Examples (from the generator, one possible puzzle each):
-- Level 1: EAR to MAY, par 3: ear, bar, bay, may.
-- Level 10: SUING to SHRED, par 7: suing, swing, swine, shine, shins, shies, shied, shred.
+- Level 1: EAR to BIG, par 3: ear, bar, bag, big.
+- Level 10: LYING to CHEEK, par 7: lying, tying, thing, think, thick, chick, check, cheek.
+
+**Measured** (100 seeds per level, graphs already built, dev laptop, 2026-11-24): every level gives an all-different
+pair every time and takes at most about 6 ms (mean 0.3-3.4 ms; building a level's graph the first time adds up to
+14 ms). Exact par: 100% at levels 1-6, 9 and 10; level 7 96% (68 misses in 1,000 seeds, 6.8%: par 6 or 7 instead
+of 5), level 8 99% (6 in 1,000).
 
 ## 7. How puzzles are generated
 - Build a **graph**: two words are neighbors if they differ in one letter (found fast with wildcard buckets, e.g.
   `c_ld` holds cold and cord). The graph uses the level's tier words.
 - Pick a random start from the pool (no plurals or -ed forms as start or target, via `is_inflected`). **BFS**
   (breadth-first search) measures the exact number of steps to every other word. Look for a target at exactly the
-  level's par. Up to 50 random starts (`ATTEMPTS`) are tried.
+  level's par that differs from the start in every letter (`all_different`; words sharing a letter in the same spot
+  are never paired, in the fallbacks too). Up to 50 random starts (`ATTEMPTS`) are tried.
 - Prefer a fresh pair, i.e. one not seen before. `answer_key` is `start-target` with the two words sorted, so A-B and
   B-A count as the same pair. If only used pairs fit, a used pair at the exact par is reused.
-- If no pair at the exact par exists in 50 tries, take the closest distance (fresh pairs first, then nearest to
-  the level's par, then shorter). Then the puzzle's par is that real distance. (The original plan said "farthest".)
+- If no pair at the exact par exists in 50 tries, take the closest distance among all-different pairs (fresh pairs
+  first, then nearest to the level's par, then shorter). Then the puzzle's par is that real distance (never below
+  the word length). (The original plan said "farthest".) If no all-different pair is reachable at all, generation
+  raises; with the real word lists that never happens.
 - The stored path is a shortest path that prefers the most common words at each step (alphabetical ties), plus the
   count of all shortest paths. The path may include plurals or -ed words; only start and target avoid them.
 - Moves may use any allowed word, so par is always reachable with everyday words, but players can beat it.
@@ -122,8 +133,9 @@ Examples (from the generator, one possible puzzle each):
 **My suggestions (not agreed):**
 - Par is only the shortest path, but many puzzles have exactly one (`shortest_count` 1 at levels 3-10 in my samples);
   those feel rigid. Consider requiring 2 or more routes at low levels.
-- Level 7 and 8 are 5-letter words at par 4-5, while level 6 is 4-letter par 5 with tier 2; check the order by play data.
+- Level 7 and 8 are 5-letter words at par 5-6, while level 6 is 4-letter par 6 with tier 2; check the order by play data.
 - Fast solve is a fixed 60 s at every par; par 7 in 60 s is very hard. Make time scale with par (for example 12 s per step).
-- When fewer than 50 tries find an exact par (rare for 3-letter levels), the real par drifts from the table; log it.
+- When 50 tries find no exact par (about 7% of level 7 puzzles, under 1% elsewhere), the real par drifts from the
+  table; log it, or raise `ATTEMPTS` (100 would bring level 7 to roughly 0.5%).
 - Count a rare-word shortcut under par as a bonus, since players already find them.
 - Reject dead-end words earlier (a word with no path to the target) with a hint.
