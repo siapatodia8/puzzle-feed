@@ -1,20 +1,20 @@
 # Status
 
-Last updated: 2026-11-24 · ladder chat, pass-not-end PR open (PRs #11 card size, #12 trackpad merged)
+Last updated: 2026-11-24 · ladder chat, after PRs #13 (pass-not-end) and #14 (ladder pink rule) merged
 
 ## Next
 - Main chat: Task 10 (Mini sudoku screen): grill-me starts with a mock-up built from the /kit pieces;
-  Task 8 (engine) after pass-not-end merges (see its Decisions for the skip rules).
-- Ladder chat: pass-not-end PR waiting for Sia; nothing queued after it.
+  Task 8 (engine) is unblocked: pass-not-end is in main (see its Decisions for the skip rules).
+- Ladder chat: idle; nothing queued.
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## Parallel work
-- Ladder chat (worktree `~/personal/puzzle-feed-ladder`): pass-not-end on `feat/pass-not-end` (edits CardFrame).
+- Ladder chat (worktree `~/personal/puzzle-feed-ladder`): idle, parked on main's latest commit.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Ladder chat: pass-not-end on `feat/pass-not-end`: built and reviewed, PR open.
+Nothing in progress in the ladder chat.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
