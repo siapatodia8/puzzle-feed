@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 
+import MiniSudokuHowTo from "@/components/games/MiniSudokuHowTo";
 import WordGuessHowTo from "@/components/games/WordGuessHowTo";
 import WordLadderHowTo from "@/components/games/WordLadderHowTo";
 import type { GameId } from "@/lib/types";
@@ -23,5 +24,10 @@ export const GAME_INFO: Partial<Record<GameId, GameInfo>> = {
     rules:
       "Change one letter at a time to turn the top word into the bottom one. Every step must be a real word. Try to match par, the fewest steps.",
     Body: WordLadderHowTo,
+  },
+  mini_sudoku: {
+    rules:
+      "Fill the grid so every row, column and box has each number once. Click a cell, then type or tap a number.",
+    Body: MiniSudokuHowTo,
   },
 };

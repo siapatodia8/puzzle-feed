@@ -1,11 +1,10 @@
 # Status
 
-Last updated: 2026-11-24 · ladder chat, after PRs #13 (pass-not-end) and #14 (ladder pink rule) merged
+Last updated: 2026-11-24 · main chat, Task 10 PR open
 
 ## Next
-- Main chat: Task 10 (Mini sudoku screen): grill-me starts with a mock-up built from the /kit pieces;
-  Task 8 (engine) is unblocked: pass-not-end is in main (see its Decisions for the skip rules).
-- Ladder chat: idle; nothing queued.
+- Main chat: Sia merges the Task 10 PR; then Task 8 (engine). Its grill-me is done: decisions in the local ledger
+  folder (`.superpowers/sdd/2026-11-23-puzzle-feed/task-8-decisions.md`).
 
 Finished tasks and how they work: docs/build-log.md.
 
@@ -14,7 +13,7 @@ Finished tasks and how they work: docs/build-log.md.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Nothing in progress in the ladder chat.
+Task 10: Mini sudoku screen · `feat/mini-sudoku-screen` · review approved; PR open, waiting for CI and Sia.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -74,21 +73,22 @@ Nothing in progress in the ladder chat.
   (BSD, not LGPL psycopg) · see api/CLAUDE.md, "Schema changes".
 - Mini sudoku (Task 9): mistakes = visible clashes; `conflicts` recomputed per move (both cells, givens too); no
   fail. Errors in order: "Game over", "Not a cell", "Use 1 to {size}", "That number is fixed". Same value = no-op.
-- `MiniSudoku.reveal(solution, progress=None)` · Task 7 moves the protocol to two args; drop the default after it merges.
+- Mini sudoku screen (Task 10, Sia): calm paper grid, plain-digit pad (a digit fades once used `size` times), status
+  line only on error; an ended board fills blanks and wrong cells with the answer; `GameProps.reveal` and
+  `GameResult.tallyWhenGaveUp` (sudoku only) · see docs/design.md, web/CLAUDE.md.
 
 ## Problems / blockers
 - None.
 
 ## Notes for upcoming tasks
-- Task 8: legacy rows ended with end_reason "moved_on" (before pass-not-end) count as a skip.
-- Task 8 outcome of a card: its /end outcome, else its move result if set, else skip if passed. Pass kinds use
-  `card.started`: no valid move = skip, a valid move = weak skip. A pass never changes a level.
-- Task 8: `EndIn.started` is accepted but unused (server `Card.started` is only set by moves); use
-  `card.started or body.started` in classify_end. Ladder fast solve: time and steps <= par + 1 (no invalid count).
+- Task 8: a card's outcome = its /end outcome, else its move result, else skip if passed (legacy end_reason "moved_on"
+  = skip); pass kinds by `card.started`: skip / weak skip; a pass never changes a level. Use `card.started or
+  body.started` in classify_end. Ladder fast solve: time and steps <= par + 1.
 - Games that use the Space key must preventDefault it while active (focus sits on the active card).
 - Deferred review minors for the final review: `.superpowers/sdd/2026-11-23-puzzle-feed/progress.md` (local ledger).
 
 ## Later (not scheduled)
+- Mini sudoku (Sia): a compare view (your entries vs the answer) to learn from mistakes.
 - Word ladder stretch: an "Is there a way?" hint (move `{hint: true}`, marks the card hinted, not a fast solve), and a
   flip to show a shortest ladder after solving. Both agreed with Sia as stretch.
 - New game (Sia): a two-row Word guess variant. Row 1 is a pre-scored clue word (1 right spot, 2 in-the-word

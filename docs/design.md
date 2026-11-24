@@ -107,6 +107,15 @@ See them all at /kit (dev only).
    "WORD was a dead end: no path from there."; if you never moved, one shortest ladder from the start.
 8. **Games and Stats tabs.** Heading plus one muted line "Coming soon" until Tasks 11 and 12.
 
+### Mini sudoku (Task 10)
+- Calm paper grid: 2.5px ink outer border (rounded-tile), 2px ink box lines, 1px `empty-line` cell lines, every cell
+  `bg-page`. Cells 52px on 6x6 (22px digits), 72px on 4x4 (30px). Givens extrabold ink, entries medium ink/70; a
+  clash only turns the digit `error` (weight kept); the selected cell is `present` at 35%.
+- Controls: plain digits 1..size + an eraser icon, no key boxes; a digit fades once it is on the board `size` times
+  (still clickable); the status line shows only an error.
+- Ended: the board fills blanks and wrong entries with the answer in `hit` (indigo); no clash marks remain; chips
+  only (Gave up / Solved, time, "N mistakes", or a "No mistakes" badge when solved clean).
+
 ## Today's progress (sidebar)
 - Goal = games with a streak of at least `STREAK_GOAL_MIN` (3) days, in `web/lib/progress.ts`.
 - `TodayProgress {counted, keptToday, solvedToday, longestStreak}`:
