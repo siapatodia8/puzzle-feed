@@ -6,7 +6,7 @@ from typing import Literal
 from sqlalchemy import update
 from sqlmodel import Session, select
 
-from app.engine.difficulty import LevelState, is_fast_solve, level_outcome, next_level
+from app.engine.difficulty import LevelState, level_outcome, next_level
 from app.engine.interest import WINDOW, recency_scores
 from app.engine.picker import pick_next_game
 from app.engine.signals import card_outcome, card_points, classify_end
@@ -149,11 +149,11 @@ def end_card(session: Session, card_id: int, body: EndIn) -> EndOut:
     if body.reason == "completed" and card.result is None:
         raise CardNotFinished(card_id)
     signal = classify_end(card.result, body.reason)
-    fast = signal == "solve" and is_fast_solve(
-        puzzle.game, body.elapsed_ms, GAMES[puzzle.game].solve_stats(puzzle.public, card.progress))
+    impl = GAMES[puzzle.game]
+    fast = signal == "solve" and impl.is_fast_solve(body.elapsed_ms, impl.solve_stats(puzzle.public, card.progress))
     state = _state(session, puzzle.game)
     before = LevelState(state.level, state.fast_in_a_row)
-    after = next_level(before, level_outcome(signal, fast))
+    after = next_level(before, level_outcome(signal, fast, started=card.started or body.started))
     # Claim the end atomically: only one of several in-flight requests can flip ended False -> True.
     claimed = session.execute(
         update(Card).where(Card.id == card_id, Card.ended.is_(False))

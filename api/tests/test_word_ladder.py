@@ -369,3 +369,10 @@ def test_reveal_after_solve_has_no_from_last():
     game, gen, progress = make(level=5, seed=3)
     solved = play(game, gen, progress, *({"word": w} for w in gen.solution["path"][1:])).progress
     assert "from_last" not in game.reveal(gen.solution, solved)
+
+
+def test_is_fast_solve_steps_par_plus_one():
+    game = GAMES["word_ladder"]
+    assert game.is_fast_solve(59_999, {"steps": 4, "par": 3}) is True
+    assert game.is_fast_solve(59_999, {"steps": 5, "par": 3}) is False
+    assert game.is_fast_solve(60_000, {"steps": 3, "par": 3}) is False

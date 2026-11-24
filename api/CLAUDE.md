@@ -68,6 +68,8 @@ non-SQLite database in that state raises instead.
   `POST /cards/{id}/pass`: it logs a `pass` event once, never ends the card (it stays playable) and is ignored once
   the card is over. Like/Less undo (`DELETE`) appends `unlike` /
   `undo_show_less` events (the log is append-only), and Like and Less exclude each other.
-- Engine v1: an end event's `type` is its signal (`solve` | `fail` | `gave_up`). Levels move only on `/end`.
+- Engine v1: an end event's `type` is its signal (`solve` | `fail` | `gave_up`). Levels move only on `/end`;
+  a give up with no valid move (`card.started or body.started` False) leaves the level alone. Each game owns its
+  fast-solve rule (`Game.is_fast_solve(elapsed_ms, stats)`, stats = its `solve_stats`).
   Interest is recomputed from the newest 30 card rows (`services.interest_scores`) on every write that changes an
   outcome or reaction and before each feed pick; `GameState.interest` is only a cache of it.

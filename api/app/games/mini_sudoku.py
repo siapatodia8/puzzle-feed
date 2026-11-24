@@ -11,6 +11,9 @@ LEVELS: dict[int, tuple[int, int]] = {
 }
 GRID_ATTEMPTS = 20  # fresh grids dug per puzzle before keeping the one with the fewest givens
 KEY_ATTEMPTS = 5  # puzzles tried to dodge excluded answer keys before accepting a repeat
+FAST_MS_4X4 = 45_000  # a fast 4x4 solve is under 45 s
+FAST_MS_LARGER = 150_000  # a fast 6x6 solve is under 2.5 min
+FAST_MAX_MISTAKES = 1
 BOX_SHAPES: dict[int, tuple[int, int]] = {4: (2, 2), 6: (2, 3)}  # size: (box rows, box cols)
 
 Grid = list[list[int]]
@@ -231,6 +234,10 @@ class MiniSudoku:
 
     def solve_stats(self, public: dict, progress: dict) -> dict:
         return {"size": public["size"], "mistakes": progress["mistakes"]}
+
+    def is_fast_solve(self, elapsed_ms: int, stats: dict) -> bool:
+        limit = FAST_MS_4X4 if stats["size"] == 4 else FAST_MS_LARGER
+        return elapsed_ms < limit and stats["mistakes"] <= FAST_MAX_MISTAKES
 
     def reveal(self, solution: dict, progress: dict) -> dict:
         return {"grid": [row[:] for row in solution["grid"]]}

@@ -317,3 +317,12 @@ def test_full_grid_with_conflicts_not_solved():
     assert all(all(row) for row in result.progress["entries"])
     assert result.solved is False
     assert result.progress["conflicts"]
+
+
+def test_is_fast_solve_by_size():
+    game = MiniSudoku()
+    assert game.is_fast_solve(46_000, {"size": 4, "mistakes": 0}) is False
+    assert game.is_fast_solve(44_999, {"size": 4, "mistakes": 1}) is True
+    assert game.is_fast_solve(44_999, {"size": 4, "mistakes": 2}) is False
+    assert game.is_fast_solve(149_000, {"size": 6, "mistakes": 1}) is True
+    assert game.is_fast_solve(150_000, {"size": 6, "mistakes": 0}) is False

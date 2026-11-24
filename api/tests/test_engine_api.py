@@ -50,7 +50,9 @@ def _solve_guess(client, session, card_id):
 
 
 def _wrong_guess(client, session, card_id):
-    other = "tree" if _solution(session, card_id)["answer"] != "tree" else "bees"
+    answer = _solution(session, card_id)["answer"]
+    other = next(w for w in ("tree", "bees", "stone", "house", "planet", "garden")
+                 if len(w) == len(answer) and w != answer)
     _move(client, card_id, {"guess": other})
 
 
@@ -102,7 +104,8 @@ def test_end_event_type_is_the_signal(client, session):
 def test_gave_up_lowers_level_and_clamps(client, session):
     _set_level(session, "word_guess", 3)
     card_id = _serve(session, "word_guess")
-    out = _end(client, card_id, "gave_up")
+    _wrong_guess(client, session, card_id)
+    out = _end(client, card_id, "gave_up", started=False)  # the server's started flag counts
     assert (out["signal"], out["level_before"], out["level_after"]) == ("gave_up", 3, 2)
     session.expire_all()
     assert [e.type for e in session.exec(select(Event).where(Event.card_id == card_id)).all()] == ["gave_up"]
@@ -224,3 +227,22 @@ def test_solving_move_without_end_counts_solve(client, session):
     _pass(client, card_id)
     _solve_guess(client, session, card_id)  # e.g. the page closed before /end arrived
     assert _state(session, "word_guess").interest == 1
+
+
+def test_untouched_give_up_keeps_level(client, session):
+    _set_level(session, "word_guess", 3)
+    state = session.get(GameState, "word_guess")
+    state.fast_in_a_row = 1
+    session.commit()
+    card_id = _serve(session, "word_guess")
+    out = _end(client, card_id, "gave_up", started=False)
+    assert (out["signal"], out["level_before"], out["level_after"]) == ("gave_up", 3, 3)
+    assert out["reveal"]["answer"] == _solution(session, card_id)["answer"]
+    state = _state(session, "word_guess")
+    assert (state.level, state.fast_in_a_row, state.interest) == (3, 1, 0)
+
+
+def test_give_up_started_by_the_client_lowers_level(client, session):
+    _set_level(session, "word_guess", 3)
+    out = _end(client, _serve(session, "word_guess"), "gave_up", started=True)
+    assert (out["level_before"], out["level_after"]) == (3, 2)
