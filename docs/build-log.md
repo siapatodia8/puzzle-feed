@@ -70,3 +70,11 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   second solution, keeping the best of up to 20 grids, so every puzzle has exactly one answer (all levels hit
   their givens target, under 10 ms). A move rebuilds `conflicts` from scratch, so both clashing cells light up and
   fixing either clears them; a move is a mistake when its own cell clashes. There is no fail state.
+
+- [x] Fixed card size (Sia's request, not in the plan) · `feat/fixed-card-size` · tests: 197 web
+  How it works: Every game card is a fixed 380 × 600 (`CARD_SIZE`). CardFrame's front is a column: header, the
+  game screen (`data-part="screen"`, flex-1, min-h-0), then the result panel (shrink-0) once the card ends. Each
+  screen splits into a `board` (flex-1) and, only while playing, `controls` (status line, keypad), so the result
+  panel takes the controls' place; How to play (the absolute back) gets the same box and scrolls through
+  `ScrollBox` if it ever overflows. Word ladder sits compact at the top and grows a row per step; once the target
+  reaches the bottom of the board, the steps scroll, and a ResizeObserver keeps the newest step in view.

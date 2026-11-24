@@ -14,7 +14,7 @@ Finished tasks and how they work: docs/build-log.md.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Ladder chat: fixed card size on `feat/fixed-card-size` (plan in docs/superpowers/plans/).
+Ladder chat: fixed card size on `feat/fixed-card-size`: built and reviewed, PR open. Then pass-not-end.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -63,6 +63,7 @@ Ladder chat: fixed card size on `feat/fixed-card-size` (plan in docs/superpowers
 - `is_inflected` and `allowed_words(length)` live in app/words.py, so games don't import each other.
 - Result panel hook (Task 7, Sia approved a generic CardFrame edit): `GAME_RESULTS` may add `badge` and `Section`.
   Shared `Tile`, `StatusLine`, `LifePill` and a dev-only `/kit` page · see docs/design.md.
+- Every card is 380 × 600; screens split into `board` + `controls` · see web/CLAUDE.md, docs/design.md.
 - Temporary: the feed alternates Word guess and Word ladder (`_alternate` in services.py) until Task 8's picker.
 - Task 5b (not in the plan): leaving a card is pending until 2 cards away or the feed is left; time only
   while active and visible · see web/CLAUDE.md, "Leaving a card".
@@ -90,7 +91,6 @@ Ladder chat: fixed card size on `feat/fixed-card-size` (plan in docs/superpowers
 ## Later (not scheduled)
 - Word ladder stretch: an "Is there a way?" hint (move `{hint: true}`, marks the card hinted, not a fast solve), and a
   flip to show a shortest ladder after solving. Both agreed with Sia as stretch.
-- How to play on a short, ended Word ladder card is ~57px taller than the card (it scrolls); consider a min height.
 - New game (Sia): a two-row Word guess variant. Row 1 is a pre-scored clue word (1 right spot, 2 in-the-word
   letters; 6 letters at the easiest level); row 2 is where you guess the final word; fewer guesses = better.
   First game after the cut line, before Mastermind and chess, in its own chat once the engine works.
