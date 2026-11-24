@@ -25,6 +25,8 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
   const [undoUsed, setUndoUsed] = useState(() => card.progress.undo_used === true);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Only an error from sending a word turns the typed letters red; an undo error stays in the status line.
+  const [errorFromWord, setErrorFromWord] = useState(false);
   const typedRef = useRef("");
   const busy = useRef(false);
   const inputSeen = useRef(false);
@@ -43,6 +45,7 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
   const send = async (move: object) => {
     if (busy.current) return;
     busy.current = true;
+    setErrorFromWord("word" in move);
     try {
       const out = await onMove(move);
       if (out.error) {
@@ -78,6 +81,7 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
     }
     // Any other key ends the error display (the letters turn back to typed).
     setError(null);
+    setErrorFromWord(false);
     if (key === "Backspace") setTypedBoth(typedRef.current.slice(0, -1));
     else if (typedRef.current.length < length) setTypedBoth(typedRef.current + key);
   };
@@ -142,10 +146,10 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
             <LadderRow key={i} word={word} kind={kinds[i + 1]} prev={path[i]} />
           ))}
           {!over && (
-            <div role="listitem" className="flex gap-1.5">
+            <div role="listitem" aria-label="Your word" className="flex gap-1.5">
               {slots.map((i) =>
                 typed[i] ? (
-                  <Tile key={i} look={error ? "error" : "typed"} letter={typed[i]} />
+                  <Tile key={i} look={error && errorFromWord ? "error" : "typed"} letter={typed[i]} />
                 ) : (
                   <Tile key={i} look="empty" />
                 ),

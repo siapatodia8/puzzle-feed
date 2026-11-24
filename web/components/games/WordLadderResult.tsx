@@ -28,7 +28,7 @@ function MiniLadder({ path, label }: { path: string[]; label: string }) {
 }
 
 /** Under the chips: the shortest path's length and count, and (if not solved) where the player stood. */
-export function WordLadderResult({ reveal, solved }: { reveal: Record<string, unknown>; progress: Record<string, unknown>; solved: boolean }) {
+export const WordLadderResult: NonNullable<GameResult["Section"]> = ({ reveal, solved }) => {
   const { path, shortest_count, from_last } = reveal as Reveal;
   const n = path.length - 1;
   const ways =
@@ -56,7 +56,7 @@ export function WordLadderResult({ reveal, solved }: { reveal: Record<string, un
       )}
     </div>
   );
-}
+};
 
 /** Result-panel copy for Word ladder. */
 export const wordLadderResult: GameResult = {

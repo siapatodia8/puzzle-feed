@@ -8,7 +8,6 @@ import Keypad, { type KeyState } from "@/components/games/Keypad";
 import WordLadder from "@/components/games/WordLadder";
 import { WordLadderResult } from "@/components/games/WordLadderResult";
 import { Tile, type TileLook } from "@/components/tiles";
-import { makeLadderView } from "@/test/fixtures/cards";
 import { Chip, LifePill, MessageCard, PillButton, RoundButton, StatusLine } from "@/components/ui";
 
 const NOOP = () => {};
@@ -62,6 +61,17 @@ const FAKE_MOVE = async () => ({
   failed: false,
   error: "Not in word list",
 });
+
+const LADDER_CARD = {
+  card_id: 1,
+  game: "word_ladder",
+  level: 1,
+  streak: 0,
+  puzzle: { start: "cold", target: "warm", length: 4, par: 4 },
+  progress: { path: ["cold"], undo_used: false },
+  result: null,
+  ended: false,
+} as const;
 
 const FULL_PATH = ["cold", "cord", "card", "ward", "warm"];
 
@@ -151,7 +161,7 @@ export default function KitPage() {
 
       <Section title="Word ladder">
         <div className="sticker w-[380px] bg-wl p-4">
-          <WordLadder card={makeLadderView()} active={false} ended={false} onMove={FAKE_MOVE} onFirstInput={NOOP} />
+          <WordLadder card={LADDER_CARD} active ended={false} onMove={FAKE_MOVE} onFirstInput={NOOP} />
         </div>
         {(
           [

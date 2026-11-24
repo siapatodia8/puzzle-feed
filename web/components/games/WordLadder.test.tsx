@@ -69,7 +69,7 @@ test("shows Par and the step count while playing", () => {
 test("the ladder shows start, the path, the typing row and the target", () => {
   setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
   const r = rows();
-  expect(r.map((x) => x.getAttribute("aria-label"))).toEqual(["COLD", "CORD", null, "WARM"]);
+  expect(r.map((x) => x.getAttribute("aria-label"))).toEqual(["COLD", "CORD", "Your word", "WARM"]);
   expect(looks(r[0])).toEqual(["start", "start", "start", "start"]);
   expect(looks(r[3])).toEqual(["hit", "hit", "hit", "hit"]);
 });
@@ -200,4 +200,18 @@ test("a tall ladder scrolls its middle", () => {
   const path = ["cold", "cord", "card", "ward", "word", "wore", "wire", "wise"];
   setup({ card: makeLadderView({ progress: { path, undo_used: false } }) });
   expect(screen.getByTestId("ladder-steps")).toHaveClass("overflow-y-auto");
+});
+
+test("a failed undo shows its error in the status line only, not on the typed letters", async () => {
+  onMove.mockResolvedValue({ ...ok(["cold", "cord"]), error: "You already used your undo" });
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  await userEvent.keyboard("wa");
+  await userEvent.click(screen.getByRole("button", { name: "1 undo left, undo last word" }));
+  expect(await screen.findByText("You already used your undo")).toBeInTheDocument();
+  expect(looks(screen.getByRole("listitem", { name: "Your word" }))).toEqual(["typed", "typed", "empty", "empty"]);
+});
+
+test("the typing row is labelled Your word", () => {
+  setup();
+  expect(screen.getByRole("listitem", { name: "Your word" })).toBeInTheDocument();
 });
