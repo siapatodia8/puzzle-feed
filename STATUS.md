@@ -73,9 +73,14 @@ Task 5c: Alembic migrations · `chore/alembic-migrations` · review approved; PR
 - A card counts as seen after 1.5s on screen or as soon as you type into it (a started card always gets an /end) · see web/CLAUDE.md.
 - Word ladder (Sia, PR #7): rejected moves don't count, undo, closest-distance fallback, par from common words.
 - Pace: Sia plays every merged task locally and asks for UX changes; expect follow-up tasks like 5b.
+- Task 5c (not in the plan): Alembic migrations run on startup; an old unversioned SQLite file is renamed to
+  `.bak-<UTC time>` once and rebuilt (Postgres refuses instead); a drift test fails when a model changes
+  without a migration · see api/CLAUDE.md, "Schema changes".
+- Task 5c: CI api job has a Postgres 17 service; only migration tests run on it (`TEST_POSTGRES_URL`, skipped
+  locally). Driver pg8000 (BSD), not psycopg (LGPL) · keeps the no-GPL rule; dev dependency until we move.
 
 ## Problems / blockers
-- No migrations yet (Task 5c fixes it): after a schema change, delete a local `api/puzzle_feed.db`.
+- None.
 
 ## Notes for upcoming tasks
 - Task 8: `EndIn.started` is accepted but unused (server `Card.started` is only set by moves); use

@@ -38,3 +38,10 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   1.5s, and its moved_on `/end` waits until the feed is two cards past it or you leave the feed, so coming
   back resumes play. The answer only leaves the server when you ask for it: a moved-on card shows Reveal
   answer, which calls `GET /cards/{id}/reveal`. Plus a How to play card, a keypad, and Like/Less toggles.
+
+- [x] Task 5c: Alembic migrations (Sia's request, not in the plan) · `chore/alembic-migrations` · tests: 69 api + 2 Postgres-only
+  How it works: Startup (`init_db`) runs `alembic upgrade head` through the app's own engine, then seeds one
+  GameState per game. A SQLite file that has tables but no `alembic_version` predates migrations: it is renamed
+  to `.bak-<UTC time>` and rebuilt, once. Test fixtures build their in-memory database through the same
+  migrations, and a drift test compares `models.py` with the migrations so a model change without one fails CI.
+  CI also runs the migrations on a real Postgres 17 (pg8000 driver) to keep the Supabase path open.
