@@ -52,7 +52,7 @@ Nothing. Task 5 is on branch `feat/feed-and-word-guess-screen`, awaiting review 
   one wheel gesture moves one card · see web/CLAUDE.md.
 
 ## Problems / blockers
-None.
+- Task 5b added columns (`card.end_reason`) and there are no migrations: delete a local `api/puzzle_feed.db` before `npm run dev`.
 
 ## Later (not scheduled)
 - Word guess answer filter: the plural/-ed check is a suffix heuristic with known false positives (feed skipped because

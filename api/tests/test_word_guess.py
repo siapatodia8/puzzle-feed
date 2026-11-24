@@ -3,7 +3,7 @@ import random
 import pytest
 
 from app.games import GAMES
-from app.games.word_guess import LEVELS, WordGuess, is_inflected, score_guess
+from app.games.word_guess import LEVELS, WordGuess, is_inflected, ruled_out, score_guess
 from app.words import words
 
 
@@ -14,7 +14,14 @@ def make(level: int = 3, seed: int = 1):
 
 
 def wrong_words(answer: str, n: int) -> list[str]:
-    return [w for w in words(len(answer), 1) if w != answer][:n]
+    """n wrong words that can be played in order: none uses a letter already ruled out."""
+    chosen: list[str] = []
+    for w in words(len(answer), 1):
+        if w != answer and not ruled_out(_progress(*[(c, answer) for c in chosen])) & set(w):
+            chosen.append(w)
+            if len(chosen) == n:
+                return chosen
+    raise AssertionError(f"only {len(chosen)} playable wrong words")
 
 
 def test_registered():
@@ -160,11 +167,13 @@ def test_guess_normalized():
 
 
 def test_repeated_guess_counts():
-    game, gen, progress = make()
-    word = wrong_words(gen.solution["answer"], 1)[0]
+    # An anagram has no "miss", so repeating it is allowed (a repeated guess with a miss is ruled out).
+    game = WordGuess()
+    public, solution = {"length": 4, "max_guesses": 7}, {"answer": "most"}
+    progress = game.initial_progress(public)
     for _ in range(2):
-        progress = game.apply_move(gen.public, gen.solution, progress, {"guess": word}).progress
-    assert game.solve_stats(gen.public, progress) == {"guesses": 2}
+        progress = game.apply_move(public, solution, progress, {"guess": "toms"}).progress
+    assert game.solve_stats(public, progress) == {"guesses": 2}
 
 
 def test_is_inflected():
@@ -193,3 +202,48 @@ def test_exhausted_pool_reuses():
     pool = {w for w in words(length, max_tier) if not is_inflected(w)}
     gen = WordGuess().generate(1, random.Random(5), pool)
     assert gen.solution["answer"] in pool
+
+
+def _progress(*pairs):
+    return {"guesses": [{"word": g, "marks": score_guess(g, a)} for g, a in pairs]}
+
+
+def test_ruled_out_letters():
+    assert ruled_out({"guesses": []}) == set()
+    assert ruled_out(_progress(("sand", "most"), ("mops", "most"))) == {"a", "n", "d", "p"}
+
+
+def test_ruled_out_repeated_letter_keeps_present_letter():
+    # lolly vs hello marks one L a miss, but L is in the word, so it stays allowed
+    assert ruled_out(_progress(("lolly", "hello"))) == {"y"}
+
+
+def test_ruled_out_guess_rejected():
+    game = WordGuess()
+    public, solution = {"length": 4, "max_guesses": 7}, {"answer": "most"}
+    progress = _progress(("sand", "most"), ("mops", "most"))
+    result = game.apply_move(public, solution, progress, {"guess": "dots"})
+    assert result.error == "D is ruled out"
+    assert result.progress == progress and result.mistake is False
+    assert not result.solved and not result.failed
+
+
+def test_ruled_out_check_order():
+    game = WordGuess()
+    public, solution = {"length": 4, "max_guesses": 7}, {"answer": "most"}
+    progress = _progress(("sand", "most"))
+
+    def err(guess):
+        return game.apply_move(public, solution, progress, {"guess": guess}).error
+    assert err("a4") == "Letters only"
+    assert err("aaaaa") == "Use 4 letters"   # length before ruled-out
+    assert err("zzza") == "A is ruled out"    # ruled-out before word list
+    assert err("zzzz") == "Not in word list"
+    assert err("sots") != "S is ruled out"   # S was present, still allowed
+
+
+def test_ruled_out_reports_first_offending_letter():
+    game = WordGuess()
+    public, solution = {"length": 4, "max_guesses": 7}, {"answer": "most"}
+    progress = _progress(("sand", "most"))
+    assert game.apply_move(public, solution, progress, {"guess": "nada"}).error == "N is ruled out"

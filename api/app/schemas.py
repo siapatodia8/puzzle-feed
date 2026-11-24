@@ -44,6 +44,10 @@ class EndOut(BaseModel):
     signal: str | None
     level_before: int | None
     level_after: int | None
+    reveal: dict | None  # None when you moved on from an unfinished puzzle; ask GET /cards/{id}/reveal
+
+
+class RevealOut(BaseModel):
     reveal: dict
 
 
