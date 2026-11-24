@@ -1,19 +1,20 @@
 # Status
 
-Last updated: 2026-11-23 · Task 5 implementer
+Last updated: 2026-11-24 · Word ladder chat
 
 ## Next
-Ladder chat: Task 7 (word ladder screen) · Next step: grill-me and mockups with Sia, after feat/card-ux merges.
-Task 6 is on `feat/word-ladder-logic`, awaiting PR merge.
+- Ladder chat: Task 6 follow-ups on `feat/word-ladder-logic` (PR #7), then Task 7 grill-me and mockups.
+- Main chat: Task 5c (Alembic migrations).
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## Parallel work
 - Word ladder chat (worktree `~/personal/puzzle-feed-ladder`) owns Tasks 6–7: `feat/word-ladder-logic`, then
   `feat/word-ladder-screen`. Word ladder plugs in through the registries only.
+- Main chat (`~/personal/puzzle-feed`) does Task 5c (Alembic migrations).
 
 ## In progress
-Nothing. Task 5 is on branch `feat/feed-and-word-guess-screen`, awaiting review and PR. Task 4 is merged (PR #4).
+Task 6 on `feat/word-ladder-logic` (PR #7): applying the main chat's follow-ups before merge.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -56,20 +57,27 @@ Nothing. Task 5 is on branch `feat/feed-and-word-guess-screen`, awaiting review 
 - One `/end` per card from CardFrame; leaving the feed or closing the page ends the active card;
   one wheel gesture moves one card · see web/CLAUDE.md.
 - Word ladder (Task 6): any allowed word of the right length is a valid step; repeats allowed; one undo per game;
-  rejected words only show a message and are never counted (no `invalid` field). Par is the true BFS minimum over
-  all allowed words; start/target come from the level's tier words. progress `{path, undo_used}`,
-  solve_stats `{steps, par}`, answer_key `"start-target"`.
-- Word ladder fast solve (Task 8): steps == par AND under 120 s (replaces `< 60_000, steps <= par + 1, invalid <= 2`).
-- Word ladder generation falls back to the target closest to the level's distance (the plan said farthest).
-- Word ladder screen (Task 7): undo is sent as `{"undo": true}` (JSON true). After solving show "You took N" and "Fewest possible: M" plus the shortest ladder.
+  at most 40 words on the path ("Too many steps"); rejected words only show a message and are never counted (no
+  `invalid` field). Errors include "Not in word list" and "Not one letter different".
+- Word ladder uses two graphs: moves are checked against all allowed words; start, target, par and the revealed
+  path come from the level's common words (tiers 1..max_tier), so par is always reachable with everyday words and
+  rarer words can beat it. Generation falls back to the target closest to the level's distance (plan: farthest).
+- Word ladder shapes: progress `{path, undo_used}`, solve_stats `{steps, par}`, reveal `{path, shortest_count}`,
+  answer_key = the two end words sorted and joined with "-" (direction-independent).
+- `is_inflected` and `allowed_words(length)` live in app/words.py, so games don't import each other.
+- Word ladder fast solve (Task 8): time and steps <= par + 1 (no invalid count).
+- Word ladder screen (Task 7): undo is sent as `{"undo": true}` (JSON true).
+- Task 5b (not in the plan): leaving a card is pending until 2 cards away or the feed is left; time only
+  while active and visible · see web/CLAUDE.md, "Leaving a card".
+- Task 5b: answers for moved-on cards only on request (Reveal answer, GET /reveal); Like/Less undoable
+  and exclusive; ruled-out letters rejected · see api/CLAUDE.md and docs/design.md.
+- Task 5b: How to play card (GAME_INFO) and Word guess keypad · see docs/design.md.
+- A card counts as seen after 1.5s on screen or as soon as you type into it (so a started card always gets an /end). · see web/CLAUDE.md.
 
 ## Problems / blockers
-None.
+- Task 5b added columns (`card.end_reason`) and there are no migrations: delete a local `api/puzzle_feed.db` before `npm run dev`.
 
 ## Later (not scheduled)
-- word_ladder.py reads allowed.txt itself (lane rule kept words.py untouched); add a public
-  `allowed_words(length)` to app/words.py and use it.
-- Revealed ladder paths can include obscure allowed words (bey, crore) because par counts every allowed word.
 - Word guess answer filter: the plural/-ed check is a suffix heuristic with known false positives (feed skipped because
   fee exists). Improve with a real inflection source (a lemma list, or SCOWL/ESDB part-of-speech data) and compare which
   answers change; update test_is_inflected's feed case when it does.

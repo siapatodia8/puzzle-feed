@@ -1,24 +1,35 @@
 /**
- * The active card's "I'm being left" callback. Leaving the feed (a sidebar link, or the page closing)
- * calls flushLeave(), so the card on screen still gets its moved_on /end. CardFrame registers it while
- * its card is active and unfinished; its own once-only guard makes a repeat harmless.
+ * Cards that leaving the feed must end: the active card and any card left but still pending (see
+ * web/CLAUDE.md, "Leaving a card"). Leaving the feed (a sidebar link, back/forward away from "/", or the
+ * page closing) calls flushLeave(), which calls each card's callback once; a callback ends its card as
+ * moved_on only if the card was seen, and CardFrame's once-only guard makes a repeat harmless.
+ *
+ * Entries outlive their CardFrame on purpose: Next swaps the page before the layout sees the new path,
+ * so on back/forward the cards have already unmounted when the flush runs.
  */
 /** `immediate`: send now, without waiting for a move in flight (the page is closing). */
 type Leave = (immediate: boolean) => void;
 
-let pending: Leave | null = null;
+const pending = new Map<number, Leave>();
 
-/** Register `leave` for the active card. Returns an unregister function. */
-export function setPendingLeave(leave: Leave): () => void {
-  pending = leave;
-  return () => {
-    if (pending === leave) pending = null;
-  };
+/** Register (or replace) the leave callback for a card. */
+export function setPendingLeave(cardId: number, leave: Leave): void {
+  pending.set(cardId, leave);
 }
 
-/** End the active card as moved_on, if there is one. */
+/** Forget a card: it ended, or was never seen. */
+export function clearPendingLeave(cardId: number): void {
+  pending.delete(cardId);
+}
+
+/** Leaving the feed: end every pending card. */
 export function flushLeave({ immediate = false }: { immediate?: boolean } = {}): void {
-  const leave = pending;
-  pending = null;
-  leave?.(immediate);
+  const leaves = [...pending.values()];
+  pending.clear();
+  leaves.forEach((leave) => leave(immediate));
+}
+
+/** Tests only: forget every card without ending it. */
+export function resetLeaves(): void {
+  pending.clear();
 }

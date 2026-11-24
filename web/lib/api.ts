@@ -14,13 +14,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-function post<T>(path: string, body: object, extra: RequestInit = {}): Promise<T> {
+function send<T>(method: "POST" | "DELETE", path: string, body: object, extra: RequestInit = {}): Promise<T> {
   return request<T>(path, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...body, local_date: today() }),
     ...extra,
   });
+}
+
+function post<T>(path: string, body: object, extra: RequestInit = {}): Promise<T> {
+  return send<T>("POST", path, body, extra);
 }
 
 export function nextCards(count: number): Promise<Card[]> {
@@ -42,4 +46,18 @@ export function like(cardId: number): Promise<void> {
 
 export function showLess(cardId: number): Promise<void> {
   return post<void>(`/cards/${cardId}/show-less`, {});
+}
+
+export function unlike(cardId: number): Promise<void> {
+  return send<void>("DELETE", `/cards/${cardId}/like`, {});
+}
+
+export function undoShowLess(cardId: number): Promise<void> {
+  return send<void>("DELETE", `/cards/${cardId}/show-less`, {});
+}
+
+/** The answer of an ended card. The server refuses (409) while the card is still in play. */
+export async function revealAnswer(cardId: number): Promise<Record<string, unknown>> {
+  const out = await request<{ reveal: Record<string, unknown> }>(`/cards/${cardId}/reveal`);
+  return out.reveal;
 }

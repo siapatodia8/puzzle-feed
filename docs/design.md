@@ -14,11 +14,12 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
 | `wl` | #D6F3E4 | Word ladder card fill |
 | `ms` | #FFE2CF | Mini sudoku card fill |
 | `hit` / `on-hit` | #2F2A8F / #FFFFFF | right letter, right spot; "Level up" chip; ring arc |
-| `present` / `on-present` | #FF8FB1 / #4A0F25 | right letter, wrong spot; pressed Like and Less |
+| `present` / `on-present` | #FF8FB1 / #4A0F25 | right letter, wrong spot; pressed Like |
 | `miss` / `miss-line` / `on-miss` | #FFFFFF / #CFC4EA / #3D3A47 | not in the word (2px border) |
 | `empty-line` | #B9A8E0 | empty tile slot (2px dashed) |
 | `error` | #9A1239 | inline guess error |
 | `flame` | #E8590C | streak flame icon |
+| `key-gone` / `key-gone-text` | #E3D8FA / #B6A9D6 | ruled-out keypad key (sinks into the card) |
 
 ## Shape and type tokens
 | Token | Value | Use |
@@ -26,9 +27,11 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
 | `rounded-sticker` | 24px | game cards |
 | `rounded-bubble` | 14px | popovers |
 | `rounded-tile` | 12px | letter tiles |
+| `rounded-key` | 8px | keypad keys; small tiles on the How to play card |
 | `shadow-sticker` | 5px 6px 0 ink | game cards |
 | `shadow-bubble` | 3px 4px 0 ink | popovers |
 | `shadow-button` / `-hover` | 2px 3px / 3px 4px 0 ink | buttons |
+| `shadow-mini` | 2px 2px 0 ink | the header i / close button |
 | `font-sans` | Gabarito 400/500/600/800 | the only font family |
 
 ## Component utilities (globals.css `@utility`)
@@ -36,36 +39,53 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
 - `bubble`: white, 2.5px ink border, 14px radius, bubble shadow.
 - `press`: white, 2.5px ink border, button shadow. Hover: translate(-1px,-1px) and the hover shadow.
   Active: translate(2px,3px), no shadow ("pressed into the page"). Focus: 2px ink outline, 2px offset.
-  `aria-pressed="true"` fills it with `present`.
+  `aria-pressed="true"` fills it with `present`; with `data-tone="ink"` (Less) it fills ink with a white icon.
+- `info-button`: 28px white circle, 2.5px ink border, `shadow-mini`; pressed: translate(2px,2px), no shadow.
 - `chip`: white pill, 2px ink border, 12px/600, lucide icon 14px.
 
 ## Pieces
 - Round action button: 42px `press` circle, lucide icon 19px, label below 11px/500.
   Order in the column: Like, Give up, Level, Less. Give up on an ended card looks disabled (40%).
+  Like and Less are toggles (`aria-pressed`): click again to undo; turning one on turns the other off.
 - Nav arrows (far right of the feed): 36px `press` circles, chevron up and down.
 - Sidebar: wordmark "Nybblets" 20px/800, tight tracking. Nav: active = black pill, white text, 600;
   inactive = muted text. Today's progress at the bottom.
 - Tiles: 44px squares, 12px radius, letter 600 weight, shown uppercase.
   Scored tiles carry `data-mark` (hit, present, miss); typed and empty ones carry `data-state`.
 - Pastel per game: set in the game registries (see web/CLAUDE.md, "Games on the client").
+- Keypad (Word guess, under the grid, full card width): QWERTY rows Q–P, A–L (inset), then Enter (left,
+  wide), Z–M, Backspace (right, wide, lucide `Delete`, aria-label "Backspace"). Flat keys: no border,
+  `rounded-key`, 38px high, 800 13px, 5px gaps. Key = best mark of its letter (hit > present > miss):
+  untried `page`/ink; hit `hit`/`on-hit`; present `present`/`on-present`; ruled out (best is miss)
+  `key-gone`/`key-gone-text`, aria-disabled. Enter: ink fill, white text. Replaced by the result panel.
+  Keys are not tab stops (`tabIndex=-1`); names carry the state ("L, right spot", "S, in the word",
+  "A, ruled out", "Q").
 - Icons: lucide-react only.
 
 ## Screen states
-1. **Playing.** Sticker card, header "Word guess" (800, 18px) with flame and streak number on the right
-   only when streak > 0. Grid = max_guesses rows by length tiles: past guesses colored by mark, the
+1. **Playing.** Sticker card, header "Word guess" (800, 18px); on the right the flame and streak number
+   (only when streak > 0), then the `info-button` with lucide `Info` (aria-label "How to play"). Grid = max_guesses rows by length tiles: past guesses colored by mark, the
    current row shows typed letters (white, 2.5px ink border), empty slots dashed. Under the grid:
-   "Type a word, press Enter" (muted, 13px) or the server's error verbatim in `error`.
+   "Type a word, press Enter" (muted, 13px) or the server's error verbatim in `error`, then the keypad.
 2. **Solved.** Grid read-only. Below a 2px ink divider, centered chips: "Solved" (check), time m:ss
    (clock), "N guesses" (list), and "Level up" (arrow-up, `hit` fill) only if level_after > level_before.
-3. **Not solved** (out of guesses, gave up, or moved on and came back). "The word was" (muted 12px),
-   then the answer uppercase 24px/800, letter-spaced. Chips: "Out of guesses", "Gave up" or "Moved on"
-   (flag), time, and "Level down" (arrow-down, white) only if level_after < level_before.
+3. **Not solved.** Out of guesses or gave up: "The word was" (muted 12px), then the answer uppercase
+   24px/800, letter-spaced. Chips: "Out of guesses" or "Gave up" (flag), time, and "Level down"
+   (arrow-down, white) only if level_after < level_before.
+   Moved on: chip "Skipped" (never started) or "Moved on" (started), time, and a "Reveal answer" pill
+   (white, 2px ink border, 13px/600). No answer shows until it is pressed; then "The word was" as above.
+   If loading fails: "Couldn't load the answer" (`error`, 13px/600) under the pill, which stays usable.
 4. **Level popover.** From the Level button, a `bubble` to its right: game name (muted 11px) over
    "Level N of 10" (800, 16px). Closes on a click outside or Escape.
 5. **Loading / error.** A `sticker` card with `wg` fill: "Loading puzzles…", or "Couldn't reach the
    puzzle server" with a "Try again" pill (`press`, rounded-full). When a top-up fails or brings no new
    cards, a small `wg` bubble under the last card says so ("No more puzzles right now") with Try again.
-6. **Games and Stats tabs.** Heading plus one muted line "Coming soon" until Tasks 11 and 12.
+6. **How to play** (back of the card; opens only from the i). Header "How to play" with the i turned into
+   an × (lucide `X`, aria-label "Close how to play"); the rules sentence; a color key (28px tiles: hit
+   "Right letter, right spot", present "In the word, wrong spot", miss "Not in the word"); "Example: the
+   word is MOST" with rows SAND, MOPS, MOST and muted 12px captions; a black pill "Got it". Closes on
+   Got it, × or Escape (Escape only on the active card). Rules and body per game: `GAME_INFO` (web/CLAUDE.md).
+7. **Games and Stats tabs.** Heading plus one muted line "Coming soon" until Tasks 11 and 12.
 
 ## Today's progress (sidebar)
 - Goal = games with a streak of at least `STREAK_GOAL_MIN` (3) days, in `web/lib/progress.ts`.
@@ -77,9 +97,12 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
 - Task 5 renders the counted = 0 state with zeros; Task 11 wires real data.
 
 ## Motion
-Exactly one moment: when a guess is scored, its tiles pop in left to right (`animate-pop`, 60ms stagger,
-small scale bounce). Only guesses scored while on screen animate. Off under `prefers-reduced-motion`.
-No other entrance or hover animation beyond the button press.
+- When a guess is scored, its tiles pop in left to right (`animate-pop`, 60ms stagger, small scale
+  bounce). Only guesses scored while on screen animate.
+- The card flips (rotateY, 350ms ease-out) to and from How to play.
+- A ruled-out key, clicked or typed, shakes once (`animate-shake`, 250ms).
+- All three are off under `prefers-reduced-motion` (the flip is instant). No other entrance or hover
+  animation beyond the button press.
 
 ## Copy rules
 - Sentence case. No ALL-CAPS labels (the revealed word and tile letters are the exception).

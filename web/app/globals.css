@@ -25,14 +25,20 @@
   --color-error: #9a1239;
   --color-flame: #e8590c;
 
+  /* Word guess keypad: a ruled-out key sinks into the card */
+  --color-key-gone: #e3d8fa;
+  --color-key-gone-text: #b6a9d6;
+
   --radius-sticker: 24px;
   --radius-bubble: 14px;
   --radius-tile: 12px;
+  --radius-key: 8px;
 
   --shadow-sticker: 5px 6px 0 var(--color-ink);
   --shadow-bubble: 3px 4px 0 var(--color-ink);
   --shadow-button: 2px 3px 0 var(--color-ink);
   --shadow-button-hover: 3px 4px 0 var(--color-ink);
+  --shadow-mini: 2px 2px 0 var(--color-ink);
 
   /* The one motion moment: a scored guess's tiles pop in, left to right. */
   --animate-pop: pop 280ms ease-out both;
@@ -45,6 +51,23 @@
     }
     100% {
       transform: scale(1);
+    }
+  }
+
+  /* A blocked (ruled-out) key shakes once. */
+  --animate-shake: shake 250ms ease-in-out;
+  @keyframes shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    20%,
+    60% {
+      transform: translateX(-3px);
+    }
+    40%,
+    80% {
+      transform: translateX(3px);
     }
   }
 }
@@ -91,6 +114,32 @@
   &[aria-pressed="true"] {
     background: var(--color-present);
   }
+  &[aria-pressed="true"][data-tone="ink"] {
+    background: var(--color-ink);
+    color: var(--color-page);
+  }
+}
+
+/* The small round i / close button in a card header. */
+@utility info-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: var(--color-page);
+  border: 2.5px solid var(--color-ink);
+  box-shadow: var(--shadow-mini);
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out;
+  &:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
 }
 
 /* Result chips. */
@@ -107,7 +156,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .press {
+  .press,
+  .info-button {
     transition: none;
   }
 }

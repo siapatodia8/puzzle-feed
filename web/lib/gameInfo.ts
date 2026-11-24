@@ -1,0 +1,21 @@
+import type { ComponentType } from "react";
+
+import WordGuessHowTo from "@/components/games/WordGuessHowTo";
+import type { GameId } from "@/lib/types";
+
+/** What the How to play card shows for one game, inside HowToCard's fixed frame. */
+export type GameInfo = {
+  /** The rules, shown under the "How to play" header. */
+  rules: string;
+  /** The game's own color key and example. */
+  Body: ComponentType;
+};
+
+/** How to play, per game. A new game adds one entry and its Body component; no entry, no i button. */
+export const GAME_INFO: Partial<Record<GameId, GameInfo>> = {
+  word_guess: {
+    rules:
+      "Guess the hidden word. Each guess must be a real word of the right length, and the colors tell you how close you got.",
+    Body: WordGuessHowTo,
+  },
+};

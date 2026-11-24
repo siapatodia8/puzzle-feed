@@ -58,6 +58,16 @@ def answer_pool(level: int) -> list[str]:
     return [w for w in words(length, max_tier) if not is_inflected(w)]
 
 
+def ruled_out(progress: dict) -> set[str]:
+    """Letters marked "miss" in some guess and never "hit" or "present" in any guess so far."""
+    missed: set[str] = set()
+    in_word: set[str] = set()
+    for guess in progress["guesses"]:
+        for letter, mark in zip(guess["word"], guess["marks"]):
+            (missed if mark == "miss" else in_word).add(letter)
+    return missed - in_word
+
+
 class WordGuess:
     id: GameId = "word_guess"
     name = "Word guess"
@@ -104,6 +114,10 @@ class WordGuess:
             return "Letters only"
         if len(guess) != public["length"]:
             return f"Use {public['length']} letters"
+        gone = ruled_out(progress)
+        for letter in guess:
+            if letter in gone:
+                return f"{letter.upper()} is ruled out"
         if not is_allowed(guess):
             return "Not in word list"
         return None

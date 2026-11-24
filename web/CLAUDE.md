@@ -24,17 +24,26 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
 - A game listens on `window` in the capture phase only while it is the active card, and calls
   `preventDefault` on every key it uses.
 - The feed listens in the bubble phase and ignores events with `defaultPrevented`.
-- One wheel or trackpad gesture moves one card: the feed cancels the native wheel scroll, and the
-  wheel stays locked until it has been quiet for 450ms.
+- One wheel or trackpad gesture moves one card (`wheelGesture`, lib/feedLogic.ts): the feed cancels the
+  native wheel scroll and ignores the gesture's momentum. A new gesture starts on a change of direction
+  (not a single tiny opposite event), on a fresh swipe (two events in a row jump out of a decaying tail;
+  one is a coalesced frame), or after 450ms of quiet. Wheel, arrow keys and arrow buttons step from where
+  the feed is heading (`target`), not the observed card.
 
 ## Leaving a card
-- `CardFrame` sends the card's one `/end`: completed, gave_up, or moved_on when it stops being
-  active. An end waits for a move in flight, so a solve that lands counts as completed.
-- Leaving the feed (a sidebar link, or `pagehide`) calls `flushLeave()` in `lib/activeCard.ts`,
-  which ends the active card as moved_on. `/end` uses `fetch` with `keepalive`.
+- `CardFrame` sends the card's one `/end`. Deliberate ends are immediate: solved, out of guesses, Give up.
+  An end waits for a move in flight, so a solve that lands counts as completed.
+- Seen: active and visible for `SEEN_MS` (1.5s) in total, or started. Never-seen cards send nothing.
+- Leaving is pending: a seen card that stops being active is not ended; coming back resumes play. Its
+  moved_on goes out when the active card is `LEAVE_DISTANCE` (2) cards away (`far`), or on leaving the
+  feed: a plain sidebar click (not modifier or new-tab clicks), back/forward off "/" (Sidebar's pathname
+  effect), or `pagehide`. Each calls `flushLeave()` (`lib/activeCard.ts`); entries outlive unmount.
+- `elapsed_ms` counts only while active, the page is visible and How to play is closed. `/end` uses `keepalive`.
+- A moved_on `/end` returns no answer; the result panel's Reveal answer asks `GET /cards/{id}/reveal`.
 
 ## Games on the client
 - `GameProps` (lib/types.ts): `{card, active, ended, onMove(m) => Promise<MoveOut>, onFirstInput()}`.
   `CardFrame` renders the screen, sends moves, and owns the card's single `/end`.
 - A new game adds one entry each to `GAME_THEME` (lib/games.ts: name, pastel class), `GAME_SCREENS`
   and `GAME_RESULTS` (components/games/index.ts: screen, result-panel copy). No feed or frame edits.
+- How to play: one `GAME_INFO` entry (lib/gameInfo.ts: `rules` string + `Body` component with the game's key and example, e.g. `WordGuessHowTo`) inside HowToCard's fixed frame; no entry, no i button.

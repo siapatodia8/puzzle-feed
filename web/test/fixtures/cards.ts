@@ -11,7 +11,6 @@ export function makeView(over: Partial<CardView> = {}): CardView {
     progress: { guesses: [] },
     result: null,
     ended: false,
-    shown_at: 1000,
     started: false,
     ...over,
   };

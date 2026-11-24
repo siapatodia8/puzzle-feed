@@ -20,6 +20,10 @@ class CardEnded(Exception):
     """The card is already over, so it takes no more moves."""
 
 
+class CardNotEnded(Exception):
+    """The card is still in play, so its answer stays on the server."""
+
+
 class CardNotFinished(Exception):
     """Ended as "completed" before the puzzle was solved."""
 
@@ -93,8 +97,18 @@ def apply_move(session: Session, card_id: int, move: dict, local_date: str) -> M
 
 
 def _end_out(card: Card, puzzle: Puzzle) -> EndOut:
+    # Solved/failed/gave up show the answer; moving on from an unfinished puzzle doesn't (ask for it).
+    shown = card.result is not None or card.end_reason == "gave_up"
     return EndOut(signal=card.signal, level_before=card.level_before, level_after=card.level_after,
-                  reveal=GAMES[puzzle.game].reveal(puzzle.solution))
+                  reveal=GAMES[puzzle.game].reveal(puzzle.solution) if shown else None)
+
+
+def reveal_card(session: Session, card_id: int) -> dict:
+    card = _card(session, card_id)
+    if not card.ended:
+        raise CardNotEnded(card_id)
+    puzzle = session.get(Puzzle, card.puzzle_id)
+    return GAMES[puzzle.game].reveal(puzzle.solution)
 
 
 def end_card(session: Session, card_id: int, body: EndIn) -> EndOut:
@@ -108,7 +122,7 @@ def end_card(session: Session, card_id: int, body: EndIn) -> EndOut:
     # Claim the end atomically: only one of several in-flight requests can flip ended False -> True.
     claimed = session.execute(
         update(Card).where(Card.id == card_id, Card.ended.is_(False))
-        .values(ended=True, signal=None, level_before=level, level_after=level)
+        .values(ended=True, end_reason=body.reason, signal=None, level_before=level, level_after=level)
     )
     if claimed.rowcount == 0:  # another request ended it first: read its outcome back
         session.rollback()
@@ -121,14 +135,42 @@ def end_card(session: Session, card_id: int, body: EndIn) -> EndOut:
     return _end_out(card, puzzle)
 
 
-def react(session: Session, card_id: int, kind: Literal["like", "show_less"], local_date: str) -> None:
+Kind = Literal["like", "show_less"]
+_FLAGS = {"like": Card.liked, "show_less": Card.showed_less}
+_UNDO_EVENT = {"like": "unlike", "show_less": "undo_show_less"}
+_OTHER: dict[str, Kind] = {"like": "show_less", "show_less": "like"}
+
+
+def _flip(session: Session, card: Card, game: str, kind: Kind, on: bool, local_date: str) -> bool:
+    """Atomically flip a reaction flag and log it; False (nothing written) if it was already so.
+
+    Does not commit. The event log is append-only: undoing adds an event, never removes one.
+    """
+    flag = _FLAGS[kind]
+    claimed = session.execute(
+        update(Card).where(Card.id == card.id, flag.is_(not on)).values({flag.key: on})
+    )
+    if claimed.rowcount == 0:
+        return False
+    session.add(Event(card_id=card.id, game=game, type=kind if on else _UNDO_EVENT[kind], local_date=local_date))
+    return True
+
+
+def react(session: Session, card_id: int, kind: Kind, local_date: str) -> None:
+    """Like / show less. The two exclude each other: the other one is undone first, in one transaction."""
     card = _card(session, card_id)
     puzzle = session.get(Puzzle, card.puzzle_id)
-    flag = Card.liked if kind == "like" else Card.showed_less
-    # Claim the reaction atomically so two requests in flight write one event.
-    claimed = session.execute(update(Card).where(Card.id == card_id, flag.is_(False)).values({flag.key: True}))
-    if claimed.rowcount == 0:
-        session.rollback()
+    _flip(session, card, puzzle.game, _OTHER[kind], False, local_date)
+    if not _flip(session, card, puzzle.game, kind, True, local_date):
+        session.rollback()  # lost the race: the other request already reacted
         return
-    session.add(Event(card_id=card_id, game=puzzle.game, type=kind, local_date=local_date))
     session.commit()
+
+
+def undo_react(session: Session, card_id: int, kind: Kind, local_date: str) -> None:
+    card = _card(session, card_id)
+    puzzle = session.get(Puzzle, card.puzzle_id)
+    if _flip(session, card, puzzle.game, kind, False, local_date):
+        session.commit()
+    else:
+        session.rollback()

@@ -33,6 +33,12 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   (solved or failed, Give up, or scrolling away), guarded on the client; the server makes repeats harmless
   anyway. The "Sticker" look lives in Tailwind theme tokens (docs/design.md).
 
+- [x] Task 5b: Card UX follow-ups (Sia's request, not in the plan) · `feat/card-ux` · tests: 63 api, 99 web
+  How it works: Leaving a card is pending until you are clearly gone: a card counts only once seen for
+  1.5s, and its moved_on `/end` waits until the feed is two cards past it or you leave the feed, so coming
+  back resumes play. The answer only leaves the server when you ask for it: a moved-on card shows Reveal
+  answer, which calls `GET /cards/{id}/reveal`. Plus a How to play card, a keypad, and Like/Less toggles.
+
 - [x] Task 6: Word ladder game logic · `feat/word-ladder-logic` · tests: 68 passing in api (20 new, word ladder)
   How it works: Words are linked when they differ by one letter, found with wildcard buckets (`c_ld` holds
   cold and cord). One graph per length covers every allowed word, so par (a BFS distance) is the true fewest

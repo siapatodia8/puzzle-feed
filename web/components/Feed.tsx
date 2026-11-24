@@ -7,18 +7,14 @@ import CardFrame from "@/components/CardFrame";
 import { MessageCard, PillButton } from "@/components/ui";
 import { flushLeave } from "@/lib/activeCard";
 import { nextCards } from "@/lib/api";
-import { cardsToFetch } from "@/lib/feedLogic";
+import { cardsToFetch, LEAVE_DISTANCE, WHEEL_IDLE, wheelGesture } from "@/lib/feedLogic";
 import type { Card, CardView } from "@/lib/types";
 
 const FIRST_LOAD = 3;
 const ACTIVE_AT = 0.6;
-/** Wheel distance (px) that counts as one gesture. */
-const WHEEL_STEP = 40;
-/** The wheel stays locked until it has been quiet this long, so trackpad momentum can't skip cards. */
-const WHEEL_LOCK_MS = 450;
 const LINE_PX = 16;
 
-const toView = (card: Card): CardView => ({ ...card, shown_at: null, started: false });
+const toView = (card: Card): CardView => ({ ...card, started: false });
 
 function scrollBehavior(): ScrollBehavior {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -26,8 +22,9 @@ function scrollBehavior(): ScrollBehavior {
 
 /**
  * The For you feed: a scroll-snapped column of cards, one per screen. An IntersectionObserver picks the
- * active card; each CardFrame ends its own card when it stops being active. Arrow keys, the nav arrows
- * and one wheel or trackpad gesture each move exactly one card.
+ * active card; each CardFrame ends its own card (a left card once the feed is LEAVE_DISTANCE past it).
+ * Arrow keys, the nav arrows and one wheel or trackpad gesture each move exactly one card, counted from
+ * where the feed is heading (`target`), so quick repeats move one card each.
  */
 export default function Feed() {
   const [views, setViews] = useState<CardView[]>([]);
@@ -36,6 +33,18 @@ export default function Feed() {
   const [tail, setTail] = useState<"error" | "empty" | null>(null);
   const [active, setActive] = useState(0);
   const fetching = useRef(false);
+  /** The card the feed is on or scrolling to. */
+  const target = useRef(0);
+  /** `target` for rendering (the arrow buttons); the ref is what quick repeats read. */
+  const [targetIndex, setTargetIndex] = useState(0);
+  const aim = useCallback((index: number) => {
+    target.current = index;
+    setTargetIndex(index);
+  }, []);
+  /** Set while a scroll we started is on its way to `target`; the observer's cards in between don't count. */
+  const heading = useRef<number | null>(null);
+  /** The last card the observer reported. */
+  const observed = useRef(0);
   const known = useRef(new Set<number>());
   const list = useRef<HTMLDivElement>(null);
 
@@ -76,7 +85,7 @@ export default function Feed() {
     setTail(null);
   };
 
-  // The card that is at least 60% on screen is the active one; it is "shown" from then on.
+  // The card that is at least 60% on screen is the active one.
   useEffect(() => {
     const root = list.current;
     if (!root || typeof IntersectionObserver === "undefined") return;
@@ -85,29 +94,47 @@ export default function Feed() {
         for (const entry of entries) {
           if (!entry.isIntersecting || entry.intersectionRatio < ACTIVE_AT) continue;
           const index = Number((entry.target as HTMLElement).dataset.cardIndex);
+          observed.current = index;
           setActive(index);
-          setViews((vs) =>
-            vs[index] && vs[index].shown_at === null
-              ? vs.map((v, i) => (i === index ? { ...v, shown_at: Date.now() } : v))
-              : vs,
-          );
+          // Arrived where we were heading, or the user scrolled some other way: follow the observer.
+          if (heading.current === null || heading.current === index) {
+            heading.current = null;
+            aim(index);
+          }
         }
       },
       { root, threshold: ACTIVE_AT },
     );
     root.querySelectorAll("[data-card-index]").forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [views.length]);
+  }, [views.length, aim]);
 
-  const goTo = useCallback(
-    (index: number) => {
+  /** Move one card from where the feed is heading. Arrow keys, arrow buttons and the wheel all use it. */
+  const step = useCallback(
+    (dir: number) => {
+      const index = target.current + dir;
       if (index < 0 || index >= views.length) return;
+      aim(index);
+      heading.current = index === observed.current ? null : index;
       list.current
         ?.querySelector(`[data-card-index="${index}"]`)
         ?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     },
-    [views.length],
+    [views.length, aim],
   );
+
+  // A scroll that ends wherever it ends (smooth scroll interrupted, scrollbar drag) settles the target.
+  const hasCards = views.length > 0;
+  useEffect(() => {
+    const root = list.current;
+    if (!root) return;
+    const onEnd = () => {
+      heading.current = null;
+      aim(observed.current);
+    };
+    root.addEventListener("scrollend", onEnd);
+    return () => root.removeEventListener("scrollend", onEnd);
+  }, [hasCards, aim]);
 
   // Arrow keys move one card. Games handle their own keys first (capture phase) and mark them handled.
   useEffect(() => {
@@ -115,51 +142,47 @@ export default function Feed() {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
-      goTo(active + (e.key === "ArrowDown" ? 1 : -1));
+      step(e.key === "ArrowDown" ? 1 : -1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, goTo]);
+  }, [step]);
 
-  // One wheel or trackpad gesture moves one card, through the same goTo the arrows use.
-  const step = useRef((dir: number) => goTo(active + dir));
+  const stepRef = useRef(step);
   useEffect(() => {
-    step.current = (dir: number) => goTo(active + dir);
-  }, [active, goTo]);
+    stepRef.current = step;
+  }, [step]);
 
-  const hasCards = views.length > 0;
+  // One wheel or trackpad gesture moves one card (rules in wheelGesture, lib/feedLogic.ts).
   useEffect(() => {
     const root = list.current;
     if (!root) return;
-    let acc = 0;
-    let locked = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let state = WHEEL_IDLE;
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey) return; // pinch-to-zoom
       const dy = e.deltaMode === 1 ? e.deltaY * LINE_PX : e.deltaY;
       if (Math.abs(e.deltaX) > Math.abs(dy)) return;
       e.preventDefault();
-      // Every event pushes the unlock back: a gesture ends when the wheel goes quiet.
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        locked = false;
-        acc = 0;
-      }, WHEEL_LOCK_MS);
-      if (locked) return;
-      acc += dy;
-      if (Math.abs(acc) < WHEEL_STEP) return;
-      locked = true;
-      step.current(Math.sign(acc));
-      acc = 0;
+      const out = wheelGesture(state, dy, e.timeStamp);
+      state = out.state;
+      if (out.move !== 0) stepRef.current(out.move);
     };
     root.addEventListener("wheel", onWheel, { passive: false });
-    return () => {
-      root.removeEventListener("wheel", onWheel);
-      clearTimeout(timer);
-    };
+    return () => root.removeEventListener("wheel", onWheel);
   }, [hasCards]);
 
-  // Closing or reloading the page ends the card on screen as moved_on.
+  // Focus left inside a card that is no longer active (a button clicked there, How to play's ×) moves to
+  // the active card, so Space or Enter can't press an off-screen button.
+  useEffect(() => {
+    const root = list.current;
+    const focused = document.activeElement;
+    if (!root || !(focused instanceof HTMLElement) || !root.contains(focused)) return;
+    const card = focused.closest<HTMLElement>("[data-card-index]");
+    if (!card || Number(card.dataset.cardIndex) === active) return;
+    root.querySelector<HTMLElement>(`[data-card-index="${active}"]`)?.focus({ preventScroll: true });
+  }, [active]);
+
+  // Closing or reloading the page ends the card on screen and any pending ones as moved_on.
   useEffect(() => {
     const onHide = () => flushLeave({ immediate: true });
     window.addEventListener("pagehide", onHide);
@@ -199,9 +222,16 @@ export default function Feed() {
             key={view.card_id}
             data-card-index={i}
             aria-current={i === active || undefined}
-            className="flex h-full snap-start snap-always flex-col items-center justify-center gap-6 py-8"
+            tabIndex={-1}
+            className="flex h-full outline-none snap-start snap-always flex-col items-center justify-center gap-6 py-8"
           >
-            <CardFrame view={view} active={i === active} onStart={markStarted} onEnded={markEnded} />
+            <CardFrame
+              view={view}
+              active={i === active}
+              far={Math.abs(i - active) >= LEAVE_DISTANCE}
+              onStart={markStarted}
+              onEnded={markEnded}
+            />
             {tailMessage && i === views.length - 1 && (
               <div role="status" className="flex items-center gap-4 rounded-bubble border-[2.5px] border-ink bg-wg py-2 pr-2 pl-5 shadow-bubble">
                 <p className="text-sm font-semibold">{tailMessage}</p>
@@ -215,8 +245,8 @@ export default function Feed() {
         <button
           type="button"
           aria-label="Previous card"
-          disabled={active === 0}
-          onClick={() => goTo(active - 1)}
+          disabled={targetIndex === 0}
+          onClick={() => step(-1)}
           className="press flex size-9 items-center justify-center rounded-full disabled:opacity-40"
         >
           <ChevronUp size={18} strokeWidth={2.5} aria-hidden />
@@ -224,8 +254,8 @@ export default function Feed() {
         <button
           type="button"
           aria-label="Next card"
-          disabled={active >= views.length - 1}
-          onClick={() => goTo(active + 1)}
+          disabled={targetIndex >= views.length - 1}
+          onClick={() => step(1)}
           className="press flex size-9 items-center justify-center rounded-full disabled:opacity-40"
         >
           <ChevronDown size={18} strokeWidth={2.5} aria-hidden />
