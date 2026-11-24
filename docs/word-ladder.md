@@ -97,10 +97,10 @@ Examples (from the generator, one possible puzzle each):
 - Level 1: EAR to BIG, par 3: ear, bar, bag, big.
 - Level 10: LYING to CHEEK, par 7: lying, tying, thing, think, thick, chick, check, cheek.
 
-**Measured** (100 seeds per level, graphs already built, dev laptop, 2026-11-24): every level gives an all-different
-pair every time and takes at most about 6 ms (mean 0.3-3.4 ms; building a level's graph the first time adds up to
-14 ms). Exact par: 100% at levels 1-6, 9 and 10; level 7 96% (68 misses in 1,000 seeds, 6.8%: par 6 or 7 instead
-of 5), level 8 99% (6 in 1,000).
+**Measured** (`ATTEMPTS` 100; seeds 0-999 at levels 7 and 8, seeds 0-99 at the other levels; graphs already built;
+dev laptop, 2026-11-24): every puzzle has an all-different pair. Exact par: 100% at every level except level 7,
+99.6% (4 misses in 1,000 seeds, each par 6 instead of 5). Time per puzzle: mean 0.3-3.5 ms, max 10.4 ms (level 9);
+building a level's graph the first time adds up to 11 ms.
 
 ## 7. How puzzles are generated
 - Build a **graph**: two words are neighbors if they differ in one letter (found fast with wildcard buckets, e.g.
@@ -108,10 +108,10 @@ of 5), level 8 99% (6 in 1,000).
 - Pick a random start from the pool (no plurals or -ed forms as start or target, via `is_inflected`). **BFS**
   (breadth-first search) measures the exact number of steps to every other word. Look for a target at exactly the
   level's par that differs from the start in every letter (`all_different`; words sharing a letter in the same spot
-  are never paired, in the fallbacks too). Up to 50 random starts (`ATTEMPTS`) are tried.
+  are never paired, in the fallbacks too). Up to 100 random starts (`ATTEMPTS`) are tried.
 - Prefer a fresh pair, i.e. one not seen before. `answer_key` is `start-target` with the two words sorted, so A-B and
   B-A count as the same pair. If only used pairs fit, a used pair at the exact par is reused.
-- If no pair at the exact par exists in 50 tries, take the closest distance among all-different pairs (fresh pairs
+- If no pair at the exact par exists in 100 tries, take the closest distance among all-different pairs (fresh pairs
   first, then nearest to the level's par, then shorter). Then the puzzle's par is that real distance (never below
   the word length). (The original plan said "farthest".) If no all-different pair is reachable at all, generation
   raises; with the real word lists that never happens.
@@ -137,7 +137,7 @@ of 5), level 8 99% (6 in 1,000).
   those feel rigid. Consider requiring 2 or more routes at low levels.
 - Level 7 and 8 are 5-letter words at par 5-6, while level 6 is 4-letter par 6 with tier 2; check the order by play data.
 - Fast solve is a fixed 60 s at every par; par 7 in 60 s is very hard. Make time scale with par (for example 12 s per step).
-- When 50 tries find no exact par (about 7% of level 7 puzzles, under 1% elsewhere), the real par drifts from the
-  table; log it, or raise `ATTEMPTS` (100 would bring level 7 to roughly 0.5%).
+- When 100 tries find no exact par (0.4% of level 7 puzzles in 1,000 seeds, none seen elsewhere), the real par
+  drifts from the table; log it.
 - Count a rare-word shortcut under par as a bonus, since players already find them.
 - Reject dead-end words earlier (a word with no path to the target) with a hint.

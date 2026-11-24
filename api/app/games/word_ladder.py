@@ -14,7 +14,7 @@ LEVELS: dict[int, tuple[int, int, int]] = {
     1: (3, 3, 1), 2: (3, 4, 1), 3: (4, 4, 1), 4: (4, 5, 1), 5: (4, 5, 2),
     6: (4, 6, 2), 7: (5, 5, 1), 8: (5, 6, 1), 9: (5, 6, 2), 10: (5, 7, 2),
 }
-ATTEMPTS = 50  # random starts tried before settling for the closest distance seen
+ATTEMPTS = 100  # random starts tried before settling for the closest distance seen
 MAX_PATH = 40  # a word move on a path this long is refused (undo still works)
 FAST_MS = 60_000  # a fast solve is under a minute
 FAST_EXTRA_STEPS = 1  # and at most this many steps over par (invalid words don't count)

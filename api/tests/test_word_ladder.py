@@ -201,6 +201,15 @@ def test_fallback_reuses_excluded_exact_pair(tiny):
     assert gen.public["par"] == 3
 
 
+def test_fallback_never_reuses_a_pair_sharing_a_letter(tiny):
+    # cat-cog is the only pair 2 apart, but it shares the C (and is excluded too): it is neither picked nor reused.
+    # cog-dig share the G, so the only allowed pair is cat-dig, 4 apart.
+    level = tiny(2, pool=("cat", "cog", "dig"))
+    for seed in range(5):
+        gen = WordLadder().generate(level, random.Random(seed), {"cat-cog"})
+        assert (gen.answer_key, gen.public["par"]) == ("cat-dig", 4), seed
+
+
 def test_answer_key_ignores_direction(tiny):
     level = tiny(3, pool=("cot", "dig"))
     gens = [WordLadder().generate(level, random.Random(seed), set()) for seed in range(10)]
