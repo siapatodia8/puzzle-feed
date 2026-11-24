@@ -17,7 +17,7 @@ vi.mock("@/lib/api", () => ({
   showLess: vi.fn(),
   unlike: vi.fn(),
   undoShowLess: vi.fn(),
-  revealAnswer: vi.fn(),
+  passCard: vi.fn(),
 }));
 
 const endOut = (over: Partial<EndOut> = {}): EndOut => ({
@@ -55,7 +55,7 @@ beforeEach(() => {
   vi.mocked(api.showLess).mockReset().mockResolvedValue(undefined);
   vi.mocked(api.unlike).mockReset().mockResolvedValue(undefined);
   vi.mocked(api.undoShowLess).mockReset().mockResolvedValue(undefined);
-  vi.mocked(api.revealAnswer).mockReset().mockResolvedValue({ answer: "crane" });
+  vi.mocked(api.passCard).mockReset().mockResolvedValue(undefined);
   vi.mocked(api.move).mockReset();
 });
 
@@ -73,8 +73,6 @@ function renderCard(view: CardView = makeView(), place: Place = { active: true }
   return { ...utils, moveTo };
 }
 
-const ended = (reason: string) => expect.objectContaining({ reason });
-
 test("Give up ends the card with reason gave_up", async () => {
   renderCard();
   await userEvent.click(screen.getByRole("button", { name: "Give up" }));
@@ -88,6 +86,19 @@ test("the revealed answer shows after giving up", async () => {
   expect(await screen.findByText("The word was")).toBeInTheDocument();
   expect(screen.getByText("CRANE")).toBeInTheDocument();
   expect(screen.getByText("Gave up")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Reveal answer" })).not.toBeInTheDocument();
+});
+
+test("has no Reveal answer and no Skipped or Moved on chips", async () => {
+  const { moveTo } = renderCard();
+  advance(2000);
+  await moveTo({ active: false, far: true });
+  await moveTo({ active: true });
+  expect(screen.queryByRole("button", { name: "Reveal answer" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Skipped")).not.toBeInTheDocument();
+  expect(screen.queryByText("Moved on")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Give up" }));
+  expect(await screen.findByText("Gave up")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Reveal answer" })).not.toBeInTheDocument();
 });
 
@@ -296,7 +307,8 @@ test("leaving a seen card is pending: coming back resumes play with no end", asy
   expect(api.endCard).not.toHaveBeenCalled();
 });
 
-test("a left card ends once as moved_on when it is two cards away, counting only active time", async () => {
+test("passes a seen card when far, and keeps it playable", async () => {
+  vi.mocked(api.move).mockResolvedValue({ progress: { guesses: [] }, feedback: {}, solved: false, failed: false, error: null });
   const { moveTo } = renderCard();
   advance(2000);
   await moveTo({ active: false });
@@ -304,8 +316,22 @@ test("a left card ends once as moved_on when it is two cards away, counting only
   await moveTo({ active: false, far: true });
   await moveTo({ active: false, far: false });
   await moveTo({ active: false, far: true });
-  expect(api.endCard).toHaveBeenCalledTimes(1);
-  expect(api.endCard).toHaveBeenCalledWith(1, { reason: "moved_on", started: false, elapsed_ms: 2000 });
+  expect(api.passCard).toHaveBeenCalledTimes(1);
+  expect(api.passCard).toHaveBeenCalledWith(1, { started: false, elapsed_ms: 2000 });
+  expect(api.endCard).not.toHaveBeenCalled();
+  expect(screen.queryByRole("region", { name: "Result" })).not.toBeInTheDocument();
+  await moveTo({ active: true });
+  await userEvent.keyboard("crane{Enter}");
+  expect(api.move).toHaveBeenCalledWith(1, { guess: "crane" });
+});
+
+test("sends one pass even when far and the feed is left", async () => {
+  const { moveTo } = renderCard();
+  advance(2000);
+  await moveTo({ active: false, far: true });
+  act(() => flushLeave());
+  expect(api.passCard).toHaveBeenCalledTimes(1);
+  expect(api.endCard).not.toHaveBeenCalled();
 });
 
 test("time counts only while the page is visible", async () => {
@@ -330,14 +356,15 @@ test("a card is only seen after 1.5s of visible active time", async () => {
   expect(api.endCard).not.toHaveBeenCalled();
 });
 
-test("leaving the feed ends a pending card", async () => {
+test("leaving the feed passes a pending card once", async () => {
   const { moveTo } = renderCard();
   advance(2000);
   await moveTo({ active: false });
   act(() => flushLeave());
   act(() => flushLeave());
-  expect(api.endCard).toHaveBeenCalledTimes(1);
-  expect(api.endCard).toHaveBeenCalledWith(1, ended("moved_on"));
+  expect(api.passCard).toHaveBeenCalledTimes(1);
+  expect(api.passCard).toHaveBeenCalledWith(1, { started: false, elapsed_ms: 2000 });
+  expect(api.endCard).not.toHaveBeenCalled();
 });
 
 test("leaving after giving up sends no second end", async () => {
@@ -348,58 +375,10 @@ test("leaving after giving up sends no second end", async () => {
   await moveTo({ active: false, far: true });
   act(() => flushLeave());
   expect(api.endCard).toHaveBeenCalledTimes(1);
+  expect(api.passCard).not.toHaveBeenCalled();
 });
 
-// Result panel and Reveal answer
-
-async function moveOnFrom(view: CardView, typeFirst = "") {
-  vi.mocked(api.endCard).mockResolvedValue(endOut({ reveal: null }));
-  const utils = renderCard(view);
-  if (typeFirst) await userEvent.keyboard(typeFirst);
-  advance(2000);
-  await utils.moveTo({ active: false });
-  await utils.moveTo({ active: false, far: true });
-  await utils.moveTo({ active: true });
-  return utils;
-}
-
-test("a started card you moved on from shows Moved on, and no answer until Reveal answer", async () => {
-  await moveOnFrom(makeView(), "cr");
-  expect(await screen.findByText("Moved on")).toBeInTheDocument();
-  expect(screen.queryByText("The word was")).not.toBeInTheDocument();
-  expect(screen.queryByText("CRANE")).not.toBeInTheDocument();
-  expect(api.revealAnswer).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("button", { name: "Reveal answer" }));
-  expect(api.revealAnswer).toHaveBeenCalledWith(1);
-  expect(await screen.findByText("The word was")).toBeInTheDocument();
-  expect(screen.getByText("CRANE")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Reveal answer" })).not.toBeInTheDocument();
-});
-
-test("a failed reveal says so and Reveal answer can be tried again", async () => {
-  vi.mocked(api.revealAnswer).mockRejectedValueOnce(new Error("down"));
-  await moveOnFrom(makeView(), "cr");
-  await userEvent.click(await screen.findByRole("button", { name: "Reveal answer" }));
-  expect(await screen.findByText("Couldn't load the answer")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Reveal answer" }));
-  expect(await screen.findByText("CRANE")).toBeInTheDocument();
-  expect(screen.queryByText("Couldn't load the answer")).not.toBeInTheDocument();
-  expect(api.revealAnswer).toHaveBeenCalledTimes(2);
-});
-
-test("a card you never started shows Skipped", async () => {
-  await moveOnFrom(makeView());
-  expect(await screen.findByText("Skipped")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Reveal answer" })).toBeInTheDocument();
-});
-
-test("a moved-on card stays read-only when you come back", async () => {
-  await moveOnFrom(makeView());
-  await screen.findByText("Skipped");
-  await userEvent.keyboard("crane{Enter}");
-  expect(api.move).not.toHaveBeenCalled();
-  expect(screen.queryByRole("group", { name: "Keyboard" })).not.toBeInTheDocument();
-});
+// Result panel
 
 // Like and Less
 
@@ -525,13 +504,6 @@ describe("a game with a result badge and section", () => {
     expect(badge.closest(".chip")).toHaveClass("bg-hit");
     expect(screen.getByText("1 guess").compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("section crane true solved")).toBeInTheDocument();
-  });
-
-  test("the section shows after Reveal answer on a moved-on card", async () => {
-    await moveOnFrom(makeView(), "cr");
-    vi.mocked(api.revealAnswer).mockResolvedValue({ answer: "later" });
-    await userEvent.click(await screen.findByRole("button", { name: "Reveal answer" }));
-    expect(await screen.findByText("section later true not solved")).toBeInTheDocument();
   });
 });
 

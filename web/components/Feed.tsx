@@ -182,7 +182,7 @@ export default function Feed() {
     root.querySelector<HTMLElement>(`[data-card-index="${active}"]`)?.focus({ preventScroll: true });
   }, [active]);
 
-  // Closing or reloading the page ends the card on screen and any pending ones as moved_on.
+  // Closing or reloading the page passes the card on screen and any pending ones.
   useEffect(() => {
     const onHide = () => flushLeave({ immediate: true });
     window.addEventListener("pagehide", onHide);

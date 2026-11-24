@@ -1,6 +1,6 @@
 /** Browser calls to FastAPI through the /api rewrite. Every call carries the player's local date. */
 import { today } from "@/lib/localDate";
-import type { Card, EndIn, EndOut, MoveOut } from "@/lib/types";
+import type { Card, EndIn, EndOut, MoveOut, PassIn } from "@/lib/types";
 
 export class ApiError extends Error {
   constructor(public status: number, path: string) {
@@ -40,6 +40,12 @@ export function endCard(cardId: number, body: Omit<EndIn, "local_date">): Promis
   return post<EndOut>(`/cards/${cardId}/end`, body, { keepalive: true });
 }
 
+/** Leaving a seen card: logs a skip signal once; the card stays playable. */
+export function passCard(cardId: number, body: Omit<PassIn, "local_date">): Promise<void> {
+  // keepalive lets the request finish when it is sent as the page closes (pagehide).
+  return post<void>(`/cards/${cardId}/pass`, body, { keepalive: true });
+}
+
 export function like(cardId: number): Promise<void> {
   return post<void>(`/cards/${cardId}/like`, {});
 }
@@ -54,10 +60,4 @@ export function unlike(cardId: number): Promise<void> {
 
 export function undoShowLess(cardId: number): Promise<void> {
   return send<void>("DELETE", `/cards/${cardId}/show-less`, {});
-}
-
-/** The answer of an ended card. The server refuses (409) while the card is still in play. */
-export async function revealAnswer(cardId: number): Promise<Record<string, unknown>> {
-  const out = await request<{ reveal: Record<string, unknown> }>(`/cards/${cardId}/reveal`);
-  return out.reveal;
 }

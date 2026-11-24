@@ -27,8 +27,8 @@ export type GameResult = {
     progress: Record<string, unknown>,
   ) => { text: string; tone: "plain" | "hit" } | null;
   /**
-   * The game's own block under the chips, shown whenever reveal data is available (solved, failed, gave up,
-   * or after Reveal answer). A game with a Section returns null from `reveal`, so no "The word was" block.
+   * The game's own block under the chips, shown whenever reveal data is available (solved, failed,
+   * or gave up). A game with a Section returns null from `reveal`, so no "The word was" block.
    */
   Section?: ComponentType<{
     reveal: Record<string, unknown>;

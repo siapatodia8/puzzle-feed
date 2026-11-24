@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { cardsToFetch, leaveBody, readWatch, runWatch, STOPPED, WHEEL_IDLE, wheelGesture } from "@/lib/feedLogic";
+import { cardsToFetch, passBody, readWatch, runWatch, STOPPED, WHEEL_IDLE, wheelGesture } from "@/lib/feedLogic";
 import {
   TRACKPAD_LONG_SWIPES,
   TRACKPAD_LONG_SWIPES_MOVES,
@@ -21,17 +21,13 @@ describe("cardsToFetch", () => {
   });
 });
 
-describe("leaveBody", () => {
+describe("passBody", () => {
   test("is null for an ended card", () => {
-    expect(leaveBody(makeView({ ended: true }), 5000)).toBeNull();
+    expect(passBody(makeView({ ended: true }), 5000)).toBeNull();
   });
 
-  test("is a moved_on body with the time played", () => {
-    expect(leaveBody(makeView({ started: true }), 3500)).toEqual({
-      reason: "moved_on",
-      started: true,
-      elapsed_ms: 3500,
-    });
+  test("is the started flag and the time played", () => {
+    expect(passBody({ ended: false, started: true }, 5000)).toEqual({ started: true, elapsed_ms: 5000 });
   });
 });
 

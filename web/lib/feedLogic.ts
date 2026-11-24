@@ -1,4 +1,4 @@
-import type { CardView, EndIn } from "@/lib/types";
+import type { CardView, PassIn } from "@/lib/types";
 
 /** Cards to keep loaded past the active one. */
 export const CARDS_AHEAD = 2;
@@ -6,7 +6,7 @@ export const CARDS_AHEAD = 2;
 /** A card counts as seen once it has been the active, visible card this long in total. */
 export const SEEN_MS = 1500;
 
-/** A left card's moved_on /end goes out once the active card is this many cards away. */
+/** A left card's pass goes out once the active card is this many cards away. */
 export const LEAVE_DISTANCE = 2;
 
 /** How many cards to fetch so that CARDS_AHEAD cards stay ahead of `activeIndex`. */
@@ -15,13 +15,13 @@ export function cardsToFetch(activeIndex: number, total: number): number {
   return Math.max(0, CARDS_AHEAD - ahead);
 }
 
-/** The /end body for leaving a card, or null if it already ended. */
-export function leaveBody(
+/** The /pass body for leaving a card, or null if it already ended. */
+export function passBody(
   card: Pick<CardView, "ended" | "started">,
   elapsedMs: number,
-): Omit<EndIn, "local_date"> | null {
+): Omit<PassIn, "local_date"> | null {
   if (card.ended) return null;
-  return { reason: "moved_on", started: card.started, elapsed_ms: elapsedMs };
+  return { started: card.started, elapsed_ms: elapsedMs };
 }
 
 /** Time that adds up only while running. `since` is when the current run started. */
