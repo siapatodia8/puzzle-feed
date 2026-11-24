@@ -15,7 +15,7 @@ export type Card = {
 };
 
 /** The feed's per-card state on the client. */
-export type CardView = Card & { shown_at: number | null; started: boolean };
+export type CardView = Card & { started: boolean };
 
 export type MoveOut = {
   progress: Record<string, unknown>;
@@ -38,8 +38,12 @@ export type EndOut = {
   signal: string | null;
   level_before: number | null;
   level_after: number | null;
-  reveal: Record<string, unknown>;
+  /** The answer; null when the player moved on without finishing (ask GET /reveal for it). */
+  reveal: Record<string, unknown> | null;
 };
+
+/** How a Word guess letter scored. */
+export type Mark = "hit" | "present" | "miss";
 
 /** What CardFrame hands every game screen (see components/games/index.ts). */
 export type GameProps = {

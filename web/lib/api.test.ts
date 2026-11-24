@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { endCard, like, move, nextCards } from "@/lib/api";
+import { endCard, like, move, nextCards, revealAnswer, undoShowLess, unlike } from "@/lib/api";
 
 const fetchMock = vi.fn();
 
@@ -42,4 +42,20 @@ test("endCard survives the page closing (keepalive)", async () => {
 test("a failed response throws", async () => {
   fetchMock.mockImplementation(async () => new Response("nope", { status: 500 }));
   await expect(nextCards(1)).rejects.toThrow();
+});
+
+test("undoing Like and Less sends DELETE with the local date", async () => {
+  await unlike(7);
+  await undoShowLess(7);
+  const calls = fetchMock.mock.calls.map(([url, init]) => [url, init.method, JSON.parse(init.body)]);
+  expect(calls).toEqual([
+    ["/api/cards/7/like", "DELETE", { local_date: "2026-11-23" }],
+    ["/api/cards/7/show-less", "DELETE", { local_date: "2026-11-23" }],
+  ]);
+});
+
+test("revealAnswer reads the ended card's answer", async () => {
+  fetchMock.mockImplementation(async () => new Response(JSON.stringify({ reveal: { answer: "most" } }), { status: 200 }));
+  await expect(revealAnswer(7)).resolves.toEqual({ answer: "most" });
+  expect(fetchMock).toHaveBeenCalledWith("/api/cards/7/reveal", undefined);
 });

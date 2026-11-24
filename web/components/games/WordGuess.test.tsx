@@ -96,3 +96,76 @@ test("the grid has max_guesses rows of length tiles", () => {
   const { container } = setup({ card: makeView({ puzzle: { length: 4, max_guesses: 7 } }) });
   expect(container.querySelectorAll('[data-state="empty"]')).toHaveLength(28);
 });
+
+// Keypad
+
+const key = (name: string) => screen.getByRole("button", { name });
+// lolly against hello: one L is a miss but another is a hit, so L stays allowed; Y is ruled out.
+const lolly = { word: "lolly", marks: ["miss", "present", "hit", "hit", "miss"] };
+
+test("the keypad has three QWERTY rows with Enter on the left and Backspace on the right", () => {
+  setup();
+  const rows = [...screen.getByRole("group", { name: "Keyboard" }).children];
+  const names = rows.map((row) =>
+    [...row.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent),
+  );
+  expect(names).toEqual([
+    ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+    ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+    ["Enter", "Z", "X", "C", "V", "B", "N", "M", "Backspace"],
+  ]);
+});
+
+test("each key shows the best mark its letter got (hit > present > miss)", () => {
+  setup({
+    card: makeView({
+      progress: { guesses: [{ word: "toast", marks: ["miss", "present", "miss", "miss", "miss"] }, lolly] },
+    }),
+  });
+  const state = (k: string) => key(k).getAttribute("data-key");
+  expect(state("L")).toBe("hit");
+  expect(state("O")).toBe("present");
+  expect(state("Y")).toBe("gone");
+  expect(state("T")).toBe("gone");
+  expect(state("Q")).toBe("untried");
+});
+
+test("clicking letters, Backspace and Enter drives the guess", async () => {
+  const { container } = setup();
+  for (const k of ["C", "R", "A", "X"]) await userEvent.click(key(k));
+  await userEvent.click(key("Backspace"));
+  for (const k of ["N", "E"]) await userEvent.click(key(k));
+  expect([...container.querySelectorAll('[data-state="typed"]')].map((t) => t.textContent).join("")).toBe("CRANE");
+  await userEvent.click(key("Enter"));
+  expect(onMove).toHaveBeenCalledWith({ guess: "crane" });
+  expect(onFirstInput).toHaveBeenCalledTimes(1);
+});
+
+test("a ruled-out key does nothing, clicked or typed", async () => {
+  const { container } = setup({ card: makeView({ progress: { guesses: [lolly] } }) });
+  const y = key("Y");
+  expect(y).toHaveAttribute("aria-disabled", "true");
+  await userEvent.click(y);
+  await userEvent.keyboard("y");
+  expect(container.querySelectorAll('[data-state="typed"]')).toHaveLength(0);
+  await userEvent.keyboard("l");
+  expect(container.querySelectorAll('[data-state="typed"]')).toHaveLength(1);
+});
+
+test("keypad clicks do nothing on an inactive card", async () => {
+  const { container } = setup({ active: false });
+  await userEvent.click(key("C"));
+  expect(container.querySelectorAll('[data-state="typed"]')).toHaveLength(0);
+});
+
+test("the keypad is gone once the card has ended", () => {
+  setup({ ended: true });
+  expect(screen.queryByRole("group", { name: "Keyboard" })).not.toBeInTheDocument();
+});
+
+test("the keypad goes away as soon as the puzzle is solved", async () => {
+  onMove.mockResolvedValue({ ...ok([{ word: "crane", marks: ["hit", "hit", "hit", "hit", "hit"] }]), solved: true });
+  setup();
+  await userEvent.keyboard("crane{Enter}");
+  expect(screen.queryByRole("group", { name: "Keyboard" })).not.toBeInTheDocument();
+});

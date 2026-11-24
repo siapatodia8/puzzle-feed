@@ -1,11 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import CardFrame from "@/components/CardFrame";
 import * as api from "@/lib/api";
+import { flushLeave, resetLeaves } from "@/lib/activeCard";
 import { makeView } from "@/test/fixtures/cards";
-import type { EndOut } from "@/lib/types";
+import type { CardView, EndOut } from "@/lib/types";
 
 vi.mock("@/lib/api", () => ({
   nextCards: vi.fn(),
@@ -13,6 +14,9 @@ vi.mock("@/lib/api", () => ({
   endCard: vi.fn(),
   like: vi.fn(),
   showLess: vi.fn(),
+  unlike: vi.fn(),
+  undoShowLess: vi.fn(),
+  revealAnswer: vi.fn(),
 }));
 
 const endOut = (over: Partial<EndOut> = {}): EndOut => ({
@@ -23,26 +27,67 @@ const endOut = (over: Partial<EndOut> = {}): EndOut => ({
   ...over,
 });
 
+let now = 0;
+/** Move the clock forward (only Date is faked; timers stay real so userEvent works). */
+const advance = (ms: number) => {
+  now += ms;
+  vi.setSystemTime(now);
+};
+
+let visibility: DocumentVisibilityState = "visible";
+function setVisibility(state: DocumentVisibilityState) {
+  visibility = state;
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
 beforeEach(() => {
+  resetLeaves();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  now = 100_000;
+  vi.setSystemTime(now);
+  visibility = "visible";
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visibility });
   vi.mocked(api.endCard).mockReset().mockResolvedValue(endOut());
   vi.mocked(api.like).mockReset().mockResolvedValue(undefined);
   vi.mocked(api.showLess).mockReset().mockResolvedValue(undefined);
+  vi.mocked(api.unlike).mockReset().mockResolvedValue(undefined);
+  vi.mocked(api.undoShowLess).mockReset().mockResolvedValue(undefined);
+  vi.mocked(api.revealAnswer).mockReset().mockResolvedValue({ answer: "crane" });
   vi.mocked(api.move).mockReset();
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+type Place = { active: boolean; far?: boolean };
+/** Render a card and get a function that moves it around the feed. */
+function renderCard(view: CardView = makeView(), place: Place = { active: true }) {
+  const utils = render(<CardFrame view={view} active={place.active} far={place.far} />);
+  const moveTo = async (p: Place) => {
+    await act(async () => utils.rerender(<CardFrame view={view} active={p.active} far={p.far} />));
+  };
+  return { ...utils, moveTo };
+}
+
+const ended = (reason: string) => expect.objectContaining({ reason });
+
 test("Give up ends the card with reason gave_up", async () => {
-  render(<CardFrame view={makeView()} active />);
+  renderCard();
   await userEvent.click(screen.getByRole("button", { name: "Give up" }));
   expect(api.endCard).toHaveBeenCalledTimes(1);
   expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "gave_up", started: false }));
 });
 
 test("the revealed answer shows after giving up", async () => {
-  render(<CardFrame view={makeView()} active />);
+  renderCard();
   await userEvent.click(screen.getByRole("button", { name: "Give up" }));
   expect(await screen.findByText("The word was")).toBeInTheDocument();
   expect(screen.getByText("CRANE")).toBeInTheDocument();
   expect(screen.getByText("Gave up")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Reveal answer" })).not.toBeInTheDocument();
 });
 
 test("solving ends the card as completed and shows Level up", async () => {
@@ -54,7 +99,7 @@ test("solving ends the card as completed and shows Level up", async () => {
     error: null,
   });
   vi.mocked(api.endCard).mockResolvedValue(endOut({ level_before: 3, level_after: 4 }));
-  render(<CardFrame view={makeView()} active />);
+  renderCard();
   await userEvent.keyboard("crane{Enter}");
   expect(await screen.findByText("Level up")).toBeInTheDocument();
   expect(screen.getByText("Solved")).toBeInTheDocument();
@@ -65,31 +110,14 @@ test("solving ends the card as completed and shows Level up", async () => {
 
 test("Level down shows when level_after < level_before", async () => {
   vi.mocked(api.endCard).mockResolvedValue(endOut({ level_before: 3, level_after: 2 }));
-  render(<CardFrame view={makeView()} active />);
+  renderCard();
   await userEvent.click(screen.getByRole("button", { name: "Give up" }));
   expect(await screen.findByText("Level down")).toBeInTheDocument();
   expect(screen.queryByText("Level up")).not.toBeInTheDocument();
 });
 
-test("Like calls the API once even when clicked twice", async () => {
-  render(<CardFrame view={makeView()} active />);
-  const button = screen.getByRole("button", { name: "Like" });
-  await userEvent.click(button);
-  await userEvent.click(button);
-  expect(api.like).toHaveBeenCalledTimes(1);
-  expect(button).toHaveAttribute("aria-pressed", "true");
-});
-
-test("Less calls the API once even when clicked twice", async () => {
-  render(<CardFrame view={makeView()} active />);
-  const button = screen.getByRole("button", { name: "Less" });
-  await userEvent.click(button);
-  await userEvent.click(button);
-  expect(api.showLess).toHaveBeenCalledTimes(1);
-});
-
 test("Level opens a popover with the level, and Escape closes it", async () => {
-  render(<CardFrame view={makeView({ level: 3 })} active />);
+  renderCard(makeView({ level: 3 }));
   await userEvent.click(screen.getByRole("button", { name: "Level" }));
   expect(screen.getByText("Level 3 of 10")).toBeInTheDocument();
   await userEvent.keyboard("{Escape}");
@@ -97,10 +125,21 @@ test("Level opens a popover with the level, and Escape closes it", async () => {
 });
 
 test("a click outside closes the level popover", async () => {
-  render(<CardFrame view={makeView({ level: 3 })} active />);
+  renderCard(makeView({ level: 3 }));
   await userEvent.click(screen.getByRole("button", { name: "Level" }));
   fireEvent.mouseDown(document.body);
   expect(screen.queryByText("Level 3 of 10")).not.toBeInTheDocument();
+});
+
+test("the Level button controls its popover", async () => {
+  renderCard(makeView({ level: 3 }));
+  const button = screen.getByRole("button", { name: "Level" });
+  expect(button).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(button);
+  expect(button).toHaveAttribute("aria-expanded", "true");
+  const popover = document.getElementById(button.getAttribute("aria-controls")!);
+  expect(popover).toHaveTextContent("Level 3 of 10");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
 test("the header shows the streak only when it is above zero", () => {
@@ -110,45 +149,18 @@ test("the header shows the streak only when it is above zero", () => {
   expect(screen.getByLabelText("4 day streak")).toBeInTheDocument();
 });
 
-test("leaving the card sends one moved_on end", async () => {
-  const { rerender } = render(<CardFrame view={makeView()} active />);
-  await act(async () => rerender(<CardFrame view={makeView()} active={false} />));
-  await act(async () => rerender(<CardFrame view={makeView()} active />));
-  await act(async () => rerender(<CardFrame view={makeView()} active={false} />));
-  expect(api.endCard).toHaveBeenCalledTimes(1);
-  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "moved_on" }));
-});
-
-test("leaving after giving up sends no second end", async () => {
-  const { rerender } = render(<CardFrame view={makeView()} active />);
-  await userEvent.click(screen.getByRole("button", { name: "Give up" }));
-  await act(async () => rerender(<CardFrame view={makeView()} active={false} />));
-  expect(api.endCard).toHaveBeenCalledTimes(1);
-});
-
 test("Give up on an ended card does nothing", async () => {
-  render(<CardFrame view={makeView()} active />);
+  renderCard();
   const button = screen.getByRole("button", { name: "Give up" });
   await userEvent.click(button);
   await userEvent.click(button);
   expect(api.endCard).toHaveBeenCalledTimes(1);
 });
 
-test("a card you moved on from shows its result when you come back, and stays read-only", async () => {
-  const { rerender } = render(<CardFrame view={makeView()} active />);
-  await act(async () => rerender(<CardFrame view={makeView()} active={false} />));
-  await act(async () => rerender(<CardFrame view={makeView()} active />));
-  expect(await screen.findByText("Moved on")).toBeInTheDocument();
-  expect(screen.getByText("The word was")).toBeInTheDocument();
-  expect(screen.getByText("CRANE")).toBeInTheDocument();
-  await userEvent.keyboard("crane{Enter}");
-  expect(api.move).not.toHaveBeenCalled();
-});
-
 test("an end waits for a move in flight, so a solve that lands is recorded as completed", async () => {
   let resolveMove: (out: Awaited<ReturnType<typeof api.move>>) => void = () => {};
   vi.mocked(api.move).mockImplementation(() => new Promise((resolve) => (resolveMove = resolve)));
-  render(<CardFrame view={makeView()} active />);
+  renderCard();
   await userEvent.keyboard("crane{Enter}");
   await userEvent.click(screen.getByRole("button", { name: "Give up" }));
   expect(api.endCard).not.toHaveBeenCalled();
@@ -169,7 +181,7 @@ test("an end waits for a move in flight, so a solve that lands is recorded as co
 test("an end after a move that didn't finish the puzzle keeps its own reason", async () => {
   let resolveMove: (out: Awaited<ReturnType<typeof api.move>>) => void = () => {};
   vi.mocked(api.move).mockImplementation(() => new Promise((resolve) => (resolveMove = resolve)));
-  render(<CardFrame view={makeView()} active />);
+  renderCard();
   await userEvent.keyboard("crane{Enter}");
   await userEvent.click(screen.getByRole("button", { name: "Give up" }));
   await act(async () =>
@@ -185,13 +197,240 @@ test("an end after a move that didn't finish the puzzle keeps its own reason", a
   expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "gave_up" }));
 });
 
-test("the Level button controls its popover", async () => {
-  render(<CardFrame view={makeView({ level: 3 })} active />);
-  const button = screen.getByRole("button", { name: "Level" });
-  expect(button).toHaveAttribute("aria-expanded", "false");
+// How to play
+
+const howToHeading = () => screen.queryByRole("heading", { name: "How to play" });
+
+test("How to play opens only from the i button", async () => {
+  renderCard();
+  expect(howToHeading()).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "How to play" }));
+  expect(howToHeading()).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Close how to play" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "How to play" })).not.toBeInTheDocument();
+});
+
+test("How to play shows the rules, the color key and the MOST example", async () => {
+  renderCard();
+  await userEvent.click(screen.getByRole("button", { name: "How to play" }));
+  for (const text of [
+    "Right letter, right spot",
+    "In the word, wrong spot",
+    "Not in the word",
+    "Example: the word is MOST",
+    "S is in it, somewhere else",
+    "M and O are placed, S moves",
+    "Solved in 3",
+  ]) {
+    expect(screen.getByText(text)).toBeInTheDocument();
+  }
+});
+
+test.each([
+  ["Got it", async () => userEvent.click(screen.getByRole("button", { name: "Got it" }))],
+  ["the close button", async () => userEvent.click(screen.getByRole("button", { name: "Close how to play" }))],
+  ["Escape", async () => userEvent.keyboard("{Escape}")],
+])("%s closes How to play", async (_name, close) => {
+  renderCard();
+  await userEvent.click(screen.getByRole("button", { name: "How to play" }));
+  await close();
+  expect(howToHeading()).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "How to play" })).toBeInTheDocument();
+});
+
+test("game keys and the keypad do nothing while How to play is open", async () => {
+  const { container } = renderCard();
+  await userEvent.click(screen.getByRole("button", { name: "How to play" }));
+  // Focus is on the close button now, so Enter would (rightly) close the card: type letters only.
+  await userEvent.keyboard("crane");
+  fireEvent.click(screen.getByRole("button", { name: "Q", hidden: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Enter", hidden: true }));
+  expect(api.move).not.toHaveBeenCalled();
+  expect(container.querySelectorAll('[data-state="typed"]')).toHaveLength(0);
+  await userEvent.click(screen.getByRole("button", { name: "Got it" }));
+  await userEvent.keyboard("ab");
+  expect(container.querySelectorAll('[data-state="typed"]')).toHaveLength(2);
+});
+
+test("solve time is paused while How to play is open", async () => {
+  renderCard();
+  advance(2000);
+  await userEvent.click(screen.getByRole("button", { name: "How to play" }));
+  advance(10_000);
+  await userEvent.click(screen.getByRole("button", { name: "Got it" }));
+  advance(1000);
+  await userEvent.click(screen.getByRole("button", { name: "Give up" }));
+  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ elapsed_ms: 3000 }));
+});
+
+// Leave rules
+
+test("a card passed in under 1.5s never sends an end", async () => {
+  const { moveTo } = renderCard();
+  advance(1000);
+  await moveTo({ active: false });
+  await moveTo({ active: false, far: true });
+  act(() => flushLeave());
+  expect(api.endCard).not.toHaveBeenCalled();
+});
+
+test("leaving a seen card is pending: coming back resumes play with no end", async () => {
+  vi.mocked(api.move).mockResolvedValue({ progress: { guesses: [] }, feedback: {}, solved: false, failed: false, error: null });
+  const { moveTo } = renderCard();
+  advance(2000);
+  await moveTo({ active: false });
+  advance(5000);
+  await moveTo({ active: true });
+  await userEvent.keyboard("crane{Enter}");
+  expect(api.move).toHaveBeenCalledWith(1, { guess: "crane" });
+  expect(api.endCard).not.toHaveBeenCalled();
+});
+
+test("a left card ends once as moved_on when it is two cards away, counting only active time", async () => {
+  const { moveTo } = renderCard();
+  advance(2000);
+  await moveTo({ active: false });
+  advance(4000);
+  await moveTo({ active: false, far: true });
+  await moveTo({ active: false, far: false });
+  await moveTo({ active: false, far: true });
+  expect(api.endCard).toHaveBeenCalledTimes(1);
+  expect(api.endCard).toHaveBeenCalledWith(1, { reason: "moved_on", started: false, elapsed_ms: 2000 });
+});
+
+test("time counts only while the page is visible", async () => {
+  renderCard();
+  advance(1000);
+  setVisibility("hidden");
+  advance(5000);
+  setVisibility("visible");
+  advance(1000);
+  await userEvent.click(screen.getByRole("button", { name: "Give up" }));
+  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ elapsed_ms: 2000 }));
+});
+
+test("a card is only seen after 1.5s of visible active time", async () => {
+  const { moveTo } = renderCard();
+  setVisibility("hidden");
+  advance(5000);
+  setVisibility("visible");
+  advance(1000);
+  await moveTo({ active: false });
+  await moveTo({ active: false, far: true });
+  expect(api.endCard).not.toHaveBeenCalled();
+});
+
+test("leaving the feed ends a pending card", async () => {
+  const { moveTo } = renderCard();
+  advance(2000);
+  await moveTo({ active: false });
+  act(() => flushLeave());
+  act(() => flushLeave());
+  expect(api.endCard).toHaveBeenCalledTimes(1);
+  expect(api.endCard).toHaveBeenCalledWith(1, ended("moved_on"));
+});
+
+test("leaving after giving up sends no second end", async () => {
+  const { moveTo } = renderCard();
+  advance(2000);
+  await userEvent.click(screen.getByRole("button", { name: "Give up" }));
+  await moveTo({ active: false });
+  await moveTo({ active: false, far: true });
+  act(() => flushLeave());
+  expect(api.endCard).toHaveBeenCalledTimes(1);
+});
+
+// Result panel and Reveal answer
+
+async function moveOnFrom(view: CardView, typeFirst = "") {
+  vi.mocked(api.endCard).mockResolvedValue(endOut({ reveal: null }));
+  const utils = renderCard(view);
+  if (typeFirst) await userEvent.keyboard(typeFirst);
+  advance(2000);
+  await utils.moveTo({ active: false });
+  await utils.moveTo({ active: false, far: true });
+  await utils.moveTo({ active: true });
+  return utils;
+}
+
+test("a started card you moved on from shows Moved on, and no answer until Reveal answer", async () => {
+  await moveOnFrom(makeView(), "cr");
+  expect(await screen.findByText("Moved on")).toBeInTheDocument();
+  expect(screen.queryByText("The word was")).not.toBeInTheDocument();
+  expect(screen.queryByText("CRANE")).not.toBeInTheDocument();
+  expect(api.revealAnswer).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Reveal answer" }));
+  expect(api.revealAnswer).toHaveBeenCalledWith(1);
+  expect(await screen.findByText("The word was")).toBeInTheDocument();
+  expect(screen.getByText("CRANE")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Reveal answer" })).not.toBeInTheDocument();
+});
+
+test("a card you never started shows Skipped", async () => {
+  await moveOnFrom(makeView());
+  expect(await screen.findByText("Skipped")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Reveal answer" })).toBeInTheDocument();
+});
+
+test("a moved-on card stays read-only when you come back", async () => {
+  await moveOnFrom(makeView());
+  await screen.findByText("Skipped");
+  await userEvent.keyboard("crane{Enter}");
+  expect(api.move).not.toHaveBeenCalled();
+  expect(screen.queryByRole("group", { name: "Keyboard" })).not.toBeInTheDocument();
+});
+
+// Like and Less
+
+test("Like turns on, then off again", async () => {
+  renderCard();
+  const button = screen.getByRole("button", { name: "Like" });
+  expect(button).toHaveAttribute("aria-pressed", "false");
   await userEvent.click(button);
-  expect(button).toHaveAttribute("aria-expanded", "true");
-  const popover = document.getElementById(button.getAttribute("aria-controls")!);
-  expect(popover).toHaveTextContent("Level 3 of 10");
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(button).toHaveAttribute("aria-pressed", "true");
+  expect(api.like).toHaveBeenCalledWith(1);
+  await userEvent.click(button);
+  expect(button).toHaveAttribute("aria-pressed", "false");
+  expect(api.unlike).toHaveBeenCalledWith(1);
+  expect(api.like).toHaveBeenCalledTimes(1);
+});
+
+test("Less turns on, then off again", async () => {
+  renderCard();
+  const button = screen.getByRole("button", { name: "Less" });
+  await userEvent.click(button);
+  expect(button).toHaveAttribute("aria-pressed", "true");
+  expect(api.showLess).toHaveBeenCalledWith(1);
+  await userEvent.click(button);
+  expect(button).toHaveAttribute("aria-pressed", "false");
+  expect(api.undoShowLess).toHaveBeenCalledWith(1);
+});
+
+test("Like and Less are mutually exclusive", async () => {
+  renderCard();
+  const likeButton = screen.getByRole("button", { name: "Like" });
+  const lessButton = screen.getByRole("button", { name: "Less" });
+  await userEvent.click(likeButton);
+  await userEvent.click(lessButton);
+  expect(likeButton).toHaveAttribute("aria-pressed", "false");
+  expect(lessButton).toHaveAttribute("aria-pressed", "true");
+  expect(api.showLess).toHaveBeenCalledTimes(1);
+  await userEvent.click(likeButton);
+  expect(likeButton).toHaveAttribute("aria-pressed", "true");
+  expect(lessButton).toHaveAttribute("aria-pressed", "false");
+  // The server turns the other one off itself, so no DELETE is sent for it.
+  expect(api.unlike).not.toHaveBeenCalled();
+  expect(api.undoShowLess).not.toHaveBeenCalled();
+});
+
+test("a failed Like rolls back, and so does Less's switch", async () => {
+  renderCard();
+  const likeButton = screen.getByRole("button", { name: "Like" });
+  const lessButton = screen.getByRole("button", { name: "Less" });
+  await userEvent.click(lessButton);
+  vi.mocked(api.like).mockRejectedValue(new Error("down"));
+  await userEvent.click(likeButton);
+  await act(async () => {});
+  expect(likeButton).toHaveAttribute("aria-pressed", "false");
+  expect(lessButton).toHaveAttribute("aria-pressed", "true");
 });

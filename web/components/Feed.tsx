@@ -7,7 +7,7 @@ import CardFrame from "@/components/CardFrame";
 import { MessageCard, PillButton } from "@/components/ui";
 import { flushLeave } from "@/lib/activeCard";
 import { nextCards } from "@/lib/api";
-import { cardsToFetch } from "@/lib/feedLogic";
+import { cardsToFetch, LEAVE_DISTANCE } from "@/lib/feedLogic";
 import type { Card, CardView } from "@/lib/types";
 
 const FIRST_LOAD = 3;
@@ -18,7 +18,7 @@ const WHEEL_STEP = 40;
 const WHEEL_LOCK_MS = 450;
 const LINE_PX = 16;
 
-const toView = (card: Card): CardView => ({ ...card, shown_at: null, started: false });
+const toView = (card: Card): CardView => ({ ...card, started: false });
 
 function scrollBehavior(): ScrollBehavior {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -26,8 +26,8 @@ function scrollBehavior(): ScrollBehavior {
 
 /**
  * The For you feed: a scroll-snapped column of cards, one per screen. An IntersectionObserver picks the
- * active card; each CardFrame ends its own card when it stops being active. Arrow keys, the nav arrows
- * and one wheel or trackpad gesture each move exactly one card.
+ * active card; each CardFrame ends its own card (a left card once the feed is LEAVE_DISTANCE past it).
+ * Arrow keys, the nav arrows and one wheel or trackpad gesture each move exactly one card.
  */
 export default function Feed() {
   const [views, setViews] = useState<CardView[]>([]);
@@ -76,7 +76,7 @@ export default function Feed() {
     setTail(null);
   };
 
-  // The card that is at least 60% on screen is the active one; it is "shown" from then on.
+  // The card that is at least 60% on screen is the active one.
   useEffect(() => {
     const root = list.current;
     if (!root || typeof IntersectionObserver === "undefined") return;
@@ -84,13 +84,7 @@ export default function Feed() {
       (entries) => {
         for (const entry of entries) {
           if (!entry.isIntersecting || entry.intersectionRatio < ACTIVE_AT) continue;
-          const index = Number((entry.target as HTMLElement).dataset.cardIndex);
-          setActive(index);
-          setViews((vs) =>
-            vs[index] && vs[index].shown_at === null
-              ? vs.map((v, i) => (i === index ? { ...v, shown_at: Date.now() } : v))
-              : vs,
-          );
+          setActive(Number((entry.target as HTMLElement).dataset.cardIndex));
         }
       },
       { root, threshold: ACTIVE_AT },
@@ -159,7 +153,7 @@ export default function Feed() {
     };
   }, [hasCards]);
 
-  // Closing or reloading the page ends the card on screen as moved_on.
+  // Closing or reloading the page ends the card on screen and any pending ones as moved_on.
   useEffect(() => {
     const onHide = () => flushLeave({ immediate: true });
     window.addEventListener("pagehide", onHide);
@@ -201,7 +195,13 @@ export default function Feed() {
             aria-current={i === active || undefined}
             className="flex h-full snap-start snap-always flex-col items-center justify-center gap-6 py-8"
           >
-            <CardFrame view={view} active={i === active} onStart={markStarted} onEnded={markEnded} />
+            <CardFrame
+              view={view}
+              active={i === active}
+              far={Math.abs(i - active) >= LEAVE_DISTANCE}
+              onStart={markStarted}
+              onEnded={markEnded}
+            />
             {tailMessage && i === views.length - 1 && (
               <div role="status" className="flex items-center gap-4 rounded-bubble border-[2.5px] border-ink bg-wg py-2 pr-2 pl-5 shadow-bubble">
                 <p className="text-sm font-semibold">{tailMessage}</p>
