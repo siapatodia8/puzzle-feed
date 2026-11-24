@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
 
 import { cardsToFetch, leaveBody, readWatch, runWatch, STOPPED, WHEEL_IDLE, wheelGesture } from "@/lib/feedLogic";
+import {
+  TRACKPAD_LONG_SWIPES,
+  TRACKPAD_LONG_SWIPES_MOVES,
+  TRACKPAD_SESSION,
+  TRACKPAD_SESSION_MOVES,
+} from "@/test/fixtures/wheelTrace";
 import { makeView } from "@/test/fixtures/cards";
 
 describe("cardsToFetch", () => {
@@ -133,6 +139,38 @@ describe("wheelGesture", () => {
 
   test("a real reversal during the tail still moves up", () => {
     expect(replay(timeline(swipe(0, 1), swipe(600, -1, 30)))).toEqual([1, -1]);
+  });
+
+  test("a second down swipe that ramps up gently out of the tail moves again", () => {
+    const tail = swipe(0, 1).filter((e) => e.at < 600);
+    const ramp = [1, 2, 4, 6, 8, 9, 8, 8, 9, 49, 10, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((dy, i) => ({ dy, at: 600 + i * 16 }));
+    expect(replay([...tail, ...ramp])).toEqual([1, 1]);
+  });
+
+  test.each([
+    [[20, 30, 45, 60, 40, 22, 18, 12, 12, 19, 21, 21, 20, 15, 10, 6, 3, 1]],
+    [[20, 30, 45, 60, 40, 22, 18, 12, 12, 19, 21, 22, 23, 15, 10, 6, 3, 1]],
+    [[1, 3, 10, 22, 28, 33, 75, 41, 48, 49, 50, 49, 46, 30, 20, 12, 6, 2, 1]],
+    [[1, 1, 4, 35, 18, 57, 19, 21, 22, 23, 20, 12, 6, 3, 1]],
+    [[2, 8, 15, 20, 45, 22, 25, 28, 31, 33, 30, 24, 16, 9, 4, 2, 1]],
+    [[3, 8, 15, 26, 29, 30, 104, 40, 38, 37, 36, 35, 32, 53, 61, 63, 183, 61, 55, 47, 40, 31, 22, 14, 8, 4, 2, 1]],
+  ])("a finger that slows and speeds up again inside one swipe is still one move: %j", (sizes) => {
+    expect(replay(sizes.map((dy, i) => ({ dy, at: i * 16 })))).toEqual([1]);
+  });
+
+  test("a recorded trackpad session moves exactly one card per swipe", () => {
+    const events = TRACKPAD_SESSION.map((dy, i) => ({ dy, at: i * 16 }));
+    expect(replay(events)).toEqual(TRACKPAD_SESSION_MOVES);
+  });
+
+  test("recorded long swipes (speeding up, slowing, speeding up again) move exactly one card each", () => {
+    const events = TRACKPAD_LONG_SWIPES.map(([dy, at]) => ({ dy, at }));
+    expect(replay(events)).toEqual(TRACKPAD_LONG_SWIPES_MOVES);
+  });
+
+  test("a long swipe that re-accelerates after a coalesced frame is still one move", () => {
+    const events = [3, 8, 15, 26, 29, 30, 104, 40, 38, 39, 38, 32, 53, 61, 63, 183, 61, 55, 47, 40, 31, 22, 14, 8, 4, 2, 1];
+    expect(replay(events.map((dy, i) => ({ dy, at: i * 16 })))).toEqual([1]);
   });
 
   test("after 450ms of quiet the next notch is a new gesture", () => {
