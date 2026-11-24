@@ -11,20 +11,20 @@ LEVELS: dict[int, tuple[int, int]] = {
 }
 GRID_ATTEMPTS = 20  # fresh grids dug per puzzle before keeping the one with the fewest givens
 KEY_ATTEMPTS = 5  # puzzles tried to dodge excluded answer keys before accepting a repeat
+BOX_SHAPES: dict[int, tuple[int, int]] = {4: (2, 2), 6: (2, 3)}  # size: (box rows, box cols)
 
 Grid = list[list[int]]
 
 
 def box_shape(size: int) -> tuple[int, int]:
     """(rows, cols) of one box: 4 -> (2, 2), 6 -> (2, 3)."""
-    shapes = {4: (2, 2), 6: (2, 3)}
-    if size not in shapes:
+    if size not in BOX_SHAPES:
         raise ValueError(f"size must be 4 or 6, got {size}")
-    return shapes[size]
+    return BOX_SHAPES[size]
 
 
 def _box(r: int, c: int, size: int) -> int:
-    br, bc = box_shape(size)
+    br, bc = BOX_SHAPES[size]
     return (r // br) * (size // bc) + c // bc
 
 
@@ -126,6 +126,10 @@ def _dig(solution: Grid, size: int, givens: int, rng: random.Random) -> Grid:
     return puzzle
 
 
+def _answer_key(solution: Grid) -> str:
+    return "".join(str(v) for row in solution for v in row)
+
+
 def _givens(grid: Grid) -> int:
     return sum(v != 0 for row in grid for v in row)
 
@@ -175,16 +179,16 @@ class MiniSudoku:
         if level not in LEVELS:
             raise ValueError(f"level must be 1..10, got {level}")
         size, givens = LEVELS[level]
-        for _ in range(KEY_ATTEMPTS):  # after that, accept a repeat rather than fail
-            puzzle, solution = make_puzzle(size, givens, rng)
-            key = "".join(str(v) for row in solution for v in row)
-            if key not in exclude:
+        puzzle, solution = make_puzzle(size, givens, rng)
+        for _ in range(KEY_ATTEMPTS - 1):  # dodge excluded keys, then accept a repeat rather than fail
+            if _answer_key(solution) not in exclude:
                 break
+            puzzle, solution = make_puzzle(size, givens, rng)
         box_rows, box_cols = box_shape(size)
         return Generated(
             public={"size": size, "box_rows": box_rows, "box_cols": box_cols, "grid": puzzle},
             solution={"grid": solution},
-            answer_key=key,
+            answer_key=_answer_key(solution),
         )
 
     def initial_progress(self, public: dict) -> dict:
@@ -228,5 +232,6 @@ class MiniSudoku:
     def solve_stats(self, public: dict, progress: dict) -> dict:
         return {"size": public["size"], "mistakes": progress["mistakes"]}
 
-    def reveal(self, solution: dict) -> dict:
+    def reveal(self, solution: dict, progress: dict | None = None) -> dict:
+        # progress is unused: it exists for the upcoming two-argument reveal(solution, progress) protocol.
         return {"grid": [row[:] for row in solution["grid"]]}

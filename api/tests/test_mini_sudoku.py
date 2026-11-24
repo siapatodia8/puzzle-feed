@@ -6,9 +6,10 @@ import pytest
 from app.games import GAMES
 from app.games.mini_sudoku import LEVELS, MiniSudoku, box_shape, count_solutions, full_grid, make_puzzle
 
-# A hand-made 4x4 puzzle so move tests are deterministic. Givens: (0,0)=1, (0,3)=4, (1,1)=4, (2,2)=4, (3,0)=4, (3,3)=1.
+# A hand-made, uniquely solvable 4x4 puzzle so move tests are deterministic.
+# Givens: (0,0)=1, (0,3)=4, (1,1)=4, (2,2)=4, (2,3)=3, (3,0)=4, (3,3)=1.
 SOLUTION = [[1, 2, 3, 4], [3, 4, 1, 2], [2, 1, 4, 3], [4, 3, 2, 1]]
-PUZZLE = [[1, 0, 0, 4], [0, 4, 0, 0], [0, 0, 4, 0], [4, 0, 0, 1]]
+PUZZLE = [[1, 0, 0, 4], [0, 4, 0, 0], [0, 0, 4, 3], [4, 0, 0, 1]]
 
 
 def hand_made():
@@ -86,6 +87,7 @@ def test_count_solutions():
     assert count_solutions([[0] * 4 for _ in range(4)], 4) == 2  # stops at the default limit
     assert count_solutions([[0] * 4 for _ in range(4)], 4, limit=1000) == 288
     assert count_solutions([row[:] for row in SOLUTION], 4) == 1
+    assert count_solutions([row[:] for row in PUZZLE], 4) == 1  # the hand-made fixture stays unique
     assert count_solutions([[1, 1, 0, 0]] + [[0] * 4 for _ in range(3)], 4) == 0  # givens clash
 
 
@@ -285,8 +287,9 @@ def test_solve():
         assert progress["entries"] == gen.solution["grid"]
         assert progress["entries"] is not gen.solution["grid"]
         assert game.solve_stats(gen.public, progress) == {"size": gen.public["size"], "mistakes": 0}
-        reveal = game.reveal(gen.solution)
+        reveal = game.reveal(gen.solution, game.initial_progress(gen.public))
         assert reveal == {"grid": gen.solution["grid"]}
+        assert game.reveal(gen.solution) == reveal  # main's services still call it with one argument
 
 
 def test_solve_after_mistakes_counts_them():
