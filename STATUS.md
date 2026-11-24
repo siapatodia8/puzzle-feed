@@ -3,9 +3,13 @@
 Last updated: 2026-11-23 · Task 5 implementer
 
 ## Next
-Task 6: Word ladder game logic · Next step: grill-me with Sia, then Step 1
+Task 6 (word ladder logic) in progress in the ladder chat; see Parallel work.
 
 Finished tasks and how they work: docs/build-log.md.
+
+## Parallel work
+- Word ladder chat (worktree `~/personal/puzzle-feed-ladder`) owns Tasks 6–7: `feat/word-ladder-logic`, then
+  `feat/word-ladder-screen`. Word ladder plugs in through the registries only.
 
 ## In progress
 Nothing. Task 5 is on branch `feat/feed-and-word-guess-screen`, awaiting review and PR. Task 4 is merged (PR #4).
@@ -50,6 +54,12 @@ Nothing. Task 5 is on branch `feat/feed-and-word-guess-screen`, awaiting review 
 - Client game registries (GAME_THEME, GAME_SCREENS, GAME_RESULTS) · see web/CLAUDE.md.
 - One `/end` per card from CardFrame; leaving the feed or closing the page ends the active card;
   one wheel gesture moves one card · see web/CLAUDE.md.
+- Word ladder (Task 6): any allowed word of the right length is a valid step; repeats allowed; one undo per game;
+  rejected words only show a message and are never counted (no `invalid` field). Par is the true BFS minimum over
+  all allowed words; start/target come from the level's tier words. progress `{path, undo_used}`,
+  solve_stats `{steps, par}`, answer_key `"start-target"`.
+- Word ladder fast solve (Task 8): steps == par AND under 120 s (replaces `< 60_000, steps <= par + 1, invalid <= 2`).
+- Word ladder screen (Task 7): after solving show "You took N" and "Fewest possible: M" plus the shortest ladder.
 
 ## Problems / blockers
 None.
