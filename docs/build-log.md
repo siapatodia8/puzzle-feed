@@ -95,3 +95,11 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   How it works: `LadderRow` takes the target word; on a step, the changed letter is `present` (pink) only if the
   target contains it, otherwise every tile is `miss`. The game screen, the result's mini ladder and the How to play
   example all pass the target, so FLY → FRY (towards THY) shows no pink and FRY → TRY shows only the T.
+
+- [x] Task 10: Mini sudoku screen · `feat/mini-sudoku-screen` · tests: 253 web (new MiniSudoku + CardFrame cases), 141 api
+  How it works: `MiniSudoku` renders a calm paper grid (`SudokuGrid`, shared with How to play) on the fixed card's board
+  and a plain-digit pad as its controls. Click selects only changeable cells; arrows (capture phase) skip givens and
+  stop at the edge; digits 1..size enter and Backspace/Delete/0 clear. The server decides conflicts, solves and errors;
+  the client only counts digits to fade pad keys. When a card ends, CardFrame now passes the `/end` reveal into the
+  screen, which draws the answer on the board; `tallyWhenGaveUp` lets only Sudoku keep its "N mistakes" chip after
+  Give up. /kit shows the playing, gave-up and solved states with the real screen.

@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { GAME_SCREENS } from "@/components/games";
 import HowToCard from "@/components/HowToCard";
 import Keypad, { type KeyState } from "@/components/games/Keypad";
+import MiniSudoku, { miniSudokuResult } from "@/components/games/MiniSudoku";
 import WordLadder from "@/components/games/WordLadder";
 import { WordLadderResult } from "@/components/games/WordLadderResult";
 import ScrollBox from "@/components/ScrollBox";
@@ -68,6 +69,14 @@ const FAKE_MOVE = async () => ({
   error: "Not in word list",
 });
 
+const FAKE_SUDOKU_MOVE = async () => ({
+  progress: SUDOKU_CLASH.progress,
+  feedback: {},
+  solved: false,
+  failed: false,
+  error: "That number is fixed",
+});
+
 const LADDER_CARD = {
   card_id: 1,
   game: "word_ladder",
@@ -78,6 +87,63 @@ const LADDER_CARD = {
   result: null,
   ended: false,
 } as const;
+
+const SUDOKU_6 = {
+  size: 6,
+  box_rows: 2,
+  box_cols: 3,
+  grid: [
+    [1, 0, 0, 4, 0, 0],
+    [0, 5, 0, 0, 0, 3],
+    [0, 0, 1, 0, 6, 0],
+    [5, 0, 0, 2, 0, 0],
+    [0, 1, 0, 0, 0, 5],
+    [0, 0, 5, 0, 1, 0],
+  ],
+};
+const SUDOKU_6_SOLUTION = [
+  [1, 2, 3, 4, 5, 6],
+  [4, 5, 6, 1, 2, 3],
+  [2, 3, 1, 5, 6, 4],
+  [5, 6, 4, 2, 3, 1],
+  [3, 1, 2, 6, 4, 5],
+  [6, 4, 5, 3, 1, 2],
+];
+const SUDOKU_4 = {
+  size: 4,
+  box_rows: 2,
+  box_cols: 2,
+  grid: [
+    [1, 2, 0, 4],
+    [0, 4, 1, 0],
+    [0, 1, 4, 0],
+    [4, 3, 0, 1],
+  ],
+};
+
+/** A Mini sudoku card: the 6x6 puzzle with the given entries (row, col, digit) and clashing cells. */
+function sudokuCard(puzzle: typeof SUDOKU_6, entries: [number, number, number][], conflicts: number[][], mistakes = 0): CardView {
+  const grid = puzzle.grid.map((row) => [...row]);
+  entries.forEach(([r, c, d]) => (grid[r][c] = d));
+  return {
+    card_id: 3,
+    game: "mini_sudoku",
+    level: 6,
+    streak: 0,
+    puzzle,
+    progress: { entries: grid, mistakes, conflicts },
+    result: null,
+    ended: false,
+    started: false,
+  };
+}
+
+const SUDOKU_CLASH = sudokuCard(SUDOKU_6, [[0, 1, 2], [0, 2, 3], [1, 0, 4], [2, 0, 2], [0, 4, 4]], [[0, 3], [0, 4]], 1);
+const SUDOKU_SOLVED = sudokuCard(
+  SUDOKU_6,
+  SUDOKU_6_SOLUTION.flatMap((row, r) => row.map((d, c) => [r, c, d] as [number, number, number])).filter(([r, c]) => SUDOKU_6.grid[r][c] === 0),
+  [],
+);
 
 const CARD_VIEWS: Record<GameId, CardView> = {
   word_guess: {
@@ -92,18 +158,8 @@ const CARD_VIEWS: Record<GameId, CardView> = {
     started: false,
   },
   word_ladder: { ...LADDER_CARD, started: false, progress: { path: ["cold", "cord", "card"], undo_used: false } },
-  mini_sudoku: {
-    card_id: 3,
-    game: "mini_sudoku",
-    level: 1,
-    streak: 0,
-    puzzle: {},
-    progress: {},
-    result: null,
-    ended: false,
-    started: false,
-  },
-};
+  mini_sudoku: SUDOKU_CLASH,
+};;
 
 const FULL_PATH = ["cold", "cord", "card", "ward", "warm"];
 
@@ -209,6 +265,40 @@ export default function KitPage() {
           <div key={name} className="sticker flex w-[380px] flex-col gap-2 bg-wl p-4">
             <p className="text-xs text-muted">{name}</p>
             <WordLadderResult reveal={reveal} progress={{}} solved={solved} />
+          </div>
+        ))}
+      </Section>
+
+      <Section title="Mini sudoku">
+        {(
+          [
+            ["6x6 playing, one clash, a selected cell", SUDOKU_CLASH, false, null],
+            ["4x4 playing", sudokuCard(SUDOKU_4, [], []), false, null],
+            ["Ended: gave up, with the answer", SUDOKU_CLASH, true, { grid: SUDOKU_6_SOLUTION }],
+            ["Ended: solved", SUDOKU_SOLVED, true, { grid: SUDOKU_6_SOLUTION }],
+          ] as const
+        ).map(([state, view, over, reveal]) => (
+          <div key={state} className="flex flex-col gap-2">
+            <p className="text-xs text-muted">{state}</p>
+            <div className={`${CARD_SIZE} sticker bg-ms flex flex-col gap-4 p-4`}>
+              <h3 className="px-1 text-lg font-extrabold">Mini sudoku</h3>
+              <div className="flex min-h-0 flex-1 flex-col">
+                <MiniSudoku card={view} active={!over} ended={over} reveal={reveal} onMove={FAKE_SUDOKU_MOVE} onFirstInput={NOOP} />
+              </div>
+              {over && (
+                <div className="flex justify-center gap-2 border-t-2 border-ink pt-4">
+                  <Chip icon={view === SUDOKU_SOLVED ? Check : Flag}>{view === SUDOKU_SOLVED ? "Solved" : "Gave up"}</Chip>
+                  <Chip icon={Clock}>2:41</Chip>
+                  {/* The same copy the result panel uses: tally when gave up (or solved), badge when solved clean. */}
+                  {miniSudokuResult.tally(view.progress) && <Chip icon={List}>{miniSudokuResult.tally(view.progress)}</Chip>}
+                  {view === SUDOKU_SOLVED && miniSudokuResult.badge?.(view.puzzle, view.progress) && (
+                    <Chip icon={Target} tone="hit">
+                      {miniSudokuResult.badge(view.puzzle, view.progress)?.text}
+                    </Chip>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         ))}
       </Section>
