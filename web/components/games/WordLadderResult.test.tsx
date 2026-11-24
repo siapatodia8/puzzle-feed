@@ -92,3 +92,19 @@ test("never moved: the line ends with a colon and the shortest path shows", () =
   expect(container).toHaveTextContent("The shortest was 2 steps, and there were 2 ways:");
   expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(3);
 });
+
+test("a long from-last ladder sits in its own ScrollBox, starting at the top", () => {
+  const path = ["cord", "card", "ward", "word", "wore", "wire", "wise", "wile"];
+  render(
+    <Section
+      reveal={{ path: ["cold", "warm"], shortest_count: 1, from_last: { word: "cord", path } }}
+      progress={{}}
+      solved={false}
+    />,
+  );
+  const list = screen.getByRole("list", { name: "Shortest path from CORD" });
+  expect(within(list).getAllByRole("listitem")).toHaveLength(8);
+  const box = list.parentElement as HTMLElement;
+  expect(box).toHaveClass("overflow-y-auto");
+  expect(box.scrollTop).toBe(0);
+});
