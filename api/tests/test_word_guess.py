@@ -234,3 +234,10 @@ def test_ruled_out_reports_first_offending_letter():
     public, solution = {"length": 4, "max_guesses": 7}, {"answer": "most"}
     progress = _progress(("sand", "most"))
     assert game.apply_move(public, solution, progress, {"guess": "nada"}).error == "N is ruled out"
+
+
+def test_is_fast_solve():
+    game = WordGuess()
+    assert game.is_fast_solve(59_999, {"guesses": 4}) is True
+    assert game.is_fast_solve(59_999, {"guesses": 5}) is False
+    assert game.is_fast_solve(60_000, {"guesses": 1}) is False

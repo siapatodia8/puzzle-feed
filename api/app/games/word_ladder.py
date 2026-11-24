@@ -16,6 +16,8 @@ LEVELS: dict[int, tuple[int, int, int]] = {
 }
 ATTEMPTS = 50  # random starts tried before settling for the closest distance seen
 MAX_PATH = 40  # a word move on a path this long is refused (undo still works)
+FAST_MS = 60_000  # a fast solve is under a minute
+FAST_EXTRA_STEPS = 1  # and at most this many steps over par (invalid words don't count)
 
 
 def build_graph(words: Iterable[str]) -> dict[str, list[str]]:
@@ -222,6 +224,9 @@ class WordLadder:
 
     def solve_stats(self, public: dict, progress: dict) -> dict:
         return {"steps": len(progress["path"]) - 1, "par": public["par"]}
+
+    def is_fast_solve(self, elapsed_ms: int, stats: dict) -> bool:
+        return elapsed_ms < FAST_MS and stats["steps"] <= stats["par"] + FAST_EXTRA_STEPS
 
     def reveal(self, solution: dict, progress: dict) -> dict:
         """The solution path, plus a shortest way on from the player's last word if they stopped midway."""

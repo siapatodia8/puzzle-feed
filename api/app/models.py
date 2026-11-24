@@ -54,7 +54,7 @@ class Event(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     card_id: int = Field(foreign_key="card.id", index=True)
     game: str
-    type: str  # "end" | "pass" | "like" | "unlike" | "show_less" | "undo_show_less"
+    type: str  # end signal ("solve" | "fail" | "gave_up") | "pass" | "like" | "unlike" | "show_less" | "undo_show_less"
     elapsed_ms: int | None = None
     mistakes: int | None = None
     local_date: str

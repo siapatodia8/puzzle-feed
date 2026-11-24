@@ -103,3 +103,11 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   the client only counts digits to fade pad keys. When a card ends, CardFrame now passes the `/end` reveal into the
   screen, which draws the answer on the board; `tallyWhenGaveUp` lets only Sudoku keep its "N mistakes" chip after
   Give up. /kit shows the playing, gave-up and solved states with the real screen.
+
+- [x] Task 8: Engine v1 (signals, levels, interest, picker) · `feat/engine-v1` · tests: 196 api + 2 Postgres-only
+  How it works: every card gets one outcome (its /end signal, else a recorded result, else skip / weak skip if
+  scrolled past) worth points, plus +3/-3 for Like/Less. Interest per game is recomputed from the newest 30 cards,
+  each worth 0.9^age, so a later solve simply replaces an earlier skip. The feed picks with forced games first, never
+  three in a row, 20% at random, else weighted by max(interest, 0) + 1. Levels move only on /end: two fast solves in
+  a row (each game's own `is_fast_solve`) go up, a fail or a Give up after trying goes down. Full rules in
+  docs/engine.md; each game's rules and levels in docs/word-guess.md, word-ladder.md, mini-sudoku.md.

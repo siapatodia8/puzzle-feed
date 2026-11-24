@@ -9,6 +9,9 @@ from app.words import is_allowed, is_inflected, words
 
 Mark = Literal["hit", "present", "miss"]
 
+FAST_MS = 60_000  # a fast solve is under a minute
+FAST_MAX_GUESSES = 4  # and in at most this many guesses
+
 # level: (length, max_tier, max_guesses)
 LEVELS: dict[int, tuple[int, int, int]] = {
     1: (4, 1, 7), 2: (4, 1, 6), 3: (5, 1, 6), 4: (5, 2, 6), 5: (5, 3, 6),
@@ -106,6 +109,9 @@ class WordGuess:
 
     def solve_stats(self, public: dict, progress: dict) -> dict:
         return {"guesses": len(progress["guesses"])}
+
+    def is_fast_solve(self, elapsed_ms: int, stats: dict) -> bool:
+        return elapsed_ms < FAST_MS and stats["guesses"] <= FAST_MAX_GUESSES
 
     def reveal(self, solution: dict, progress: dict) -> dict:
         return {"answer": solution["answer"]}

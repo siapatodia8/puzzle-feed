@@ -17,7 +17,7 @@ app/models.py          SQLModel tables: Puzzle, Card, Event, GameState
 app/schemas.py         request/response models
 app/words.py           tiered word lists
 app/games/             base.py (Game protocol), __init__.py (GAMES registry), one file per game
-app/engine/            signals.py, difficulty.py, picker.py, streaks.py, elo.py (stretch)
+app/engine/            signals.py, difficulty.py, interest.py, picker.py, streaks.py, elo.py (stretch)
 app/services.py        serve_cards, apply_move, end_card, react
 app/routes/            feed.py, cards.py, games.py, stats.py
 data/words/            tier1-3, allowed, blocklist .txt
@@ -68,3 +68,8 @@ non-SQLite database in that state raises instead.
   `POST /cards/{id}/pass`: it logs a `pass` event once, never ends the card (it stays playable) and is ignored once
   the card is over. Like/Less undo (`DELETE`) appends `unlike` /
   `undo_show_less` events (the log is append-only), and Like and Less exclude each other.
+- Engine v1: an end event's `type` is its signal (`solve` | `fail` | `gave_up`). Levels move only on `/end`;
+  a give up with no valid move (`card.started or body.started` False) leaves the level alone. Each game owns its
+  fast-solve rule (`Game.is_fast_solve(elapsed_ms, stats)`, stats = its `solve_stats`).
+  Interest is recomputed from the newest 30 card rows (`services.interest_scores`) on every write that changes an
+  outcome or reaction and before each feed pick; `GameState.interest` is only a cache of it.
