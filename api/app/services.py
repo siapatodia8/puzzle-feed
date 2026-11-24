@@ -100,7 +100,7 @@ def _end_out(card: Card, puzzle: Puzzle) -> EndOut:
     # Solved/failed/gave up show the answer; moving on from an unfinished puzzle doesn't (ask for it).
     shown = card.result is not None or card.end_reason == "gave_up"
     return EndOut(signal=card.signal, level_before=card.level_before, level_after=card.level_after,
-                  reveal=GAMES[puzzle.game].reveal(puzzle.solution) if shown else None)
+                  reveal=GAMES[puzzle.game].reveal(puzzle.solution, card.progress) if shown else None)
 
 
 def reveal_card(session: Session, card_id: int) -> dict:
@@ -108,7 +108,7 @@ def reveal_card(session: Session, card_id: int) -> dict:
     if not card.ended:
         raise CardNotEnded(card_id)
     puzzle = session.get(Puzzle, card.puzzle_id)
-    return GAMES[puzzle.game].reveal(puzzle.solution)
+    return GAMES[puzzle.game].reveal(puzzle.solution, card.progress)
 
 
 def end_card(session: Session, card_id: int, body: EndIn) -> EndOut:

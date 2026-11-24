@@ -107,5 +107,5 @@ class WordGuess:
     def solve_stats(self, public: dict, progress: dict) -> dict:
         return {"guesses": len(progress["guesses"])}
 
-    def reveal(self, solution: dict) -> dict:
+    def reveal(self, solution: dict, progress: dict) -> dict:
         return {"answer": solution["answer"]}

@@ -302,5 +302,5 @@ def test_solve():
     assert result.failed is False
     par = gen.public["par"]
     assert game.solve_stats(gen.public, result.progress) == {"steps": par, "par": par}
-    assert game.reveal(gen.solution) == {"path": gen.solution["path"],
+    assert game.reveal(gen.solution, result.progress) == {"path": gen.solution["path"],
                                          "shortest_count": gen.solution["shortest_count"]}

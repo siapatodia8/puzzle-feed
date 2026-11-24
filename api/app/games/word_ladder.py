@@ -208,5 +208,5 @@ class WordLadder:
     def solve_stats(self, public: dict, progress: dict) -> dict:
         return {"steps": len(progress["path"]) - 1, "par": public["par"]}
 
-    def reveal(self, solution: dict) -> dict:
+    def reveal(self, solution: dict, progress: dict) -> dict:
         return {"path": solution["path"], "shortest_count": solution["shortest_count"]}
