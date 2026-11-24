@@ -1,17 +1,32 @@
 # Status
 
-Last updated: 2026-11-23 · Task 5b Part B implementer
+Last updated: 2026-11-24 · main chat, handoff after Task 5b merged (PR #6, squash c541ed2)
 
 ## Next
-Task 6: Word ladder game logic · Next step: grill-me with Sia, then Step 1
+Task 5c: Alembic migrations (not in the plan; Sia asked for it) on branch `chore/alembic-migrations`
+· Next step: grill-me with Sia, then build. Goal: schema changes apply automatically on startup, so a local
+`api/puzzle_feed.db` never has to be deleted again; first migration = today's tables (incl. Task 5b columns),
+works on SQLite now and Postgres/Supabase later. Keep SQLite for the hackathon.
+After 5c: Task 9–10 (Mini sudoku, independent of the ladder), or Task 8 (engine) once Task 7 is merged.
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## In progress
-Task 5b (card UX follow-ups, Sia's request) on branch `feat/card-ux`: Parts A and B done, fix round 1 done, awaiting review and PR.
+Nothing in this chat. Tasks 1–5 and 5b are merged.
 
-## Parallel work
-Tasks 6–7 (Word ladder) run in a separate chat in the worktree ~/personal/puzzle-feed-ladder, branch feat/word-ladder-logic; this chat does 5b, then 5c (Alembic migrations).
+## Parallel work (another session is running: do not duplicate it)
+- A separate chat owns Tasks 6–7 (Word ladder) in the worktree `~/personal/puzzle-feed-ladder`, branch
+  `feat/word-ladder-logic`. PR #7 (Task 6) is open and must NOT be merged until that chat finishes the
+  changes Sia approved on 2026-11-24: par and revealed path from common words (tiers 1..level max_tier) while
+  any allowed word is a valid move; `allowed_words()` and `is_inflected` move to app/words.py; reveal adds
+  `shortest_count`; errors "Not in word list" / "Not one letter different"; direction-independent answer_key;
+  path cap; merging origin/main to resolve STATUS.md/build-log conflicts. Then Sia merges it.
+- That chat's Task 7 scope adds: steps vs par ("Par!", "+2", "1 under par"); "N shortest paths" in the
+  reveal; on Give up, the path from the player's last word (needs `Game.reveal(solution, progress)` in
+  api/app/games/base.py); a stretch "Is there a way from here?" hint.
+- Don't edit Word ladder files, api/app/words.py or the Game protocol here while that work is open.
+- Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running
+  (docs/workflow.md).
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -58,12 +73,24 @@ Tasks 6–7 (Word ladder) run in a separate chat in the worktree ~/personal/puzz
 - Task 5b: answers for moved-on cards only on request (Reveal answer, GET /reveal); Like/Less undoable
   and exclusive; ruled-out letters rejected · see api/CLAUDE.md and docs/design.md.
 - Task 5b: How to play card (GAME_INFO) and Word guess keypad · see docs/design.md.
-- A card counts as seen after 1.5s on screen or as soon as you type into it (so a started card always gets an /end). · see web/CLAUDE.md.
+- A card counts as seen after 1.5s on screen or as soon as you type into it (a started card always gets an /end) · see web/CLAUDE.md.
+- Word ladder (Sia, PR #7): rejected moves don't count, undo, closest-distance fallback, par from common words.
+- Pace: Sia plays every merged task locally and asks for UX changes; expect follow-up tasks like 5b.
 
 ## Problems / blockers
-- Task 5b added columns (`card.end_reason`) and there are no migrations: delete a local `api/puzzle_feed.db` before `npm run dev`.
+- No migrations yet (Task 5c fixes it): after a schema change, delete a local `api/puzzle_feed.db`.
+
+## Notes for upcoming tasks
+- Task 8: `EndIn.started` is accepted but unused (server `Card.started` is only set by moves); use
+  `card.started or body.started` in classify_end. Ladder fast solve: time and steps <= par + 1 (no invalid count).
+- Games that use the Space key must preventDefault it while active (focus sits on the active card).
+- Deferred review minors for the final review: `.superpowers/sdd/2026-11-23-puzzle-feed/progress.md` (local ledger).
 
 ## Later (not scheduled)
+- New game (Sia): a two-row Word guess variant. Row 1 is a pre-scored clue word (1 right spot, 2 in-the-word
+  letters; 6 letters at the easiest level); row 2 is where you guess the final word; fewer guesses = better.
+  First game after the cut line, before Mastermind and chess, in its own chat once the engine works.
+  Grill-me: fixed clue row or one per level? guess limit? fewer hints at harder levels?
 - Word guess answer filter: the plural/-ed check is a suffix heuristic with known false positives (feed skipped because
   fee exists). Improve with a real inflection source (a lemma list, or SCOWL/ESDB part-of-speech data) and compare which
   answers change; update test_is_inflected's feed case when it does.
