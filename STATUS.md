@@ -1,20 +1,20 @@
 # Status
 
-Last updated: 2026-11-24 · ladder chat, after merging PRs #10 (Task 7) and #9 (Task 9)
+Last updated: 2026-11-24 · ladder chat, pass-not-end PR open (PRs #11 card size, #12 trackpad merged)
 
 ## Next
 - Main chat: Task 10 (Mini sudoku screen): grill-me starts with a mock-up built from the /kit pieces;
-  Task 8 (engine) is unblocked (see the pass-not-end Decisions once that lands).
-- Ladder chat: fixed card size, then pass-not-end (plans: docs/superpowers/plans/2026-11-24-*.md).
+  Task 8 (engine) after pass-not-end merges (see its Decisions for the skip rules).
+- Ladder chat: pass-not-end PR waiting for Sia; nothing queued after it.
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## Parallel work
-- Ladder chat (worktree `~/personal/puzzle-feed-ladder`): fixed card size and pass-not-end; both edit CardFrame.
+- Ladder chat (worktree `~/personal/puzzle-feed-ladder`): pass-not-end on `feat/pass-not-end` (edits CardFrame).
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Ladder chat: fixed card size on `feat/fixed-card-size`: built and reviewed, PR open. Then pass-not-end.
+Ladder chat: pass-not-end on `feat/pass-not-end`: built and reviewed, PR open.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.

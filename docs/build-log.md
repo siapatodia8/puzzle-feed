@@ -78,3 +78,15 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   panel takes the controls' place; How to play (the absolute back) gets the same box and scrolls through
   `ScrollBox` if it ever overflows. Word ladder sits compact at the top and grows a row per step; once the target
   reaches the bottom of the board, the steps scroll, and a ResizeObserver keeps the newest step in view.
+
+- [x] Trackpad swipes (Sia's report, not in the plan) · `fix/trackpad-swipes` · PR #12 · tests: 216 web
+  How it works: `wheelGesture` counts one card per gesture and ignores momentum. A same-direction swipe counts as new
+  only once the tail has slowed steadily for 5 events (a finger still on the pad speeds up and slows), and then either
+  two events jump out of the tail or three speed up from a near-stop (≤ 8px). The peak only grows by a speed held for
+  two events, so one coalesced frame can't fake a tail. Two real MacBook recordings are test fixtures.
+
+- [x] Pass, not end (Sia's request, not in the plan) · `feat/pass-not-end` · tests: 214 web, 141 api
+  How it works: Leaving a seen card (2 cards past it, or leaving the feed) sends `POST /cards/{id}/pass` once: the
+  server sets `Card.passed` (migration 0002) and logs one `pass` event, atomically and only while the card is not over.
+  The card is never ended, so coming back resumes it, time keeps adding up, and only solve, fail or Give up send
+  `/end` (which always reveals). Task 8 treats an unfinished passed card as a skip (weak skip if a move was made).
