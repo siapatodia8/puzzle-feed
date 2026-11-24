@@ -29,7 +29,7 @@ def _answer(session, card_id):
     return session.get(Puzzle, card.puzzle_id).answer_key
 
 
-def _end(client, card_id, reason="moved_on", started=True, elapsed_ms=1000):
+def _end(client, card_id, reason="gave_up", started=True, elapsed_ms=1000):
     return client.post(
         f"/cards/{card_id}/end",
         json={"reason": reason, "started": started, "elapsed_ms": elapsed_ms, "local_date": DATE},
@@ -96,11 +96,6 @@ def test_show_less_once_per_card(client, session):
 
 
 def test_end_reveals_answer(client, session):
-    moved = _guess(session)
-    response = _end(client, moved, "moved_on")
-    assert response.status_code == 200
-    assert response.json()["reveal"] is None
-    assert _end(client, moved, "moved_on").json()["reveal"] is None  # repeat reads back the same shape
     gave_up = _guess(session)
     assert _end(client, gave_up, "gave_up").json()["reveal"]["answer"] == _answer(session, gave_up)
 
@@ -109,18 +104,84 @@ def test_end_reveals_answer_when_solved(client, session):
     card_id = _guess(session)
     answer = _answer(session, card_id)
     client.post(f"/cards/{card_id}/move", json={"move": {"guess": answer}, "local_date": DATE})
-    # even a moved_on end reveals once the puzzle is over
-    assert _end(client, card_id, "moved_on").json()["reveal"]["answer"] == answer
+    assert _end(client, card_id, "completed").json()["reveal"]["answer"] == answer
 
 
-def test_reveal_endpoint(client, session):
+def _pass(client, card_id, elapsed_ms=2000, started=False):
+    return client.post(
+        f"/cards/{card_id}/pass", json={"started": started, "elapsed_ms": elapsed_ms, "local_date": DATE}
+    )
+
+
+def _pass_events(session, card_id):
+    session.expire_all()
+    return session.exec(select(Event).where(Event.card_id == card_id, Event.type == "pass")).all()
+
+
+def test_pass_marks_card_once(client, session):
     card_id = _guess(session)
-    assert client.get(f"/cards/{card_id}/reveal").status_code == 409
-    _end(client, card_id, "moved_on")
-    response = client.get(f"/cards/{card_id}/reveal")
+    assert _pass(client, card_id).status_code == 200
+    assert _pass(client, card_id, elapsed_ms=9000).status_code == 200
+    card = session.get(Card, card_id)
+    assert card.passed is True and card.ended is False
+    events = _pass_events(session, card_id)
+    assert len(events) == 1 and events[0].elapsed_ms == 2000
+
+
+def test_move_after_pass_plays_on(client, session):
+    card_id = _guess(session)
+    answer = _answer(session, card_id)
+    _pass(client, card_id)
+    other = "tree" if answer != "tree" else "bees"
+    moved = client.post(f"/cards/{card_id}/move", json={"move": {"guess": other}, "local_date": DATE})
+    assert moved.status_code == 200
+    assert len(moved.json()["progress"]["guesses"]) == 1
+    client.post(f"/cards/{card_id}/move", json={"move": {"guess": answer}, "local_date": DATE})
+    assert _end(client, card_id, "completed").json()["reveal"]["answer"] == answer
+
+
+def test_pass_ignored_when_over(client, session):
+    solved = _guess(session)
+    client.post(f"/cards/{solved}/move", json={"move": {"guess": _answer(session, solved)}, "local_date": DATE})
+    ended = _guess(session)
+    _end(client, ended, "gave_up")
+    for card_id in (solved, ended):
+        assert _pass(client, card_id).status_code == 200
+        session.expire_all()
+        assert session.get(Card, card_id).passed is False
+        assert _pass_events(session, card_id) == []
+
+
+def test_pass_unknown_card_404(client):
+    assert _pass(client, 9999).status_code == 404
+
+
+def test_pass_validates_body(client, session):
+    card_id = _guess(session)
+    assert _pass(client, card_id, elapsed_ms=-1).status_code == 422
+    bad = {"started": False, "elapsed_ms": 1, "local_date": "nope"}
+    assert client.post(f"/cards/{card_id}/pass", json=bad).status_code == 422
+
+
+def test_end_rejects_moved_on(client, session):
+    assert _end(client, _guess(session), "moved_on").status_code == 422
+
+
+def test_reveal_route_gone(client, session):
+    card_id = _guess(session)
+    _end(client, card_id, "gave_up")
+    assert client.get(f"/cards/{card_id}/reveal").status_code in (404, 405)
+
+
+def test_old_moved_on_card_reads_back(client, session):
+    card_id = _guess(session)
+    card = session.get(Card, card_id)
+    card.ended, card.end_reason = True, "moved_on"
+    session.add(card)
+    session.commit()
+    response = _end(client, card_id, "gave_up")
     assert response.status_code == 200
-    assert response.json() == {"reveal": {"answer": _answer(session, card_id)}}
-    assert client.get("/cards/9999/reveal").status_code == 404
+    assert response.json()["reveal"]["answer"] == _answer(session, card_id)
 
 
 def _events(session, card_id):
@@ -242,7 +303,7 @@ def test_bad_local_date_422(client):
     card_id = _feed(client, 1)[0]["card_id"]
     bad = {"move": {"guess": "tree"}, "local_date": "nope"}
     assert client.post(f"/cards/{card_id}/move", json=bad).status_code == 422
-    end = {"reason": "moved_on", "started": True, "elapsed_ms": 1, "local_date": "nope"}
+    end = {"reason": "gave_up", "started": True, "elapsed_ms": 1, "local_date": "nope"}
     assert client.post(f"/cards/{card_id}/end", json=end).status_code == 422
     assert client.post(f"/cards/{card_id}/like", json={"local_date": "nope"}).status_code == 422
     assert client.post(f"/cards/{card_id}/show-less", json={"local_date": "nope"}).status_code == 422
@@ -290,7 +351,7 @@ def _two_sessions(tmp_path, client):
 
 def test_concurrent_end_counts_once(tmp_path, client):
     engine, a, b, card_id, _loaded = _two_sessions(tmp_path, client)
-    body = EndIn(reason="moved_on", started=True, elapsed_ms=10, local_date=DATE)
+    body = EndIn(reason="gave_up", started=True, elapsed_ms=10, local_date=DATE)
     first = services.end_card(a, card_id, body)
     second = services.end_card(b, card_id, body)
     assert first == second
@@ -379,13 +440,9 @@ def test_ladder_flow(client, session):
 
 
 def test_ladder_reveal_from_last_word(client, session):
-    gave_up, moved_on = (c["card_id"] for c in _feed(client, 4)[1::2])
-    for card_id in (gave_up, moved_on):
-        _step(client, card_id, {"word": _ladder_solution(session, card_id)["path"][1]})
-    reveal = _end(client, gave_up, "gave_up").json()["reveal"]
-    path = _ladder_solution(session, gave_up)["path"]
+    card_id = _feed(client, 2)[1]["card_id"]
+    _step(client, card_id, {"word": _ladder_solution(session, card_id)["path"][1]})
+    reveal = _end(client, card_id, "gave_up").json()["reveal"]
+    path = _ladder_solution(session, card_id)["path"]
     assert reveal["from_last"]["word"] == path[1]
     assert reveal["from_last"]["path"][0] == path[1] and reveal["from_last"]["path"][-1] == path[-1]
-    _end(client, moved_on, "moved_on")
-    step = _ladder_solution(session, moved_on)["path"][1]
-    assert client.get(f"/cards/{moved_on}/reveal").json()["reveal"]["from_last"]["word"] == step

@@ -34,7 +34,7 @@ class MoveOut(BaseModel):
 
 
 class EndIn(BaseModel):
-    reason: Literal["completed", "gave_up", "moved_on"]
+    reason: Literal["completed", "gave_up"]
     started: bool
     elapsed_ms: int = Field(ge=0)
     local_date: str = Field(pattern=LOCAL_DATE_PATTERN)
@@ -44,11 +44,13 @@ class EndOut(BaseModel):
     signal: str | None
     level_before: int | None
     level_after: int | None
-    reveal: dict | None  # None when you moved on from an unfinished puzzle; ask GET /cards/{id}/reveal
-
-
-class RevealOut(BaseModel):
     reveal: dict
+
+
+class PassIn(BaseModel):
+    started: bool
+    elapsed_ms: int = Field(ge=0)
+    local_date: str = Field(pattern=LOCAL_DATE_PATTERN)
 
 
 class ReactIn(BaseModel):

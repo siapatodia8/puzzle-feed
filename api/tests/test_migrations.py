@@ -46,7 +46,14 @@ def test_migrations_create_the_tables():
     engine = make_engine("sqlite://")
     run_migrations(engine)
     assert set(inspect(engine).get_table_names()) == TABLES
-    assert version(engine) == "0001"
+    assert version(engine) == "0002"
+
+
+def test_card_has_passed_column():
+    engine = make_engine("sqlite://")
+    run_migrations(engine)
+    column = next(c for c in inspect(engine).get_columns("card") if c["name"] == "passed")
+    assert column["nullable"] is False
 
 
 def test_models_match_migrations():
@@ -79,7 +86,7 @@ def test_unversioned_file_db_is_renamed_and_rebuilt(tmp_path, caplog):
         init_db(engine)
 
     assert len(list(tmp_path.glob("puzzle_feed.db.bak-*"))) == 1
-    assert version(engine) == "0001"
+    assert version(engine) == "0002"
     assert level(engine) == 1
     assert any(r.levelno == logging.WARNING and "puzzle_feed.db.bak-" in r.getMessage() for r in caplog.records)
     engine.dispose()
@@ -128,7 +135,7 @@ def pg_engine():
 def test_postgres_migrations_round_trip(pg_engine):
     run_migrations(pg_engine)
     assert set(inspect(pg_engine).get_table_names()) == TABLES
-    assert version(pg_engine) == "0001"
+    assert version(pg_engine) == "0002"
     assert drift(pg_engine) == []
     downgrade_to_base(pg_engine)
     assert set(inspect(pg_engine).get_table_names()) == {"alembic_version"}
