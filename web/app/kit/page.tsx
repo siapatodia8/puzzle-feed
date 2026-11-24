@@ -1,0 +1,158 @@
+"use client";
+
+import { ArrowDown, ArrowUp, Check, Clock, Flag, Heart, Info, List, Target, ThumbsUp, type LucideIcon } from "lucide-react";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+
+import Keypad, { type KeyState } from "@/components/games/Keypad";
+import { Tile, type TileLook } from "@/components/tiles";
+import { Chip, LifePill, MessageCard, PillButton, RoundButton, StatusLine } from "@/components/ui";
+
+const NOOP = () => {};
+
+const COLORS = [
+  ["ink", "bg-ink"],
+  ["page", "bg-page"],
+  ["muted", "bg-muted"],
+  ["wg", "bg-wg"],
+  ["wl", "bg-wl"],
+  ["ms", "bg-ms"],
+  ["hit", "bg-hit"],
+  ["on-hit", "bg-on-hit"],
+  ["present", "bg-present"],
+  ["on-present", "bg-on-present"],
+  ["miss", "bg-miss"],
+  ["miss-line", "bg-miss-line"],
+  ["on-miss", "bg-on-miss"],
+  ["empty-line", "bg-empty-line"],
+  ["error", "bg-error"],
+  ["flame", "bg-flame"],
+  ["key-gone", "bg-key-gone"],
+  ["key-gone-text", "bg-key-gone-text"],
+];
+
+const SHAPES = [
+  ["shadow-sticker", "shadow-sticker rounded-sticker"],
+  ["shadow-bubble", "shadow-bubble rounded-bubble"],
+  ["shadow-button", "shadow-button rounded-key"],
+  ["shadow-button-hover", "shadow-button-hover rounded-key"],
+  ["shadow-mini", "shadow-mini rounded-tile"],
+];
+
+const LOOKS: TileLook[] = ["hit", "present", "miss", "typed", "empty", "start", "error"];
+
+const CHIPS: { icon: LucideIcon; text: string; tone?: "hit" }[] = [
+  { icon: Check, text: "Solved", tone: undefined },
+  { icon: Clock, text: "0:48" },
+  { icon: List, text: "4 steps" },
+  { icon: Target, text: "Par!", tone: "hit" },
+  { icon: Target, text: "+2" },
+  { icon: ArrowUp, text: "Level up", tone: "hit" },
+  { icon: ArrowDown, text: "Level down" },
+  { icon: Flag, text: "Gave up" },
+];
+
+const SAMPLE_KEYS: Record<string, KeyState> = { s: "present", o: "hit", m: "hit", a: "gone", n: "gone", d: "gone" };
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-sm font-extrabold">{title}</h2>
+      <div className="flex flex-wrap items-start gap-4">{children}</div>
+    </section>
+  );
+}
+
+/** Dev-only gallery of the shared pieces in every state. Add new shared pieces here. */
+export default function KitPage() {
+  if (process.env.NODE_ENV === "production") notFound();
+
+  return (
+    <div className="flex flex-col gap-8 p-8">
+      <h1 className="text-xl font-extrabold">Kit</h1>
+
+      <Section title="Tokens">
+        {COLORS.map(([name, cls]) => (
+          <div key={name} className="flex w-28 flex-col gap-1 text-xs">
+            <div className={`${cls} h-10 rounded-key border-2 border-ink`} />
+            <span className="font-semibold">{name}</span>
+            <span className="text-muted">{cls}</span>
+          </div>
+        ))}
+        {SHAPES.map(([name, cls]) => (
+          <div key={name} className="flex w-28 flex-col gap-1 text-xs">
+            <div className={`${cls} h-10 border-2 border-ink bg-page`} />
+            <span className="font-semibold">{name}</span>
+          </div>
+        ))}
+      </Section>
+
+      <Section title="Tiles">
+        {LOOKS.map((look) => (
+          <div key={look} className="flex flex-col items-center gap-2 text-xs">
+            <Tile look={look} letter={look === "empty" ? undefined : "a"} />
+            <Tile look={look} size="sm" letter={look === "empty" ? undefined : "a"} />
+            <span>{look}</span>
+          </div>
+        ))}
+      </Section>
+
+      <Section title="Chips">
+        {CHIPS.map(({ icon, text, tone }) => (
+          <Chip key={text} icon={icon} tone={tone}>
+            {text}
+          </Chip>
+        ))}
+      </Section>
+
+      <Section title="Buttons">
+        <RoundButton icon={ThumbsUp} label="Like" onClick={NOOP} />
+        <RoundButton icon={ThumbsUp} label="Pressed" onClick={NOOP} pressed />
+        <RoundButton icon={ArrowDown} label="Ink pressed" onClick={NOOP} pressed tone="ink" />
+        <RoundButton icon={Flag} label="Disabled" onClick={NOOP} disabled />
+        <PillButton onClick={NOOP}>Try again</PillButton>
+        <button type="button" aria-label="How to play" className="info-button">
+          <Info size={14} strokeWidth={2.5} aria-hidden />
+        </button>
+        <LifePill left={1} onUse={NOOP} />
+        <LifePill left={1} onUse={NOOP} disabled />
+        <LifePill left={0} onUse={NOOP} />
+        <button type="button" className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-page">
+          Got it
+        </button>
+      </Section>
+
+      <Section title="StatusLine">
+        <StatusLine error={null}>Type a word, press Enter</StatusLine>
+        <StatusLine error="Not a word">Type a word, press Enter</StatusLine>
+      </Section>
+
+      <Section title="Keypad">
+        <div className="sticker w-[380px] bg-wg p-4">
+          <Keypad onKey={NOOP} />
+        </div>
+        <div className="sticker w-[380px] bg-wg p-4">
+          <Keypad states={SAMPLE_KEYS} onKey={NOOP} />
+        </div>
+      </Section>
+
+      <Section title="Cards">
+        {(
+          [
+            ["Word guess", "bg-wg"],
+            ["Word ladder", "bg-wl"],
+            ["Mini sudoku", "bg-ms"],
+          ] as const
+        ).map(([name, fill]) => (
+          <div key={name} className={`sticker w-[380px] ${fill} p-4`}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-extrabold">{name}</h3>
+              <Heart size={18} strokeWidth={2.25} aria-hidden />
+            </div>
+          </div>
+        ))}
+        <MessageCard title="Loading puzzles…" />
+      </Section>
+    </div>
+  );
+}
