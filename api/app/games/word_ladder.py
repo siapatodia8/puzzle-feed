@@ -6,8 +6,7 @@ from collections.abc import Callable, Iterable
 from functools import cache
 
 from app.games.base import GameId, Generated, MoveResult
-from app.games.word_guess import is_inflected
-from app.words import DATA, is_allowed
+from app.words import allowed_words, is_allowed, is_inflected
 from app.words import words as tier_words
 
 # level: (length, path_length, max_tier)
@@ -62,8 +61,7 @@ def shortest_path(graph: dict[str, list[str]], start: str, target: str,
 @cache
 def full_graph(length: int) -> dict[str, list[str]]:
     """Graph of every allowed word of `length` (plus tier words), so par is the true minimum."""
-    allowed = (DATA / "allowed.txt").read_text(encoding="utf-8").split()
-    return build_graph([w for w in allowed if len(w) == length] + tier_words(length, 3))
+    return build_graph(allowed_words(length) + tier_words(length, 3))
 
 
 @cache

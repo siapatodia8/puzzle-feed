@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from app.words import is_allowed, words
+from app.words import allowed_words, is_allowed, is_inflected, words
 
 BLOCKLIST = Path(__file__).resolve().parent.parent / "data" / "words" / "blocklist.txt"
 
@@ -48,3 +48,26 @@ def test_blocklist_applied():
 def test_words_rejects_bad_tier(bad_tier):
     with pytest.raises(ValueError):
         words(5, bad_tier)
+
+
+def test_is_inflected():
+    for word in ("areas", "acts", "acted", "aged"):
+        assert is_inflected(word) is True, word
+    for word in ("house", "crane", "glass"):
+        assert is_inflected(word) is False, word
+    # Known false positive of the suffix heuristic: "fee" is a word (see STATUS.md "Later").
+    assert is_inflected("feed") is True
+
+
+def test_is_inflected_uses_injected_list():
+    assert is_inflected("cats", allowed=lambda w: w == "cat") is True
+    assert is_inflected("cats", allowed=lambda w: False) is False
+
+
+def test_allowed_words():
+    four = allowed_words(4)
+    assert "cold" in four
+    assert four == sorted(four)
+    assert all(len(w) == 4 for w in four)
+    assert set(words(4, 3)) <= set(four)
+    assert all(is_allowed(w) for w in four)
