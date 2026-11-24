@@ -5,7 +5,7 @@ from sqlmodel import Session, select
 
 from app.db import init_db, make_engine
 from app.games import GAMES
-from app.schemas import EndIn
+from app.schemas import EndIn, PassIn
 from app.models import Card, Event, GameState, Puzzle
 from app import services
 
@@ -150,6 +150,17 @@ def test_pass_ignored_when_over(client, session):
         session.expire_all()
         assert session.get(Card, card_id).passed is False
         assert _pass_events(session, card_id) == []
+
+
+def test_pass_loses_race_with_end(tmp_path, client):
+    engine, a, b, card_id, _loaded = _two_sessions(tmp_path, client)
+    services.end_card(b, card_id, EndIn(reason="gave_up", started=True, elapsed_ms=10, local_date=DATE))
+    # a still sees the card in play, so only the UPDATE's guard stops the pass
+    services.pass_card(a, card_id, PassIn(started=True, elapsed_ms=5, local_date=DATE))
+    with Session(engine) as check:
+        assert check.get(Card, card_id).passed is False
+        assert [e.type for e in check.exec(select(Event).where(Event.card_id == card_id)).all()] == ["end"]
+    a.close(); b.close(); engine.dispose()
 
 
 def test_pass_unknown_card_404(client):

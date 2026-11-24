@@ -54,6 +54,12 @@ def test_card_has_passed_column():
     run_migrations(engine)
     column = next(c for c in inspect(engine).get_columns("card") if c["name"] == "passed")
     assert column["nullable"] is False
+    with engine.begin() as conn:  # a row written without `passed` (an old row) reads back False
+        conn.execute(text(
+            "insert into card (puzzle_id, source, local_date, shown_at, progress, started, ended, liked,"
+            " showed_less, mistakes) values (1, 'feed', '2026-12-01', '2026-12-01 00:00:00', '{}', 0, 0, 0, 0, 0)"
+        ))
+        assert conn.execute(text("select passed from card")).scalar_one() in (0, False)
 
 
 def test_models_match_migrations():
