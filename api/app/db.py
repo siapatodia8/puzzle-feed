@@ -8,7 +8,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import inspect
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, create_engine
 
@@ -31,13 +31,18 @@ def make_engine(url: str) -> Engine:
 engine = make_engine(DATABASE_URL)
 
 
-def run_migrations(engine: Engine) -> None:
-    """Upgrade the database to the latest migration, using this engine."""
+def _alembic_config(connection: Connection) -> Config:
+    """Alembic config built in code (no ini file), bound to an open connection."""
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    config.attributes["connection"] = connection
+    return config
+
+
+def run_migrations(engine: Engine) -> None:
+    """Upgrade the database to the latest migration, using this engine."""
     with engine.begin() as connection:
-        config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+        command.upgrade(_alembic_config(connection), "head")
 
 
 def _set_aside_unversioned(engine: Engine) -> None:

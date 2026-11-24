@@ -1,18 +1,15 @@
 # Status
 
-Last updated: 2026-11-24 · main chat, handoff after Task 5b merged (PR #6, squash c541ed2)
+Last updated: 2026-11-24 · main chat, Task 5c built and reviewed, PR open
 
 ## Next
-Task 5c: Alembic migrations (not in the plan; Sia asked for it) on branch `chore/alembic-migrations`
-· Next step: grill-me with Sia, then build. Goal: schema changes apply automatically on startup, so a local
-`api/puzzle_feed.db` never has to be deleted again; first migration = today's tables (incl. Task 5b columns),
-works on SQLite now and Postgres/Supabase later. Keep SQLite for the hackathon.
-After 5c: Task 9–10 (Mini sudoku, independent of the ladder), or Task 8 (engine) once Task 7 is merged.
+Sia merges the Task 5c PR once CI (incl. the first Postgres run) is green. Then Task 9–10 (Mini sudoku,
+independent of the ladder), or Task 8 (engine) once Task 7 is merged.
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## In progress
-Nothing in this chat. Tasks 1–5 and 5b are merged.
+Task 5c: Alembic migrations · `chore/alembic-migrations` · review approved; PR open, waiting for CI and Sia.
 
 ## Parallel work (another session is running: do not duplicate it)
 - A separate chat owns Tasks 6–7 (Word ladder) in the worktree `~/personal/puzzle-feed-ladder`, branch

@@ -4,14 +4,13 @@ import os
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
-from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, select
 
 from app import models
-from app.db import MIGRATIONS_DIR, init_db, make_engine, run_migrations
+from app.db import _alembic_config, init_db, make_engine, run_migrations
 from app.games import GAMES
 
 TABLES = {"puzzle", "card", "event", "gamestate", "alembic_version"}
@@ -34,11 +33,8 @@ def drift(engine: Engine) -> list:
 
 
 def downgrade_to_base(engine: Engine) -> None:
-    config = Config()
-    config.set_main_option("script_location", str(MIGRATIONS_DIR))
     with engine.begin() as conn:
-        config.attributes["connection"] = conn
-        command.downgrade(config, "base")
+        command.downgrade(_alembic_config(conn), "base")
 
 
 def level(engine: Engine, game: str = "word_guess") -> int:
@@ -118,11 +114,8 @@ def pg_engine():
     engine = make_engine(os.environ["TEST_POSTGRES_URL"])
 
     def clean() -> None:
-        if "alembic_version" in inspect(engine).get_table_names():
-            downgrade_to_base(engine)
         with engine.begin() as conn:
-            conn.execute(text("drop table if exists alembic_version"))
-            for table in ("event", "card", "puzzle", "gamestate"):
+            for table in ("alembic_version", "event", "card", "puzzle", "gamestate"):
                 conn.execute(text(f"drop table if exists {table} cascade"))
 
     clean()
@@ -135,6 +128,7 @@ def pg_engine():
 def test_postgres_migrations_round_trip(pg_engine):
     run_migrations(pg_engine)
     assert set(inspect(pg_engine).get_table_names()) == TABLES
+    assert version(pg_engine) == "0001"
     assert drift(pg_engine) == []
     downgrade_to_base(pg_engine)
     assert set(inspect(pg_engine).get_table_names()) == {"alembic_version"}
