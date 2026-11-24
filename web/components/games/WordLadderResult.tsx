@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import LadderRow, { wordKinds } from "@/components/games/LadderRow";
+import ScrollBox from "@/components/ScrollBox";
 import type { GameResult } from "@/components/games";
 
 type Reveal = {
@@ -19,11 +20,13 @@ function stepsOf(progress: Record<string, unknown>): number {
 function MiniLadder({ path, label }: { path: string[]; label: string }) {
   const kinds = wordKinds(path, true);
   return (
-    <div role="list" aria-label={label} className="flex flex-col items-center gap-1">
-      {path.map((word, i) => (
-        <LadderRow key={i} word={word} kind={kinds[i]} prev={path[i - 1]} size="sm" />
-      ))}
-    </div>
+    <ScrollBox className="max-h-[156px]">
+      <div role="list" aria-label={label} className="flex flex-col items-center gap-1">
+        {path.map((word, i) => (
+          <LadderRow key={i} word={word} kind={kinds[i]} prev={path[i - 1]} size="sm" />
+        ))}
+      </div>
+    </ScrollBox>
   );
 }
 

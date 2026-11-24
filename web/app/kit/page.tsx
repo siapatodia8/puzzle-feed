@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import Keypad, { type KeyState } from "@/components/games/Keypad";
 import WordLadder from "@/components/games/WordLadder";
 import { WordLadderResult } from "@/components/games/WordLadderResult";
+import ScrollBox from "@/components/ScrollBox";
 import { Tile, type TileLook } from "@/components/tiles";
 import { Chip, LifePill, MessageCard, PillButton, RoundButton, StatusLine } from "@/components/ui";
 
@@ -179,6 +180,16 @@ export default function KitPage() {
             <WordLadderResult reveal={reveal} progress={{}} solved={solved} />
           </div>
         ))}
+      </Section>
+
+      <Section title="ScrollBox">
+        <div className="sticker w-[380px] bg-wl p-4">
+          <ScrollBox className="flex max-h-24 flex-col gap-1 text-[13px]">
+            {Array.from({ length: 12 }, (_, i) => (
+              <p key={i}>Row {i + 1}: wheel here scrolls the box, at its edge the feed moves</p>
+            ))}
+          </ScrollBox>
+        </div>
       </Section>
 
       <Section title="Cards">

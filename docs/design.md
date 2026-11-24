@@ -67,6 +67,7 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
 - `StatusLine` (ui.tsx): the hint under a grid, or the server's error verbatim.
 - `LifePill` (ui.tsx): "1 undo left" heart pill for Word ladder's one undo; "No undos left" when spent.
 - `Keypad` (games/Keypad.tsx): QWERTY keys; marks are optional.
+- `ScrollBox` (components/ScrollBox.tsx): an inner scroll area that wheel-scrolls inside the feed.
 - `Chip`, `PillButton`, `RoundButton`, `MessageCard` (ui.tsx): result chips, pill and round buttons, message card.
 
 See them all at /kit (dev only).

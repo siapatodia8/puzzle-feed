@@ -215,3 +215,11 @@ test("the typing row is labelled Your word", () => {
   setup();
   expect(screen.getByRole("listitem", { name: "Your word" })).toBeInTheDocument();
 });
+
+test("a network failure shows in the status line but doesn't turn the typed letters red", async () => {
+  onMove.mockRejectedValue(new Error("down"));
+  setup();
+  await userEvent.keyboard("cord{Enter}");
+  expect(await screen.findByText("Couldn't reach the puzzle server")).toBeInTheDocument();
+  expect(looks(screen.getByRole("listitem", { name: "Your word" }))).toEqual(["typed", "typed", "typed", "typed"]);
+});

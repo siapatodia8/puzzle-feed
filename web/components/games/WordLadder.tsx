@@ -1,10 +1,11 @@
 "use client";
 
 import { Footprints, FlagTriangleRight } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import Keypad from "@/components/games/Keypad";
 import LadderRow, { wordKinds } from "@/components/games/LadderRow";
+import ScrollBox from "@/components/ScrollBox";
 import { Tile } from "@/components/tiles";
 import { Chip, LifePill, StatusLine } from "@/components/ui";
 import type { GameProps } from "@/lib/types";
@@ -30,12 +31,12 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
   const typedRef = useRef("");
   const busy = useRef(false);
   const inputSeen = useRef(false);
-  const steps = useRef<HTMLDivElement>(null);
-  // The server says when the target is reached; we never work it out here.
+  // The server says when the puzzle is over and whether it was solved; we never work either out here.
   const [done, setDone] = useState(card.result !== null);
+  const [solvedByServer, setSolvedByServer] = useState(card.result === "solved");
   const over = ended || done;
   const playing = active && !over;
-  const solved = path.length > 1 && path[path.length - 1] === target;
+  const solved = solvedByServer;
 
   const setTypedBoth = (next: string) => {
     typedRef.current = next;
@@ -45,16 +46,17 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
   const send = async (move: object) => {
     if (busy.current) return;
     busy.current = true;
-    setErrorFromWord("word" in move);
     try {
       const out = await onMove(move);
       if (out.error) {
         setError(out.error);
+        setErrorFromWord("word" in move);
       } else {
         setError(null);
         setPath(pathOf(out.progress));
         setUndoUsed(out.progress.undo_used === true);
         setTypedBoth("");
+        if (out.solved) setSolvedByServer(true);
         if (out.solved || out.failed) setDone(true);
       }
     } catch {
@@ -117,12 +119,6 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
     return () => window.removeEventListener("keydown", onKey, true);
   }, [playing]);
 
-  // Keep the newest row in view when the ladder is tall.
-  useLayoutEffect(() => {
-    const el = steps.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [path.length]);
-
   const kinds = wordKinds(path, solved);
   const middle = path.slice(1);
   const slots = Array.from({ length }, (_, i) => i);
@@ -137,11 +133,7 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
       )}
       <div role="list" aria-label="Ladder" className="flex flex-col items-center gap-1.5">
         <LadderRow word={path[0] ?? start} kind="start" />
-        <div
-          ref={steps}
-          data-testid="ladder-steps"
-          className="flex max-h-[194px] flex-col gap-1.5 overflow-y-auto"
-        >
+        <ScrollBox testId="ladder-steps" bottomKey={path.length} className="flex max-h-[194px] flex-col gap-1.5">
           {middle.map((word, i) => (
             <LadderRow key={i} word={word} kind={kinds[i + 1]} prev={path[i]} />
           ))}
@@ -156,7 +148,7 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
               )}
             </div>
           )}
-        </div>
+        </ScrollBox>
         {!solved && (
           <>
             <div aria-hidden className="h-3.5 border-l-2 border-dashed border-empty-line" />
