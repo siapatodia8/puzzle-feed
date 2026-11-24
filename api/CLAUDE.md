@@ -73,3 +73,6 @@ non-SQLite database in that state raises instead.
   fast-solve rule (`Game.is_fast_solve(elapsed_ms, stats)`, stats = its `solve_stats`).
   Interest is recomputed from the newest 30 card rows (`services.interest_scores`) on every write that changes an
   outcome or reaction and before each feed pick; `GameState.interest` is only a cache of it.
+- Streaks (Task 11a): the solving move (`apply_move`) records the solve on the card's `local_date`
+  (`engine/streaks.py`); `serve_cards` fills the feed's streak slot as the picker's `forced`; Games-tab cards
+  (`GET /games/{game}/puzzle`, source `games_tab`) never use slots. `GameState.started` is still set but no response uses it.

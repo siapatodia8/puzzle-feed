@@ -54,7 +54,10 @@ makes scores jump when a card drops out. Decay is smooth, reacts within a few ca
 in a while drifts back toward 0, so it gets another chance.
 
 ## 3. The picker: which game next
-1. If a game must be shown (Task 11: a streak you haven't played today), show it.
+1. Streak slots come first. The first 3 feed cards of a day go to your longest live streaks that you haven't
+   solved or seen in the feed today. If more streak games are left, one more comes every
+   `STREAK_SPREAD_EVERY` = 2 feed cards after that (the 5th card, the 7th, the 9th …) until each has been shown
+   once that day. A streak game that would be a third in a row waits for the next card.
 2. Never the same game three times in a row in the feed.
 3. 20% of the time: pick at random from the games left (exploration).
 4. Otherwise pick at random, weighted by `max(interest, 0) + 1`.
@@ -67,6 +70,22 @@ weights 5.24, 1, 1.73 (total 7.97). Chance of each next card:
 
 Every game keeps at least ~7% (its share of the random 20%), so a game you dislike can still win you back.
 Games-tab cards (you chose the game) skip the picker but still count toward interest.
+They never use or fill a streak slot.
+
+**Streak slot example.** Live streaks: Word ladder 7 days, Mini sudoku 4, Word guess 2; you already solved
+Word guess today. Today's feed starts Word ladder, Mini sudoku, then the picker decides every card after that.
+
+### Streaks
+- A game's streak grows by one for each local day on which you **solve** at least one of its puzzles (feed or
+  Games tab). A second solve the same day changes nothing; a fail or Give up never counts.
+- Solve on the day right after your last solve: +1. Miss a day: the streak shows **0**, and your next solve
+  starts again at 1.
+- `best_streak` keeps your longest streak ever (0 = never solved).
+- A solve counts on the card's own date (the day it was served). An older card solved after a newer day's solve
+  changes nothing.
+
+**Example.** Solve Word guess on Dec 1 (streak 1), twice on Dec 2 (2), skip Dec 3 (shows 0), solve on Dec 4 (1).
+Best streak: 2.
 
 ## 4. Levels: how hard
 Every game starts at level 1 and moves between 1 and 10. Levels change **only when a card ends** (solve, fail,
@@ -117,6 +136,7 @@ Word ladder start and target differ in every letter, so its par is never below t
 | what "fast" means per game | `is_fast_solve` in `api/app/games/<game>.py` |
 | recency-weighted interest | `api/app/engine/interest.py` |
 | the picker | `api/app/engine/picker.py` |
+| streaks and streak slots | `api/app/engine/streaks.py` |
 | wiring (end, pass, serve) | `api/app/services.py` |
 | level tables | `LEVELS` in each `api/app/games/<game>.py` |
 
@@ -137,7 +157,7 @@ Word ladder start and target differ in every letter, so its par is never below t
 
 ## 7. How to test and tune it
 **Today's tests** (`api/tests/test_signals.py`, `test_difficulty.py`, `test_picker.py`, `test_interest.py`,
-`test_engine_api.py`, and each game's fast-solve boundaries in `test_word_guess.py`, `test_word_ladder.py`,
+`test_engine_api.py`, `test_streaks.py`, `test_games_api.py`, and each game's fast-solve boundaries in `test_word_guess.py`, `test_word_ladder.py`,
 `test_mini_sudoku.py`): exact cases for every rule, plus picker tests that sample many picks with a seeded random
 generator.
 

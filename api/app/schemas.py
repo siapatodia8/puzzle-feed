@@ -20,6 +20,16 @@ class CardOut(BaseModel):
     ended: bool
 
 
+class GameOut(BaseModel):
+    game: GameId
+    name: str
+    description: str
+    streak: int  # the live streak (0 once a day is missed)
+    best_streak: int  # 0 = never solved
+    level: int
+    solved_today: int  # cards of this game solved on the request's local_date
+
+
 class MoveIn(BaseModel):
     move: dict
     local_date: str = Field(pattern=LOCAL_DATE_PATTERN)

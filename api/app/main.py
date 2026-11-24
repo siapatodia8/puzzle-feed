@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import db
-from app.routes import cards, feed
+from app.routes import cards, feed, games
 
 
 @asynccontextmanager
@@ -16,6 +16,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(lifespan=lifespan)
 app.include_router(feed.router)
 app.include_router(cards.router)
+app.include_router(games.router)
 
 
 @app.get("/health")
