@@ -1,36 +1,25 @@
 import { Tile, type TileLook } from "@/components/tiles";
 
-/** How a ladder row is drawn: the start word, a step (changed letter marked if it is in the target), or all hit. */
+/** How a ladder row is drawn: the start word, a step (letters already in their target spot marked), or all hit. */
 export type RowKind = "start" | "step" | "hit";
-
-/** The one letter that differs from the previous word, or -1 when there is no previous word. */
-function changedIndex(prev: string | undefined, word: string): number {
-  if (prev === undefined) return -1;
-  return [...word].findIndex((ch, i) => ch !== prev[i]);
-}
 
 /** One word of a ladder as tiles. Used by the Word ladder screen and its result panel. */
 export default function LadderRow({
   word,
   kind,
-  prev,
   target,
   size = "lg",
   role = "listitem",
 }: {
   word: string;
   kind: RowKind;
-  /** The word before this one, to find the changed letter on a step. */
-  prev?: string;
-  /** The word being climbed to: a changed letter turns pink only if this word contains it. */
+  /** The word being climbed to: a step's letter turns pink when it sits in the same spot in this word. */
   target?: string;
   size?: "lg" | "sm";
   role?: "listitem" | "img";
 }) {
-  const at = kind === "step" ? changedIndex(prev, word) : -1;
-  const changed = at >= 0 && target !== undefined && target.includes(word[at]) ? at : -1;
   const look = (i: number): TileLook =>
-    kind === "start" ? "start" : kind === "hit" ? "hit" : i === changed ? "present" : "miss";
+    kind === "start" ? "start" : kind === "hit" ? "hit" : word[i] === target?.[i] ? "present" : "miss";
   return (
     <div role={role} aria-label={word.toUpperCase()} className={`flex ${size === "sm" ? "gap-1" : "gap-1.5"}`}>
       {[...word].map((ch, i) => (

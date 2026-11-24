@@ -9,12 +9,12 @@ from app.games.base import GameId, Generated, MoveResult
 from app.words import allowed_words, is_allowed, is_inflected
 from app.words import words as tier_words
 
-# level: (length, path_length, max_tier)
+# level: (length, path_length, max_tier). Start and target differ in every letter, so path_length >= length.
 LEVELS: dict[int, tuple[int, int, int]] = {
-    1: (3, 3, 1), 2: (3, 4, 1), 3: (4, 3, 1), 4: (4, 4, 1), 5: (4, 5, 1),
-    6: (4, 5, 2), 7: (5, 4, 1), 8: (5, 5, 1), 9: (5, 6, 2), 10: (5, 7, 2),
+    1: (3, 3, 1), 2: (3, 4, 1), 3: (4, 4, 1), 4: (4, 5, 1), 5: (4, 5, 2),
+    6: (4, 6, 2), 7: (5, 5, 1), 8: (5, 6, 1), 9: (5, 6, 2), 10: (5, 7, 2),
 }
-ATTEMPTS = 50  # random starts tried before settling for the closest distance seen
+ATTEMPTS = 100  # random starts tried before settling for the closest distance seen
 MAX_PATH = 40  # a word move on a path this long is refused (undo still works)
 FAST_MS = 60_000  # a fast solve is under a minute
 FAST_EXTRA_STEPS = 1  # and at most this many steps over par (invalid words don't count)
@@ -115,8 +115,14 @@ def _pool(length: int, max_tier: int) -> tuple[str, ...]:
     return tuple(w for w in tier_words(length, max_tier) if not is_inflected(w))
 
 
+def all_different(a: str, b: str) -> bool:
+    """No letter of `a` sits in the same spot in `b`: every letter has to change at least once."""
+    return all(x != y for x, y in zip(a, b))
+
+
 def _pick_pair(level: int, rng: random.Random, exclude: set[str]) -> tuple[str, str, int]:
-    """(start, target, par). Prefers a fresh pair at exactly the level's path length."""
+    """(start, target, par). Start and target always differ in every letter (all fallbacks too).
+    Prefers a fresh pair at exactly the level's path length."""
     length, path_length, max_tier = LEVELS[level]
     graph, pool = common_graph(length, max_tier), _pool(length, max_tier)
     reuse: tuple[str, str, int] | None = None  # an exact pair that is excluded
@@ -126,6 +132,7 @@ def _pick_pair(level: int, rng: random.Random, exclude: set[str]) -> tuple[str, 
     for _ in range(ATTEMPTS):
         start = rng.choice(pool)
         dist = bfs_distances(graph, start)
+        dist = {t: d for t, d in dist.items() if all_different(start, t)}  # also drops start itself
         exact = [t for t in pool if dist.get(t) == path_length]
         fresh = [t for t in exact if _key(start, t) not in exclude]
         if fresh:
@@ -133,7 +140,7 @@ def _pick_pair(level: int, rng: random.Random, exclude: set[str]) -> tuple[str, 
         if exact and reuse is None:
             reuse = start, rng.choice(exact), path_length
         for t in pool:
-            if dist.get(t, 0) >= 1:
+            if t in dist:
                 key = (_key(start, t) in exclude, abs(dist[t] - path_length), dist[t])
                 if closest is None or key < closest[0]:
                     closest = key, start, t

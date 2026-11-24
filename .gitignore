@@ -2,6 +2,7 @@
 node_modules/
 .next/
 *.db
+*.db.bak-*
 .superpowers/
 .env*
 __pycache__/

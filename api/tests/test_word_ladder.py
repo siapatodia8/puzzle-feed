@@ -28,6 +28,11 @@ def one_letter_off(a: str, b: str) -> bool:
     return len(a) == len(b) and sum(x != y for x, y in zip(a, b)) == 1
 
 
+def all_different(a: str, b: str) -> bool:
+    """Start and target share no letter in the same spot."""
+    return len(a) == len(b) and all(x != y for x, y in zip(a, b))
+
+
 def play(game, gen, progress, *moves):
     """Apply moves in order, carrying progress forward; return the last result."""
     result = None
@@ -87,6 +92,15 @@ def test_count_shortest_paths():
     assert count_shortest_paths(chain, "cat", "zzz") == 0
 
 
+def test_levels_table():
+    assert LEVELS == {
+        1: (3, 3, 1), 2: (3, 4, 1), 3: (4, 4, 1), 4: (4, 5, 1), 5: (4, 5, 2),
+        6: (4, 6, 2), 7: (5, 5, 1), 8: (5, 6, 1), 9: (5, 6, 2), 10: (5, 7, 2),
+    }
+    # Start and target differ in every letter, so par can never be below the word length.
+    assert all(path_length >= length for length, path_length, _ in LEVELS.values())
+
+
 def test_every_level_generates_fast():
     for level, (length, path_length, _) in LEVELS.items():
         for seed in (1, 2, 3):
@@ -97,10 +111,15 @@ def test_every_level_generates_fast():
             assert set(public) == {"start", "target", "length", "par"}
             assert public["length"] == length
             assert len(public["start"]) == len(public["target"]) == length
-            assert public["par"] >= 1
-            if level <= 5:
-                assert public["par"] == path_length, (level, seed)
+            assert public["par"] == path_length, (level, seed)
             assert gen.answer_key == "-".join(sorted([public["start"], public["target"]]))
+
+
+def test_start_and_target_differ_in_every_letter():
+    for level in LEVELS:
+        for seed in range(8):
+            public = WordLadder().generate(level, random.Random(seed), set()).public
+            assert all_different(public["start"], public["target"]), (level, seed, public)
 
 
 def test_par_and_path_use_common_words():
@@ -131,13 +150,15 @@ def test_exclude_skips_pair():
     # The key ignores direction, so the reverse pair is excluded too.
     assert {again.public["start"], again.public["target"]} != {first.public["start"], first.public["target"]}
     assert again.public["par"] == LEVELS[4][1]
+    assert all_different(again.public["start"], again.public["target"])
 
 
 @pytest.fixture
 def tiny(monkeypatch):
     """Chain cat-cot-cog-dog-dig; only cat, cot and dig can be start or target.
 
-    Pool distances: cat-cot 1, cot-dig 3, cat-dig 4 (no pool pair is 2 apart).
+    Pool distances: cat-cot 1, cot-dig 3, cat-dig 4. cat and cot share C and T, so they never pair up:
+    the only start/target pairs are cot-dig (3) and cat-dig (4).
     """
     def level(path_length: int, common=("cat", "cot", "cog", "dog", "dig"), pool=("cat", "cot", "dig")) -> int:
         graph = build_graph(common)
@@ -150,12 +171,27 @@ def tiny(monkeypatch):
 
 
 def test_fallback_picks_closest_distance(tiny):
-    # No pair is 2 apart; 1 and 3 are equally close, and the shorter one wins (the farthest would be 4).
+    # Nothing is 2 apart. cat-cot is 1 apart but shares letters in place, so the closest allowed pair is cot-dig.
     for seed in range(5):
         gen = WordLadder().generate(tiny(2), random.Random(seed), set())
-        assert gen.public["par"] == 1, seed
-        assert gen.answer_key == "cat-cot"
-        assert len(gen.solution["path"]) - 1 == 1
+        assert gen.public["par"] == 3, seed
+        assert gen.answer_key == "cot-dig"
+        assert len(gen.solution["path"]) - 1 == 3
+
+
+def test_fallback_tie_takes_the_shorter(tiny):
+    # Extends the chain dig-dim-aim. Pairs: cot-dig 3 and cot-aim 5 (dig-aim share the I); none is 4.
+    # 3 and 5 are equally close to 4, and the shorter one wins.
+    level = tiny(4, common=("cat", "cot", "cog", "dog", "dig", "dim", "aim"), pool=("cot", "dig", "aim"))
+    for seed in range(5):
+        gen = WordLadder().generate(level, random.Random(seed), set())
+        assert (gen.answer_key, gen.public["par"]) == ("cot-dig", 3), seed
+
+
+def test_no_all_different_pair_raises(tiny):
+    # cat and cot share C and T: no start/target pair exists at all.
+    with pytest.raises(RuntimeError):
+        WordLadder().generate(tiny(1, pool=("cat", "cot")), random.Random(1), set())
 
 
 def test_fallback_reuses_excluded_exact_pair(tiny):
@@ -163,6 +199,15 @@ def test_fallback_reuses_excluded_exact_pair(tiny):
     gen = WordLadder().generate(tiny(3), random.Random(1), {"cot-dig"})
     assert gen.answer_key == "cot-dig"
     assert gen.public["par"] == 3
+
+
+def test_fallback_never_reuses_a_pair_sharing_a_letter(tiny):
+    # cat-cog is the only pair 2 apart, but it shares the C (and is excluded too): it is neither picked nor reused.
+    # cog-dig share the G, so the only allowed pair is cat-dig, 4 apart.
+    level = tiny(2, pool=("cat", "cog", "dig"))
+    for seed in range(5):
+        gen = WordLadder().generate(level, random.Random(seed), {"cat-cog"})
+        assert (gen.answer_key, gen.public["par"]) == ("cat-dig", 4), seed
 
 
 def test_answer_key_ignores_direction(tiny):
@@ -173,17 +218,17 @@ def test_answer_key_ignores_direction(tiny):
 
 
 def test_rare_words_can_beat_par(tiny):
-    # Common route cat-bat-bag-bog-cog is 4 steps; cot is allowed but not common: cat-cot-cog is 2.
-    level = tiny(4, common=("cat", "bat", "bag", "bog", "cog"), pool=("cat", "cog"))
+    # Common route cat-bat-bag-bog-dog is 4 steps; cot and cog are allowed but not common: cat-cot-cog-dog is 3.
+    common = ("cat", "bat", "bag", "bog", "dog")
+    level = tiny(4, common=common, pool=("cat", "dog"))
     game = WordLadder()
     gen = game.generate(level, random.Random(1), set())
-    assert gen.public["par"] == 4
-    assert gen.solution == {"path": shortest_path(build_graph(["cat", "bat", "bag", "bog", "cog"]),
-                                                  gen.public["start"], gen.public["target"], lambda w: 0),
+    assert (gen.public["start"], gen.public["par"]) == ("cat", 4)  # seed 1 starts at cat
+    assert gen.solution == {"path": shortest_path(build_graph(common), "cat", "dog", lambda w: 0),
                             "shortest_count": 1}
-    result = play(game, gen, game.initial_progress(gen.public), {"word": "cot"}, {"word": gen.public["target"]})
+    result = play(game, gen, game.initial_progress(gen.public), {"word": "cot"}, {"word": "cog"}, {"word": "dog"})
     assert result.solved is True
-    assert game.solve_stats(gen.public, result.progress) == {"steps": 2, "par": 4}
+    assert game.solve_stats(gen.public, result.progress) == {"steps": 3, "par": 4}
 
 
 def test_rare_word_step_accepted():
@@ -207,6 +252,7 @@ def test_fallback_impossible_path_length(monkeypatch):
     assert path[0] == gen.public["start"] and path[-1] == gen.public["target"]
     assert all(one_letter_off(a, b) for a, b in zip(path, path[1:]))
     assert all(is_allowed(w) for w in path)
+    assert all_different(gen.public["start"], gen.public["target"])
 
 
 def test_generate_rejects_bad_level():

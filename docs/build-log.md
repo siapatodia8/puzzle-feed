@@ -111,3 +111,10 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   three in a row, 20% at random, else weighted by max(interest, 0) + 1. Levels move only on /end: two fast solves in
   a row (each game's own `is_fast_solve`) go up, a fail or a Give up after trying goes down. Full rules in
   docs/engine.md; each game's rules and levels in docs/word-guess.md, word-ladder.md, mini-sudoku.md.
+
+- [x] Task 7b: Word ladder pink rule and start words (Sia's request) · `fix/ladder-pink-and-start` · tests: 201 api, 261 web
+  How it works: a step's tile is pink when it already matches the target in that spot, whichever step put it there.
+  Generation filters each BFS result to targets that differ from the start in every letter before choosing exact,
+  reused or closest pairs, so every path gets the rule. Par is never below the word length, so the level table
+  moved (levels 3–8 changed); with 100 random starts per puzzle every level hits its exact par in at least 99.6% of
+  seeds, in under ~10 ms.

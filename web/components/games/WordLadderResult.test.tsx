@@ -58,7 +58,8 @@ test("not solved, from the last word: how far away you were, with a mini ladder"
   const rows = within(screen.getByRole("list")).getAllByRole("listitem");
   expect(rows).toHaveLength(4);
   expect(looks(rows[0])).toEqual(["start", "start", "start", "start"]);
-  expect(looks(rows[1])).toEqual(["miss", "present", "miss", "miss"]);
+  // CARD toward WARM: A and R are in their spots (R was changed a step earlier).
+  expect(looks(rows[1])).toEqual(["miss", "present", "present", "miss"]);
   expect(looks(rows[3])).toEqual(["hit", "hit", "hit", "hit"]);
 });
 
@@ -113,13 +114,14 @@ test("a long from-last ladder sits in its own ScrollBox, starting at the top", (
   spy.mockRestore();
 });
 
-test("the mini ladder marks a changed letter pink only when the target contains it", () => {
+test("the mini ladder marks a letter pink when it sits in the same spot in the target", () => {
   // Never moved: the panel draws the shortest ladder from the start.
-  const reveal = { path: ["fly", "fry", "try", "thy"], shortest_count: 1 };
-  render(<Section reveal={reveal} progress={{ path: ["fly"] }} solved={false} />);
+  const reveal = { path: ["tin", "ten", "pen", "pet"], shortest_count: 1 };
+  render(<Section reveal={reveal} progress={{ path: ["tin"] }} solved={false} />);
   const rows = screen.getAllByRole("listitem");
   const byWord = (w: string) => rows.find((r) => r.getAttribute("aria-label") === w)!;
-  expect(looks(byWord("FRY"))).toEqual(["miss", "miss", "miss"]);
-  expect(looks(byWord("TRY"))).toEqual(["present", "miss", "miss"]);
-  expect(looks(byWord("THY"))).toEqual(["hit", "hit", "hit"]);
+  expect(looks(byWord("TIN"))).toEqual(["start", "start", "start"]);
+  expect(looks(byWord("TEN"))).toEqual(["miss", "present", "miss"]);
+  expect(looks(byWord("PEN"))).toEqual(["present", "present", "miss"]);
+  expect(looks(byWord("PET"))).toEqual(["hit", "hit", "hit"]);
 });
