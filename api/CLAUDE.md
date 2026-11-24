@@ -49,3 +49,6 @@ tests/                 conftest.py + test_*.py
   (`app/games/__init__.py`).
 - Game modules are pure: no FastAPI or SQLModel imports.
 - Answers live only in `solution` (and `answer_key`): never in `public`, nor in `progress`/`feedback` before the end.
+- Answers leave only when asked or earned: `/end` reveals for solved, failed or gave_up; a `moved_on` card gets
+  `reveal: null` and the answer comes from `GET /cards/{id}/reveal`. Like/Less undo (`DELETE`) appends `unlike` /
+  `undo_show_less` events (the log is append-only), and Like and Less exclude each other.

@@ -1,25 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { GameProps } from "@/lib/types";
+import Keypad, { keyStates } from "@/components/games/Keypad";
+import { MARK_CLASS } from "@/components/tiles";
+import type { GameProps, Mark } from "@/lib/types";
 
-type Mark = "hit" | "present" | "miss";
 type Guess = { word: string; marks: Mark[] };
 type Puzzle = { length: number; max_guesses: number };
 
 const TILE = "flex size-11 items-center justify-center rounded-tile text-xl font-semibold";
-const MARK_CLASS: Record<Mark, string> = {
-  hit: "border-2 border-hit bg-hit text-on-hit",
-  present: "border-2 border-present bg-present text-on-present",
-  miss: "border-2 border-miss-line bg-miss text-on-miss",
-};
 
 function guessesOf(progress: Record<string, unknown>): Guess[] {
   return (progress.guesses as Guess[] | undefined) ?? [];
 }
 
-/** Word guess screen: type a word, Enter to guess. The server scores every guess. */
+/**
+ * Word guess screen: type a word (keyboard or keypad), Enter to guess. The server scores every guess;
+ * the keypad only shows those marks and blocks letters they rule out.
+ */
 export default function WordGuess({ card, active, ended, onMove, onFirstInput }: GameProps) {
   const { length, max_guesses } = card.puzzle as Puzzle;
   const [guesses, setGuesses] = useState<Guess[]>(() => guessesOf(card.progress));
@@ -34,53 +33,78 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput }:
   const [done, setDone] = useState(card.result !== null);
   const over = ended || done;
 
-  useEffect(() => {
-    if (!active || over) return;
+  const playing = active && !over;
+  const states = useMemo(() => keyStates(guesses), [guesses]);
+  const [shake, setShake] = useState<{ letter: string; n: number } | null>(null);
 
-    const setTypedBoth = (next: string) => {
-      typedRef.current = next;
-      setTyped(next);
-    };
+  const setTypedBoth = (next: string) => {
+    typedRef.current = next;
+    setTyped(next);
+  };
 
-    const submit = async () => {
-      const guess = typedRef.current;
-      if (!guess || busy.current) return;
-      busy.current = true;
-      try {
-        const out = await onMove({ guess });
-        if (out.error) {
-          setError(out.error);
-        } else {
-          setError(null);
-          setGuesses(guessesOf(out.progress));
-          setTypedBoth("");
-          if (out.solved || out.failed) setDone(true);
-        }
-      } catch {
-        setError("Couldn't reach the puzzle server");
-      } finally {
-        busy.current = false;
+  const submit = async () => {
+    const guess = typedRef.current;
+    if (!guess || busy.current) return;
+    busy.current = true;
+    try {
+      const out = await onMove({ guess });
+      if (out.error) {
+        setError(out.error);
+      } else {
+        setError(null);
+        setGuesses(guessesOf(out.progress));
+        setTypedBoth("");
+        if (out.solved || out.failed) setDone(true);
       }
-    };
+    } catch {
+      setError("Couldn't reach the puzzle server");
+    } finally {
+      busy.current = false;
+    }
+  };
 
+  /** One key from either keyboard: a lowercase letter, "Enter" or "Backspace". */
+  const press = (key: string) => {
+    if (!inputSeen.current) {
+      inputSeen.current = true;
+      onFirstInput();
+    }
+    if (busy.current) return;
+    if (key === "Enter") {
+      void submit();
+    } else if (key === "Backspace") {
+      setTypedBoth(typedRef.current.slice(0, -1));
+    } else if (states[key] === "gone") {
+      setShake((s) => ({ letter: key, n: (s?.n ?? 0) + 1 }));
+    } else if (typedRef.current.length < length) {
+      setTypedBoth(typedRef.current + key);
+    }
+  };
+  // The window listener reads the latest press without re-subscribing on every render.
+  const pressRef = useRef(press);
+  useEffect(() => {
+    pressRef.current = press;
+  });
+
+  const onKeypad = useCallback(
+    (key: string) => {
+      if (playing) pressRef.current(key);
+    },
+    [playing],
+  );
+
+  useEffect(() => {
+    if (!playing) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const letter = /^[a-zA-Z]$/.test(e.key);
       if (!letter && e.key !== "Backspace" && e.key !== "Enter") return;
       e.preventDefault();
-      if (!inputSeen.current) {
-        inputSeen.current = true;
-        onFirstInput();
-      }
-      if (busy.current) return;
-      if (letter && typedRef.current.length < length) setTypedBoth(typedRef.current + e.key.toLowerCase());
-      if (e.key === "Backspace") setTypedBoth(typedRef.current.slice(0, -1));
-      if (e.key === "Enter") void submit();
+      pressRef.current(letter ? e.key.toLowerCase() : e.key);
     };
-
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [active, over, length, onMove, onFirstInput]);
+  }, [playing]);
 
   const rows = Array.from({ length: max_guesses }, (_, r) => r);
   const cols = Array.from({ length }, (_, c) => c);
@@ -123,9 +147,12 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput }:
         })}
       </div>
       {!over && (
-        <p aria-live="polite" className={`text-[13px] ${error ? "font-semibold text-error" : "text-muted"}`}>
-          {error ?? "Type a word, press Enter"}
-        </p>
+        <>
+          <p aria-live="polite" className={`text-[13px] ${error ? "font-semibold text-error" : "text-muted"}`}>
+            {error ?? "Type a word, press Enter"}
+          </p>
+          <Keypad states={states} onKey={onKeypad} shake={shake} />
+        </>
       )}
     </div>
   );

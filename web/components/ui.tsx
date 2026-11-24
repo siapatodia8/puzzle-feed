@@ -9,10 +9,12 @@ type RoundButtonProps = {
   disabled?: boolean;
   expanded?: boolean;
   controls?: string;
+  /** Fill when pressed: `present` (pink, the default) or `ink` (black with a white icon). */
+  tone?: "present" | "ink";
 };
 
 /** 42px sticker circle with a label underneath. `disabled` only looks disabled; the handler decides. */
-export function RoundButton({ icon: Icon, label, onClick, pressed, disabled, expanded, controls }: RoundButtonProps) {
+export function RoundButton({ icon: Icon, label, onClick, pressed, disabled, expanded, controls, tone }: RoundButtonProps) {
   return (
     <div className="flex flex-col items-center gap-1">
       <button
@@ -22,6 +24,7 @@ export function RoundButton({ icon: Icon, label, onClick, pressed, disabled, exp
         aria-disabled={disabled || undefined}
         aria-expanded={expanded}
         aria-controls={controls}
+        data-tone={tone === "ink" ? "ink" : undefined}
         onClick={onClick}
         className="press flex size-[42px] items-center justify-center rounded-full aria-disabled:cursor-default aria-disabled:opacity-40"
       >

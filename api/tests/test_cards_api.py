@@ -33,7 +33,7 @@ def _end(client, card_id, reason="moved_on", started=True, elapsed_ms=1000):
 def _end_events(session, card_id):
     session.expire_all()
     events = session.exec(select(Event).where(Event.card_id == card_id)).all()
-    return [e for e in events if e.type not in {"like", "show_less"}]
+    return [e for e in events if e.type == "end"]
 
 
 def test_feed_next_returns_cards(client):
@@ -91,10 +91,103 @@ def test_show_less_once_per_card(client, session):
 
 
 def test_end_reveals_answer(client, session):
-    card_id = _feed(client, 1)[0]["card_id"]
-    response = _end(client, card_id, "moved_on")
+    moved = _feed(client, 1)[0]["card_id"]
+    response = _end(client, moved, "moved_on")
     assert response.status_code == 200
-    assert response.json()["reveal"]["answer"] == _answer(session, card_id)
+    assert response.json()["reveal"] is None
+    assert _end(client, moved, "moved_on").json()["reveal"] is None  # repeat reads back the same shape
+    gave_up = _feed(client, 1)[0]["card_id"]
+    assert _end(client, gave_up, "gave_up").json()["reveal"]["answer"] == _answer(session, gave_up)
+
+
+def test_end_reveals_answer_when_solved(client, session):
+    card_id = _feed(client, 1)[0]["card_id"]
+    answer = _answer(session, card_id)
+    client.post(f"/cards/{card_id}/move", json={"move": {"guess": answer}, "local_date": DATE})
+    # even a moved_on end reveals once the puzzle is over
+    assert _end(client, card_id, "moved_on").json()["reveal"]["answer"] == answer
+
+
+def test_reveal_endpoint(client, session):
+    card_id = _feed(client, 1)[0]["card_id"]
+    assert client.get(f"/cards/{card_id}/reveal").status_code == 409
+    _end(client, card_id, "moved_on")
+    response = client.get(f"/cards/{card_id}/reveal")
+    assert response.status_code == 200
+    assert response.json() == {"reveal": {"answer": _answer(session, card_id)}}
+    assert client.get("/cards/9999/reveal").status_code == 404
+
+
+def _events(session, card_id):
+    session.expire_all()
+    return [e.type for e in session.exec(
+        select(Event).where(Event.card_id == card_id).order_by(Event.id)).all()
+        if e.type != "end"]
+
+
+def _delete(client, card_id, what):
+    return client.request("DELETE", f"/cards/{card_id}/{what}", json={"local_date": DATE})
+
+
+def test_like_unlike_like_writes_three_events(client, session):
+    card_id = _feed(client, 1)[0]["card_id"]
+    body = {"local_date": DATE}
+    assert client.post(f"/cards/{card_id}/like", json=body).status_code == 200
+    assert _delete(client, card_id, "like").status_code == 200
+    assert session.get(Card, card_id).liked is False
+    assert client.post(f"/cards/{card_id}/like", json=body).status_code == 200
+    assert _events(session, card_id) == ["like", "unlike", "like"]
+    assert session.get(Card, card_id).liked is True
+
+
+def test_undo_when_already_off_writes_nothing(client, session):
+    card_id = _feed(client, 1)[0]["card_id"]
+    assert _delete(client, card_id, "like").status_code == 200
+    assert _delete(client, card_id, "show-less").status_code == 200
+    assert _events(session, card_id) == []
+
+
+def test_undo_show_less(client, session):
+    card_id = _feed(client, 1)[0]["card_id"]
+    client.post(f"/cards/{card_id}/show-less", json={"local_date": DATE})
+    assert _delete(client, card_id, "show-less").status_code == 200
+    assert session.get(Card, card_id).showed_less is False
+    assert _events(session, card_id) == ["show_less", "undo_show_less"]
+
+
+def test_like_then_show_less_are_exclusive(client, session):
+    card_id = _feed(client, 1)[0]["card_id"]
+    body = {"local_date": DATE}
+    client.post(f"/cards/{card_id}/like", json=body)
+    client.post(f"/cards/{card_id}/show-less", json=body)
+    session.expire_all()
+    card = session.get(Card, card_id)
+    assert (card.liked, card.showed_less) == (False, True)
+    assert _events(session, card_id) == ["like", "unlike", "show_less"]
+    client.post(f"/cards/{card_id}/like", json=body)
+    session.expire_all()
+    card = session.get(Card, card_id)
+    assert (card.liked, card.showed_less) == (True, False)
+    assert _events(session, card_id) == ["like", "unlike", "show_less", "undo_show_less", "like"]
+
+
+def test_react_and_undo_work_on_ended_card(client, session):
+    card_id = _feed(client, 1)[0]["card_id"]
+    _end(client, card_id)
+    body = {"local_date": DATE}
+    assert client.post(f"/cards/{card_id}/like", json=body).status_code == 200
+    assert _delete(client, card_id, "like").status_code == 200
+    assert _events(session, card_id) == ["like", "unlike"]
+
+
+def test_undo_unknown_card_404(client):
+    assert _delete(client, 9999, "like").status_code == 404
+    assert _delete(client, 9999, "show-less").status_code == 404
+
+
+def test_undo_bad_local_date_422(client):
+    card_id = _feed(client, 1)[0]["card_id"]
+    assert client.request("DELETE", f"/cards/{card_id}/like", json={"local_date": "nope"}).status_code == 422
 
 
 def test_unknown_card_404(client):
@@ -208,5 +301,19 @@ def test_concurrent_like_and_show_less_count_once(tmp_path, client):
         services.react(b, card_id, kind, DATE)
     with Session(engine) as check:
         types = sorted(e.type for e in check.exec(select(Event).where(Event.card_id == card_id)).all())
-    assert types == ["like", "show_less"]
+    assert types == ["like", "show_less", "unlike"]  # (sorted) show less undoes the like first
+    a.close(); b.close(); engine.dispose()
+
+
+def test_concurrent_unlike_counts_once(tmp_path, client):
+    engine, a, b, card_id, _loaded = _two_sessions(tmp_path, client)
+    services.react(a, card_id, "like", DATE)
+    services.undo_react(a, card_id, "like", DATE)
+    services.react(a, card_id, "like", DATE)
+    # b still holds a stale view of the card (liked False); both undo, only one wins
+    services.undo_react(a, card_id, "like", DATE)
+    services.undo_react(b, card_id, "like", DATE)
+    with Session(engine) as check:
+        types = [e.type for e in check.exec(select(Event).where(Event.card_id == card_id).order_by(Event.id)).all()]
+    assert types == ["like", "unlike", "like", "unlike"]
     a.close(); b.close(); engine.dispose()

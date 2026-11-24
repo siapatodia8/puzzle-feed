@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import Feed from "@/components/Feed";
 import * as api from "@/lib/api";
+import { resetLeaves } from "@/lib/activeCard";
 import { makeView } from "@/test/fixtures/cards";
 import type { Card, CardView } from "@/lib/types";
 
@@ -13,6 +14,9 @@ vi.mock("@/lib/api", () => ({
   endCard: vi.fn(),
   like: vi.fn(),
   showLess: vi.fn(),
+  unlike: vi.fn(),
+  undoShowLess: vi.fn(),
+  revealAnswer: vi.fn(),
 }));
 
 let observed: Element[] = [];
@@ -34,7 +38,6 @@ class FakeObserver {
 
 function card(id: number): Card {
   const view: Partial<CardView> = makeView({ card_id: id });
-  delete view.shown_at;
   delete view.started;
   return view as Card;
 }
@@ -54,7 +57,20 @@ function showCard(index: number) {
   );
 }
 
+let now = 0;
+/** Fake only Date, then move it forward to stand for time spent on a card. */
+const clock = () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  now = 100_000;
+  vi.setSystemTime(now);
+};
+const advance = (ms: number) => {
+  now += ms;
+  vi.setSystemTime(now);
+};
+
 beforeEach(() => {
+  resetLeaves();
   observed = [];
   vi.stubGlobal("IntersectionObserver", FakeObserver);
   Element.prototype.scrollIntoView = scrollIntoView;
@@ -82,7 +98,8 @@ async function feedWithCards() {
   render(<Feed />);
   await cardsReady(3);
   showCard(0);
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  // Wheel gestures are timed from event timestamps (Date.now() in jsdom), so fake Date as well.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
 }
 
 test("shows a loading card, then the first three cards", async () => {
@@ -102,18 +119,50 @@ test("shows an error with Try again when the server can't be reached", async () 
   expect(await screen.findAllByText("Word guess")).toHaveLength(3);
 });
 
-test("moving to the next card ends the previous one once and tops up the feed", async () => {
+test("moving to the next card tops up the feed and ends nothing yet", async () => {
+  clock();
   vi.mocked(api.nextCards).mockResolvedValueOnce([card(1), card(2), card(3)]);
   vi.mocked(api.nextCards).mockResolvedValue([card(4)]);
   render(<Feed />);
   await cardsReady(3);
   showCard(0);
+  advance(2000);
   showCard(1);
   showCard(1);
   await waitFor(() => expect(api.nextCards).toHaveBeenCalledTimes(2));
-  expect(api.endCard).toHaveBeenCalledTimes(1);
-  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "moved_on" }));
   expect(api.nextCards).toHaveBeenLastCalledWith(1);
+  expect(api.endCard).not.toHaveBeenCalled();
+});
+
+test("a seen card ends once as moved_on when the feed is two cards past it", async () => {
+  clock();
+  vi.mocked(api.nextCards).mockResolvedValueOnce([card(1), card(2), card(3)]);
+  vi.mocked(api.nextCards).mockResolvedValue([card(4), card(5)]);
+  render(<Feed />);
+  await cardsReady(3);
+  showCard(0);
+  advance(2000);
+  showCard(1);
+  advance(500);
+  showCard(2);
+  await waitFor(() => expect(api.endCard).toHaveBeenCalledTimes(1));
+  expect(api.endCard).toHaveBeenCalledWith(1, { reason: "moved_on", started: false, elapsed_ms: 2000 });
+});
+
+test("flying past cards in under 1.5s each sends nothing", async () => {
+  clock();
+  vi.mocked(api.nextCards).mockResolvedValueOnce([card(1), card(2), card(3)]);
+  vi.mocked(api.nextCards).mockResolvedValue([card(4), card(5)]);
+  render(<Feed />);
+  await cardsReady(3);
+  for (const i of [0, 1, 2]) {
+    showCard(i);
+    advance(400);
+  }
+  await waitFor(() => expect(observed.length).toBeGreaterThan(3));
+  showCard(3);
+  act(() => window.dispatchEvent(new Event("pagehide")));
+  expect(api.endCard).not.toHaveBeenCalled();
 });
 
 test("ArrowDown scrolls to exactly the next card", async () => {
@@ -177,20 +226,70 @@ test("a negative wheel delta moves up", async () => {
   expect(scrolledTo()).toEqual(["0"]);
 });
 
+test("two quick wheel gestures move two cards before the observer catches up", async () => {
+  await feedWithCards();
+  fireEvent.wheel(scroller(), { deltaY: 100 });
+  act(() => vi.advanceTimersByTime(600));
+  fireEvent.wheel(scroller(), { deltaY: 100 });
+  expect(scrolledTo()).toEqual(["1", "2"]);
+});
+
+test("reversing straight away goes back to the card you came from", async () => {
+  await feedWithCards();
+  fireEvent.wheel(scroller(), { deltaY: 100 });
+  act(() => vi.advanceTimersByTime(16));
+  fireEvent.wheel(scroller(), { deltaY: -100 });
+  expect(scrolledTo()).toEqual(["1", "0"]);
+});
+
+test("two quick ArrowDowns move two cards", async () => {
+  await feedWithCards();
+  fireEvent.keyDown(window, { key: "ArrowDown" });
+  fireEvent.keyDown(window, { key: "ArrowDown" });
+  expect(scrolledTo()).toEqual(["1", "2"]);
+});
+
+test("focus left in a card that is no longer active moves off it", async () => {
+  await feedWithCards();
+  const card0 = document.querySelector('[data-card-index="0"]')!;
+  const like = card0.querySelector<HTMLButtonElement>('button[aria-label="Like"]')!;
+  like.focus();
+  expect(card0.contains(document.activeElement)).toBe(true);
+  showCard(1);
+  expect(card0.contains(document.activeElement)).toBe(false);
+});
+
+test("focus outside the cards is left alone when the active card changes", async () => {
+  await feedWithCards();
+  const next = screen.getByRole("button", { name: "Next card" });
+  next.focus();
+  showCard(1);
+  expect(document.activeElement).toBe(next);
+});
+
 test("the wheel's default scroll is cancelled", async () => {
   await feedWithCards();
   const notCancelled = fireEvent.wheel(scroller(), { deltaY: 100 });
   expect(notCancelled).toBe(false);
 });
 
-test("pagehide ends the active card once", async () => {
-  await feedWithCards();
+test("pagehide ends the active card and a pending one, once each", async () => {
+  clock();
+  vi.mocked(api.nextCards).mockResolvedValueOnce([card(1), card(2), card(3)]);
+  vi.mocked(api.nextCards).mockResolvedValue([card(4)]);
+  render(<Feed />);
+  await cardsReady(3);
+  showCard(0);
+  advance(2000);
+  showCard(1);
+  advance(3000);
   act(() => {
     window.dispatchEvent(new Event("pagehide"));
     window.dispatchEvent(new Event("pagehide"));
   });
-  expect(api.endCard).toHaveBeenCalledTimes(1);
-  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "moved_on" }));
+  expect(api.endCard).toHaveBeenCalledTimes(2);
+  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "moved_on", elapsed_ms: 2000 }));
+  expect(api.endCard).toHaveBeenCalledWith(2, expect.objectContaining({ reason: "moved_on", elapsed_ms: 3000 }));
 });
 
 test("when a top-up brings no new cards, the feed says so and can try again", async () => {
