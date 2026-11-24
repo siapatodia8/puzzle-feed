@@ -28,6 +28,13 @@ describe("Tile", () => {
     expect(screen.getByTestId("t").className).toContain("size-7");
   });
 
+  it("draws the ladder's start word like a placed word, not with the bold typing border", () => {
+    render(<Tile letter="c" look="start" data-testid="t" />);
+    const cls = screen.getByTestId("t").className;
+    expect(cls).toContain("border-miss-line");
+    expect(cls).not.toContain("border-ink");
+  });
+
   it("styles the error look", () => {
     render(<Tile letter="z" look="error" data-testid="t" />);
     expect(screen.getByTestId("t").className).toContain("text-error");

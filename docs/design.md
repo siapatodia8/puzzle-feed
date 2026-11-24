@@ -96,7 +96,7 @@ See them all at /kit (dev only).
    word is MOST" with rows SAND, MOPS, MOST and muted 12px captions; a black pill "Got it". Closes on
    Got it, × or Escape (Escape only on the active card). Rules and body per game: `GAME_INFO` (web/CLAUDE.md).
 7. **Word ladder** (mint `wl` card). Playing: chips "Par N" (flag-triangle-right) and "Step N" (footprints); the
-   ladder: start word (white, ink border), each step with the letter that changed in `present` and the rest
+   ladder: start word (`miss` look, like any placed word; only the typing row gets the bold ink border), each step with the letter that changed in `present` and the rest
    `miss`, the typing row (typed / dashed empty; `error` look after a rejected word), a dashed connector, then the
    target in `hit`. The steps scroll once the ladder is tall; start and target stay. Under it: the status line and
    the undo "life" pill (`LifePill`: filled pink heart "1 undo left", then outline "No undos left"), then the

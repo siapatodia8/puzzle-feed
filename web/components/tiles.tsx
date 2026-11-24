@@ -20,7 +20,8 @@ const SIZE = {
 const STATE_CLASS = {
   typed: "border-[2.5px] border-ink bg-page",
   empty: "border-2 border-dashed border-empty-line",
-  start: "border-[2.5px] border-ink bg-page",
+  // Placed words keep a thin border; only the row being typed gets the bold ink border.
+  start: "border-2 border-miss-line bg-miss text-on-miss",
   error: "border-[2.5px] border-error bg-page text-error",
 };
 
