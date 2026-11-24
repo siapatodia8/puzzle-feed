@@ -39,11 +39,11 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   back resumes play. The answer only leaves the server when you ask for it: a moved-on card shows Reveal
   answer, which calls `GET /cards/{id}/reveal`. Plus a How to play card, a keypad, and Like/Less toggles.
 
-- [x] Task 6: Word ladder game logic · `feat/word-ladder-logic` · tests: 68 passing in api (20 new, word ladder)
+- [x] Task 6: Word ladder game logic · `feat/word-ladder-logic` · PR #7 · tests: 89 passing in api (25 word ladder)
   How it works: Words are linked when they differ by one letter, found with wildcard buckets (`c_ld` holds
-  cold and cord). One graph per length covers every allowed word, so par (a BFS distance) is the true fewest
-  steps any player can take. Start and target come from the level's tier words minus plurals and -ed forms;
-  up to 50 random starts look for a target at exactly the level's distance, else the closest distance found.
-  The stored solution path walks back down BFS distances from the target, preferring common words. Any allowed
-  word one letter off the last word is a step (repeats allowed), one undo per game, and rejected words only
-  return a message: nothing is saved or counted. `WordLadder` is registered in `GAMES`.
+  cold and cord). Puzzles come from a "common" graph of the level's tier words: up to 50 random starts look for
+  a target at exactly the level's BFS distance (else the closest one), and par is that distance, so it is always
+  reachable with everyday words. The stored path prefers common words, and `shortest_count` counts every
+  shortest route (BFS layer counting). Moves accept any allowed word one letter off the last word, so rarer
+  words can beat par; repeats are fine, one undo per game, 40 words at most, and rejected words only return a
+  message. `allowed_words` and `is_inflected` live in app/words.py so games don't import each other.

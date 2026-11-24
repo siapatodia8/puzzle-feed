@@ -14,7 +14,7 @@ Finished tasks and how they work: docs/build-log.md.
 - Main chat (`~/personal/puzzle-feed`) does Task 5c (Alembic migrations).
 
 ## In progress
-Task 6 on `feat/word-ladder-logic` (PR #7): applying the main chat's follow-ups before merge.
+Task 6 on `feat/word-ladder-logic` (PR #7): follow-ups done and reviewed, awaiting merge.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
