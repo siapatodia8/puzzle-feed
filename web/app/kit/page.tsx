@@ -5,7 +5,10 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import Keypad, { type KeyState } from "@/components/games/Keypad";
+import WordLadder from "@/components/games/WordLadder";
+import { WordLadderResult } from "@/components/games/WordLadderResult";
 import { Tile, type TileLook } from "@/components/tiles";
+import { makeLadderView } from "@/test/fixtures/cards";
 import { Chip, LifePill, MessageCard, PillButton, RoundButton, StatusLine } from "@/components/ui";
 
 const NOOP = () => {};
@@ -51,6 +54,16 @@ const CHIPS: { icon: LucideIcon; text: string; tone?: "hit" }[] = [
   { icon: ArrowDown, text: "Level down" },
   { icon: Flag, text: "Gave up" },
 ];
+
+const FAKE_MOVE = async () => ({
+  progress: { path: ["cold"], undo_used: false },
+  feedback: {},
+  solved: false,
+  failed: false,
+  error: "Not in word list",
+});
+
+const FULL_PATH = ["cold", "cord", "card", "ward", "warm"];
 
 const SAMPLE_KEYS: Record<string, KeyState> = { s: "present", o: "hit", m: "hit", a: "gone", n: "gone", d: "gone" };
 
@@ -134,6 +147,28 @@ export default function KitPage() {
         <div className="sticker w-[380px] bg-wg p-4">
           <Keypad states={SAMPLE_KEYS} onKey={NOOP} />
         </div>
+      </Section>
+
+      <Section title="Word ladder">
+        <div className="sticker w-[380px] bg-wl p-4">
+          <WordLadder card={makeLadderView()} active={false} ended={false} onMove={FAKE_MOVE} onFirstInput={NOOP} />
+        </div>
+        {(
+          [
+            ["Solved", { path: FULL_PATH, shortest_count: 2 }, true],
+            [
+              "From last word",
+              { path: FULL_PATH, shortest_count: 2, from_last: { word: "cord", path: FULL_PATH.slice(1) } },
+              false,
+            ],
+            ["Dead end", { path: FULL_PATH, shortest_count: 2, from_last: { word: "zzzz", path: null } }, false],
+          ] as const
+        ).map(([name, reveal, solved]) => (
+          <div key={name} className="sticker flex w-[380px] flex-col gap-2 bg-wl p-4">
+            <p className="text-xs text-muted">{name}</p>
+            <WordLadderResult reveal={reveal} progress={{}} solved={solved} />
+          </div>
+        ))}
       </Section>
 
       <Section title="Cards">

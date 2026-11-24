@@ -231,4 +231,3 @@ class WordLadder:
         if last not in (start, target):
             reveal["from_last"] = {"word": last, "path": _path_on(last, target)}
         return reveal
-

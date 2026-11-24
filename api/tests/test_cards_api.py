@@ -19,7 +19,7 @@ def _feed(client, count=2):
 
 
 def _guess(session, seed=42):
-    """A word guess card, served like the feed does (fresh Random(seed)) but whatever game is next."""
+    """A word guess card, served like the feed does (fresh Random(seed)) regardless of which game the feed would serve next."""
     return services.serve_cards(session, random.Random(seed), 1, "feed", DATE, game="word_guess")[0].card_id
 
 
