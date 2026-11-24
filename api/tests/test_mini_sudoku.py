@@ -289,7 +289,6 @@ def test_solve():
         assert game.solve_stats(gen.public, progress) == {"size": gen.public["size"], "mistakes": 0}
         reveal = game.reveal(gen.solution, game.initial_progress(gen.public))
         assert reveal == {"grid": gen.solution["grid"]}
-        assert game.reveal(gen.solution) == reveal  # main's services still call it with one argument
 
 
 def test_solve_after_mistakes_counts_them():

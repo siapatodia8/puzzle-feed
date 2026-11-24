@@ -232,6 +232,5 @@ class MiniSudoku:
     def solve_stats(self, public: dict, progress: dict) -> dict:
         return {"size": public["size"], "mistakes": progress["mistakes"]}
 
-    def reveal(self, solution: dict, progress: dict | None = None) -> dict:
-        # progress is unused: it exists for the upcoming two-argument reveal(solution, progress) protocol.
+    def reveal(self, solution: dict, progress: dict) -> dict:
         return {"grid": [row[:] for row in solution["grid"]]}
