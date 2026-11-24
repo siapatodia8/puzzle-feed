@@ -9,8 +9,10 @@ FastAPI owns all game and engine logic. The frontend never decides anything.
 
 ## Layout (planned; files appear as tasks land)
 ```
+alembic.ini            Alembic CLI settings (no database address: it comes from app.db.DATABASE_URL)
+migrations/            env.py, script.py.mako, versions/0001_initial.py ...
 app/main.py            FastAPI app (lifespan calls init_db), includes routers
-app/db.py              make_engine(url), engine from DATABASE_URL, get_session, init_db, get_rng
+app/db.py              make_engine(url), engine from DATABASE_URL, get_session, run_migrations, init_db, get_rng
 app/models.py          SQLModel tables: Puzzle, Card, Event, GameState
 app/schemas.py         request/response models
 app/words.py           tiered word lists
@@ -40,9 +42,22 @@ tests/                 conftest.py + test_*.py
 - Fixtures in `tests/conftest.py`: `client` (TestClient with `get_session` and `get_rng`
   overridden; rng is `random.Random(42)`) and `session`. Both run on an in-memory engine
   (`sqlite://`, StaticPool), so tests never create a `.db` file. Check with `ls *.db`.
+- Fixtures build the in-memory DB through the migrations (`init_db`), not `create_all`. The drift test in
+  `tests/test_migrations.py` fails if a model changes without a migration.
+- Postgres migration tests run only when `TEST_POSTGRES_URL` is set (CI sets it; locally they skip).
 - The app lifespan runs `init_db(db.engine)`; the fixtures patch `db.engine` to the in-memory one.
 - TDD loop: write the test, run it and see it fail for the right reason, implement, run it
   green, then the full suite, then commit. Output must be warning-free.
+
+## Schema changes
+1. Change the model in `app/models.py`.
+2. `uv run alembic revision --autogenerate --rev-id 000N -m "what changed"`.
+3. Read and fix the generated file (autogenerate misses renames and data moves), run the tests.
+4. Commit the model and the migration together.
+
+Never edit a migration that is already on main; add a new one. Startup applies migrations automatically
+(`init_db`). An old local DB made before migrations is renamed to `puzzle_feed.db.bak-<time>` once; a
+non-SQLite database in that state raises instead.
 
 ## Conventions added by later tasks
 - Every game implements the `Game` protocol in `app/games/base.py` and registers in `GAMES`

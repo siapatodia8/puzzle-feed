@@ -1,20 +1,21 @@
 # Status
 
-Last updated: 2026-11-24 · Word ladder chat
+Last updated: 2026-11-24 · main chat, Task 5c PR #8 open (main merged in after PR #7)
 
 ## Next
-- Ladder chat: Task 6 follow-ups on `feat/word-ladder-logic` (PR #7), then Task 7 grill-me and mockups.
-- Main chat: Task 5c (Alembic migrations).
+- Main chat: Sia merges PR #8 (Task 5c) once CI, incl. the first Postgres run, is green. Then Task 9–10
+  (Mini sudoku), or Task 8 (engine) once Task 7 is merged.
+- Ladder chat: Task 7 (Word ladder screen) grill-me and mockups.
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## Parallel work
-- Word ladder chat (worktree `~/personal/puzzle-feed-ladder`) owns Tasks 6–7: `feat/word-ladder-logic`, then
-  `feat/word-ladder-screen`. Word ladder plugs in through the registries only.
-- Main chat (`~/personal/puzzle-feed`) does Task 5c (Alembic migrations).
+- Word ladder chat (worktree `~/personal/puzzle-feed-ladder`) owns Task 7 on `feat/word-ladder-screen`.
+  Word ladder plugs in through the registries only; don't edit its files here.
+- Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Task 6 on `feat/word-ladder-logic` (PR #7): follow-ups done and reviewed, awaiting merge.
+Task 5c: Alembic migrations · `chore/alembic-migrations` · PR #8, review approved, waiting for CI and Sia.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -65,19 +66,34 @@ Task 6 on `feat/word-ladder-logic` (PR #7): follow-ups done and reviewed, awaiti
 - Word ladder shapes: progress `{path, undo_used}`, solve_stats `{steps, par}`, reveal `{path, shortest_count}`,
   answer_key = the two end words sorted and joined with "-" (direction-independent).
 - `is_inflected` and `allowed_words(length)` live in app/words.py, so games don't import each other.
-- Word ladder fast solve (Task 8): time and steps <= par + 1 (no invalid count).
 - Word ladder screen (Task 7): undo is sent as `{"undo": true}` (JSON true).
 - Task 5b (not in the plan): leaving a card is pending until 2 cards away or the feed is left; time only
   while active and visible · see web/CLAUDE.md, "Leaving a card".
 - Task 5b: answers for moved-on cards only on request (Reveal answer, GET /reveal); Like/Less undoable
   and exclusive; ruled-out letters rejected · see api/CLAUDE.md and docs/design.md.
 - Task 5b: How to play card (GAME_INFO) and Word guess keypad · see docs/design.md.
-- A card counts as seen after 1.5s on screen or as soon as you type into it (so a started card always gets an /end). · see web/CLAUDE.md.
+- A card counts as seen after 1.5s on screen or as soon as you type into it (a started card always gets an /end) · see web/CLAUDE.md.
+- Pace: Sia plays every merged task locally and asks for UX changes; expect follow-up tasks like 5b.
+- Task 5c (not in the plan): Alembic migrations run on startup; an old unversioned SQLite file is renamed to
+  `.bak-<UTC time>` once and rebuilt (Postgres refuses instead); a drift test fails when a model changes
+  without a migration · see api/CLAUDE.md, "Schema changes".
+- Task 5c: CI api job has a Postgres 17 service; only migration tests run on it (`TEST_POSTGRES_URL`, skipped
+  locally). Driver pg8000 (BSD), not psycopg (LGPL) · keeps the no-GPL rule; dev dependency until we move.
 
 ## Problems / blockers
-- Task 5b added columns (`card.end_reason`) and there are no migrations: delete a local `api/puzzle_feed.db` before `npm run dev`.
+- None.
+
+## Notes for upcoming tasks
+- Task 8: `EndIn.started` is accepted but unused (server `Card.started` is only set by moves); use
+  `card.started or body.started` in classify_end. Ladder fast solve: time and steps <= par + 1 (no invalid count).
+- Games that use the Space key must preventDefault it while active (focus sits on the active card).
+- Deferred review minors for the final review: `.superpowers/sdd/2026-11-23-puzzle-feed/progress.md` (local ledger).
 
 ## Later (not scheduled)
+- New game (Sia): a two-row Word guess variant. Row 1 is a pre-scored clue word (1 right spot, 2 in-the-word
+  letters; 6 letters at the easiest level); row 2 is where you guess the final word; fewer guesses = better.
+  First game after the cut line, before Mastermind and chess, in its own chat once the engine works.
+  Grill-me: fixed clue row or one per level? guess limit? fewer hints at harder levels?
 - Word guess answer filter: the plural/-ed check is a suffix heuristic with known false positives (feed skipped because
   fee exists). Improve with a real inflection source (a lemma list, or SCOWL/ESDB part-of-speech data) and compare which
   answers change; update test_is_inflected's feed case when it does.

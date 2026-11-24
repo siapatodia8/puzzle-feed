@@ -47,3 +47,10 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   shortest route (BFS layer counting). Moves accept any allowed word one letter off the last word, so rarer
   words can beat par; repeats are fine, one undo per game, 40 words at most, and rejected words only return a
   message. `allowed_words` and `is_inflected` live in app/words.py so games don't import each other.
+
+- [x] Task 5c: Alembic migrations (Sia's request, not in the plan) · `chore/alembic-migrations` · tests: 95 api with main (6 new) + 2 Postgres-only
+  How it works: Startup (`init_db`) runs `alembic upgrade head` through the app's own engine, then seeds one
+  GameState per game. A SQLite file that has tables but no `alembic_version` predates migrations: it is renamed
+  to `.bak-<UTC time>` and rebuilt, once. Test fixtures build their in-memory database through the same
+  migrations, and a drift test compares `models.py` with the migrations so a model change without one fails CI.
+  CI also runs the migrations on a real Postgres 17 (pg8000 driver) to keep the Supabase path open.
