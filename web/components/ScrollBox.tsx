@@ -20,12 +20,14 @@ export default function ScrollBox({
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  const pinned = bottomKey !== undefined;
 
   useEffect(() => {
     const el = box.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
-      const canUp = el.scrollTop > 0;
+      const canUp = el.scrollTop > 1;
       const canDown = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
       if ((e.deltaY < 0 && canUp) || (e.deltaY > 0 && canDown)) e.stopPropagation();
     };
@@ -36,8 +38,30 @@ export default function ScrollBox({
 
   useLayoutEffect(() => {
     const el = box.current;
-    if (el && bottomKey !== undefined) el.scrollTop = el.scrollHeight;
+    if (el && bottomKey !== undefined) {
+      el.scrollTop = el.scrollHeight;
+      atBottom.current = true;
+    }
   }, [bottomKey]);
+
+  // The box can shrink without its content changing (the card ends and a result panel takes room):
+  // if it was at the bottom, keep it there so the newest steps aren't clipped.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !pinned || typeof ResizeObserver === "undefined") return;
+    const onScroll = () => {
+      atBottom.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+    };
+    el.addEventListener("scroll", onScroll);
+    const ro = new ResizeObserver(() => {
+      if (atBottom.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      ro.disconnect();
+    };
+  }, [pinned]);
 
   return (
     <div ref={box} data-testid={testId} className={`overflow-y-auto ${className}`}>
