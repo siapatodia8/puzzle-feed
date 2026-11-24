@@ -111,7 +111,7 @@ function jumpsFrom(level: number, size: number): boolean {
  * - on a fresh swipe: two events in a row jump clearly above the decaying tail (one jump alone is a
  *   coalesced momentum frame), or, for a gentle swipe, RISE_RUN events in a row each speed up from a
  *   near-stop (momentum never speeds up three times running). Both apply only once the gesture has slowed
- *   steadily for CALM_EVENTS events, so a long swipe's own speed changes never count as a second swipe;
+ *   steadily for CALM_EVENTS events, so a finger still speeding up and slowing down doesn't count as a second swipe;
  * - after WHEEL_QUIET_MS without events.
  */
 export function wheelGesture(s: WheelState, dy: number, at: number): { state: WheelState; move: -1 | 0 | 1 } {
@@ -140,7 +140,7 @@ export function wheelGesture(s: WheelState, dy: number, at: number): { state: Wh
       if (rise >= RISE_RUN) {
         release = true;
       } else if (st.jumpFrom === null && jumpsFrom(st.prev, size)) {
-        const state = { ...st, jumpFrom: st.prev, peak: Math.max(st.peak, size), prev: size, flipped: false, floor, rise, calm, lastAt: at };
+        const state = { ...st, jumpFrom: st.prev, prev: size, flipped: false, floor, rise, calm, lastAt: at };
         return { state, move: 0 };
       } else {
         st = { ...st, floor, rise };
@@ -152,7 +152,8 @@ export function wheelGesture(s: WheelState, dy: number, at: number): { state: Wh
   }
 
   if (st.locked || sign === 0) {
-    const peak = st.locked ? Math.max(st.peak, size) : st.peak;
+    // The peak grows only by a speed held for two events, so one coalesced frame can't fake a momentum tail.
+    const peak = st.locked ? Math.max(st.peak, Math.min(size, st.prev)) : st.peak;
     return { state: { ...st, peak, prev: sign === 0 ? st.prev : size, jumpFrom: null, flipped: false, lastAt: at }, move: 0 };
   }
   let acc = Math.sign(st.acc) === -sign ? 0 : st.acc;
