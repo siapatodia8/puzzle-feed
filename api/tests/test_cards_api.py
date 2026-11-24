@@ -36,10 +36,13 @@ def _end(client, card_id, reason="gave_up", started=True, elapsed_ms=1000):
     )
 
 
+END_TYPES = ("solve", "fail", "gave_up")  # an end event's type is its signal
+
+
 def _end_events(session, card_id):
     session.expire_all()
     events = session.exec(select(Event).where(Event.card_id == card_id)).all()
-    return [e for e in events if e.type == "end"]
+    return [e for e in events if e.type in END_TYPES]
 
 
 def test_feed_next_returns_cards(client):
@@ -159,7 +162,7 @@ def test_pass_loses_race_with_end(tmp_path, client):
     services.pass_card(a, card_id, PassIn(started=True, elapsed_ms=5, local_date=DATE))
     with Session(engine) as check:
         assert check.get(Card, card_id).passed is False
-        assert [e.type for e in check.exec(select(Event).where(Event.card_id == card_id)).all()] == ["end"]
+        assert [e.type for e in check.exec(select(Event).where(Event.card_id == card_id)).all()] == ["gave_up"]
     a.close(); b.close(); engine.dispose()
 
 
@@ -199,7 +202,7 @@ def _events(session, card_id):
     session.expire_all()
     return [e.type for e in session.exec(
         select(Event).where(Event.card_id == card_id).order_by(Event.id)).all()
-        if e.type != "end"]
+        if e.type not in END_TYPES]
 
 
 def _delete(client, card_id, what):
@@ -332,13 +335,13 @@ def test_answers_not_repeated(client, session):
 
 
 def test_responses_never_carry_solution(client, session):
-    card = _feed(client, 1)[0]
-    assert card["game"] == "word_guess"  # the feed's first card
-    text = str(card) + client.post(
-        f"/cards/{card['card_id']}/move", json={"move": {"guess": "tree"}, "local_date": DATE}
-    ).text
+    for card in _feed(client, 10):
+        assert "solution" not in str(card) and "answer_key" not in str(card)
+        assert _answer(session, card["card_id"]) not in str(card)
+    card_id = _guess(session)
+    text = client.post(f"/cards/{card_id}/move", json={"move": {"guess": "tree"}, "local_date": DATE}).text
     assert "solution" not in text and "answer_key" not in text
-    assert _answer(session, card["card_id"]) not in text
+    assert _answer(session, card_id) not in text
 
 
 def test_game_state_seeded(client, session):
@@ -368,7 +371,7 @@ def test_concurrent_end_counts_once(tmp_path, client):
     assert first == second
     with Session(engine) as check:
         events = check.exec(select(Event).where(Event.card_id == card_id)).all()
-    assert [e.type for e in events] == ["end"]
+    assert [e.type for e in events] == ["gave_up"]
     a.close(); b.close(); engine.dispose()
 
 
@@ -410,34 +413,26 @@ def _step(client, card_id, move):
     return body
 
 
-def test_feed_alternates_word_guess_and_word_ladder(client):
-    games = [c["game"] for c in _feed(client, 4)]
-    assert games == ["word_guess", "word_ladder", "word_guess", "word_ladder"]
-    # The count carries over between requests: the 5th card ever served is word guess.
-    assert [c["game"] for c in _feed(client, 2)] == ["word_guess", "word_ladder"]
-
-
-def test_feed_uses_each_games_level(client, session):
-    session.get(GameState, "word_ladder").level = 3
-    session.commit()
-    assert [(c["game"], c["level"]) for c in _feed(client, 2)] == [("word_guess", 1), ("word_ladder", 3)]
+def _ladder(session):
+    """A word ladder card, named explicitly (the feed picks its games by interest)."""
+    return services.serve_cards(session, random.Random(42), 1, "games_tab", DATE, game="word_ladder")[0]
 
 
 def test_ladder_card_hides_path(client, session):
-    response = client.get(f"/feed/next?count=2&local_date={DATE}")
-    card = response.json()[1]
-    assert card["game"] == "word_ladder"
+    out = _ladder(session)
+    text = out.model_dump_json()
+    card = out.model_dump()
     puzzle = card["puzzle"]
     assert set(puzzle) == {"start", "target", "length", "par"}
     assert card["progress"] == {"path": [puzzle["start"]], "undo_used": False}
     middle = _ladder_solution(session, card["card_id"])["path"][1:-1]
     assert middle  # level 1 is 3 steps, so the path has words between start and target
-    tokens = set(re.findall(r"\w+", response.text))
+    tokens = set(re.findall(r"\w+", text))
     assert not tokens & set(middle)
 
 
 def test_ladder_flow(client, session):
-    card_id = _feed(client, 2)[1]["card_id"]
+    card_id = _ladder(session).card_id
     solution = _ladder_solution(session, card_id)
     path = solution["path"]
     assert _step(client, card_id, {"word": path[1]})["progress"]["path"] == path[:2]
@@ -451,7 +446,7 @@ def test_ladder_flow(client, session):
 
 
 def test_ladder_reveal_from_last_word(client, session):
-    card_id = _feed(client, 2)[1]["card_id"]
+    card_id = _ladder(session).card_id
     _step(client, card_id, {"word": _ladder_solution(session, card_id)["path"][1]})
     reveal = _end(client, card_id, "gave_up").json()["reveal"]
     path = _ladder_solution(session, card_id)["path"]
