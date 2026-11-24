@@ -284,6 +284,7 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
                 card={view}
                 active={active && !howTo}
                 ended={ended}
+                reveal={endReveal}
                 onMove={handleMove}
                 onFirstInput={handleFirstInput}
               />

@@ -1,16 +1,16 @@
 import type { ComponentType } from "react";
 
-import ComingSoon from "@/components/games/ComingSoon";
+import MiniSudoku, { miniSudokuResult } from "@/components/games/MiniSudoku";
 import WordGuess, { wordGuessResult } from "@/components/games/WordGuess";
 import WordLadder from "@/components/games/WordLadder";
 import { wordLadderResult } from "@/components/games/WordLadderResult";
 import type { GameId, GameProps } from "@/lib/types";
 
-/** The screen for each game. A new game adds its screen here (Tasks 7 and 10 replace ComingSoon). */
+/** The screen for each game. A new game adds its screen here. */
 export const GAME_SCREENS: Record<GameId, ComponentType<GameProps>> = {
   word_guess: WordGuess,
   word_ladder: WordLadder,
-  mini_sudoku: ComingSoon,
+  mini_sudoku: MiniSudoku,
 };
 
 /** What the result panel says for each game. */
@@ -37,14 +37,8 @@ export type GameResult = {
   }>;
 };
 
-const genericResult: GameResult = {
-  tally: () => "",
-  reveal: () => null,
-  failedLabel: "Out of tries",
-};
-
 export const GAME_RESULTS: Record<GameId, GameResult> = {
   word_guess: wordGuessResult,
   word_ladder: wordLadderResult,
-  mini_sudoku: genericResult,
+  mini_sudoku: miniSudokuResult,
 };

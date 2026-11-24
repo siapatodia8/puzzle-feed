@@ -57,6 +57,8 @@ export type GameProps = {
   card: Card;
   active: boolean;
   ended: boolean;
+  /** The answer, once the card has ended (EndOut.reveal). Games that show it on their own board read it; others ignore it. */
+  reveal?: Record<string, unknown> | null;
   onMove: (m: object) => Promise<MoveOut>;
   onFirstInput: () => void;
 };
