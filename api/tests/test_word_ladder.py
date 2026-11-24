@@ -6,13 +6,15 @@ import pytest
 from app.games import GAMES, word_ladder
 from app.games.word_ladder import (
     LEVELS,
+    MAX_PATH,
     WordLadder,
     bfs_distances,
     build_graph,
-    full_graph,
+    common_graph,
+    count_shortest_paths,
     shortest_path,
 )
-from app.words import is_allowed
+from app.words import allowed_words, is_allowed, words
 
 
 def make(level: int = 3, seed: int = 1):
@@ -74,6 +76,16 @@ def test_shortest_path_ties_alphabetical():
     assert shortest_path(g, "cat", "cog", lambda w: 0) == ["cat", "cag", "cog"]
 
 
+def test_count_shortest_paths():
+    diamond = build_graph(["cat", "cot", "cag", "cog"])  # cat-cot-cog and cat-cag-cog
+    assert count_shortest_paths(diamond, "cat", "cog") == 2
+    assert count_shortest_paths(diamond, "cat", "cot") == 1
+    assert count_shortest_paths(diamond, "cat", "cat") == 1
+    chain = build_graph(["cat", "cot", "cog", "dog", "zzz"])
+    assert count_shortest_paths(chain, "cat", "dog") == 1
+    assert count_shortest_paths(chain, "cat", "zzz") == 0
+
+
 def test_every_level_generates_fast():
     for level, (length, path_length, _) in LEVELS.items():
         for seed in (1, 2, 3):
@@ -87,19 +99,22 @@ def test_every_level_generates_fast():
             assert public["par"] >= 1
             if level <= 5:
                 assert public["par"] == path_length, (level, seed)
-            assert gen.answer_key == f"{public['start']}-{public['target']}"
+            assert gen.answer_key == "-".join(sorted([public["start"], public["target"]]))
 
 
-def test_par_is_true_minimum():
+def test_par_and_path_use_common_words():
     for level in (1, 6, 10):
+        length, _, max_tier = LEVELS[level]
         gen = WordLadder().generate(level, random.Random(7), set())
         start, target, par = gen.public["start"], gen.public["target"], gen.public["par"]
-        assert bfs_distances(full_graph(len(start)), start)[target] == par
+        graph = common_graph(length, max_tier)
+        assert bfs_distances(graph, start)[target] == par
         path = gen.solution["path"]
         assert path[0] == start and path[-1] == target
         assert len(path) - 1 == par
         assert all(one_letter_off(a, b) for a, b in zip(path, path[1:]))
-        assert all(is_allowed(w) for w in path)
+        assert set(path) <= set(words(length, max_tier))
+        assert gen.solution["shortest_count"] == count_shortest_paths(graph, start, target) >= 1
 
 
 def test_deterministic():
@@ -112,6 +127,8 @@ def test_exclude_skips_pair():
     first = WordLadder().generate(4, random.Random(11), set())
     again = WordLadder().generate(4, random.Random(11), {first.answer_key})
     assert again.answer_key != first.answer_key
+    # The key ignores direction, so the reverse pair is excluded too.
+    assert {again.public["start"], again.public["target"]} != {first.public["start"], first.public["target"]}
     assert again.public["par"] == LEVELS[4][1]
 
 
@@ -121,11 +138,10 @@ def tiny(monkeypatch):
 
     Pool distances: cat-cot 1, cot-dig 3, cat-dig 4 (no pool pair is 2 apart).
     """
-    graph = build_graph(["cat", "cot", "cog", "dog", "dig"])
-    monkeypatch.setattr(word_ladder, "full_graph", lambda length: graph)
-    monkeypatch.setattr(word_ladder, "_pool", lambda length, max_tier: ("cat", "cot", "dig"))
-
-    def level(path_length: int) -> int:
+    def level(path_length: int, common=("cat", "cot", "cog", "dog", "dig"), pool=("cat", "cot", "dig")) -> int:
+        graph = build_graph(common)
+        monkeypatch.setattr(word_ladder, "common_graph", lambda length, max_tier: graph)
+        monkeypatch.setattr(word_ladder, "_pool", lambda length, max_tier: pool)
         monkeypatch.setitem(LEVELS, 1, (3, path_length, 1))
         return 1
 
@@ -137,15 +153,46 @@ def test_fallback_picks_closest_distance(tiny):
     for seed in range(5):
         gen = WordLadder().generate(tiny(2), random.Random(seed), set())
         assert gen.public["par"] == 1, seed
-        assert gen.answer_key in {"cat-cot", "cot-cat"}
+        assert gen.answer_key == "cat-cot"
         assert len(gen.solution["path"]) - 1 == 1
 
 
 def test_fallback_reuses_excluded_exact_pair(tiny):
-    # The only pairs 3 apart are cot-dig and dig-cot; with both excluded, one is reused.
-    gen = WordLadder().generate(tiny(3), random.Random(1), {"cot-dig", "dig-cot"})
-    assert gen.answer_key in {"cot-dig", "dig-cot"}
+    # The only pair 3 apart is cot/dig (either way round); with it excluded, it is reused.
+    gen = WordLadder().generate(tiny(3), random.Random(1), {"cot-dig"})
+    assert gen.answer_key == "cot-dig"
     assert gen.public["par"] == 3
+
+
+def test_answer_key_ignores_direction(tiny):
+    level = tiny(3, pool=("cot", "dig"))
+    gens = [WordLadder().generate(level, random.Random(seed), set()) for seed in range(10)]
+    assert {g.public["start"] for g in gens} == {"cot", "dig"}  # both directions occur
+    assert {g.answer_key for g in gens} == {"cot-dig"}
+
+
+def test_rare_words_can_beat_par(tiny):
+    # Common route cat-bat-bag-bog-cog is 4 steps; cot is allowed but not common: cat-cot-cog is 2.
+    level = tiny(4, common=("cat", "bat", "bag", "bog", "cog"), pool=("cat", "cog"))
+    game = WordLadder()
+    gen = game.generate(level, random.Random(1), set())
+    assert gen.public["par"] == 4
+    assert gen.solution == {"path": shortest_path(build_graph(["cat", "bat", "bag", "bog", "cog"]),
+                                                  gen.public["start"], gen.public["target"], lambda w: 0),
+                            "shortest_count": 1}
+    result = play(game, gen, game.initial_progress(gen.public), {"word": "cot"}, {"word": gen.public["target"]})
+    assert result.solved is True
+    assert game.solve_stats(gen.public, result.progress) == {"steps": 2, "par": 4}
+
+
+def test_rare_word_step_accepted():
+    game, gen, progress = make(level=1, seed=4)
+    start = gen.public["start"]
+    common = set(words(3, LEVELS[1][2]))
+    rare = next(w for w in allowed_words(3) if w not in common and one_letter_off(w, start))
+    result = game.apply_move(gen.public, gen.solution, progress, {"word": rare})
+    assert result.error is None
+    assert result.progress["path"] == [start, rare]
 
 
 def test_fallback_impossible_path_length(monkeypatch):
@@ -185,8 +232,7 @@ def test_valid_step_extends_path():
 def test_errors():
     game, gen, progress = make()  # level 3: four letters
     start = gen.public["start"]
-    two_off = next(w for w in full_graph(4)
-                   if is_allowed(w) and sum(x != y for x, y in zip(w, start)) == 2)
+    two_off = next(w for w in allowed_words(4) if sum(x != y for x, y in zip(w, start)) == 2)
     cases = [
         ({}, "Letters only"),
         ({"word": 42}, "Letters only"),
@@ -194,12 +240,25 @@ def test_errors():
         ({"word": "café"}, "Letters only"),
         ({"word": "cat"}, "Use 4 letters"),
         ({"word": "zzzq"}, "Not in word list"),
-        ({"word": two_off}, "You can only change one letter at a time"),
-        ({"word": start}, "You can only change one letter at a time"),
+        ({"word": two_off}, "Not one letter different"),
+        ({"word": start}, "Not one letter different"),
     ]
     for move, error in cases:
         result = game.apply_move(gen.public, gen.solution, progress, move)
         assert_rejected(result, progress, error)
+
+
+def test_path_cap():
+    game, gen, progress = make()
+    start, step = gen.solution["path"][:2]
+    assert MAX_PATH == 40
+    almost = {"path": [start, step] * 19 + [start], "undo_used": False}  # 39 words
+    full = play(game, gen, almost, {"word": step}).progress
+    assert len(full["path"]) == 40
+    for move in ({"word": start}, {"word": 42}):  # checked before the format checks
+        assert_rejected(game.apply_move(gen.public, gen.solution, full, move), full, "Too many steps")
+    undone = play(game, gen, full, {"undo": True}).progress  # undo still works at the cap
+    assert len(undone["path"]) == 39
 
 
 def test_repeated_word_accepted():
@@ -243,4 +302,5 @@ def test_solve():
     assert result.failed is False
     par = gen.public["par"]
     assert game.solve_stats(gen.public, result.progress) == {"steps": par, "par": par}
-    assert game.reveal(gen.solution) == {"path": gen.solution["path"]}
+    assert game.reveal(gen.solution) == {"path": gen.solution["path"],
+                                         "shortest_count": gen.solution["shortest_count"]}

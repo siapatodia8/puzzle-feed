@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable
 from functools import cache
 
 from app.games.base import GameId, Generated, MoveResult
-from app.words import allowed_words, is_allowed, is_inflected
+from app.words import is_allowed, is_inflected
 from app.words import words as tier_words
 
 # level: (length, path_length, max_tier)
@@ -15,6 +15,7 @@ LEVELS: dict[int, tuple[int, int, int]] = {
     6: (4, 5, 2), 7: (5, 4, 1), 8: (5, 5, 1), 9: (5, 6, 2), 10: (5, 7, 2),
 }
 ATTEMPTS = 50  # random starts tried before settling for the closest distance seen
+MAX_PATH = 40  # a word move on a path this long is refused (undo still works)
 
 
 def build_graph(words: Iterable[str]) -> dict[str, list[str]]:
@@ -58,10 +59,33 @@ def shortest_path(graph: dict[str, list[str]], start: str, target: str,
     return path
 
 
+def count_shortest_paths(graph: dict[str, list[str]], start: str, target: str) -> int:
+    """Number of distinct shortest paths start..target (0 if unreachable), by BFS layer counting."""
+    dist, count = {start: 0}, {start: 1}
+    queue = deque([start])
+    while queue:
+        word = queue.popleft()
+        if word == target:
+            break  # every path into target came from the previous layer, already counted
+        for n in graph[word]:
+            if n not in dist:
+                dist[n], count[n] = dist[word] + 1, 0
+                queue.append(n)
+            if dist[n] == dist[word] + 1:
+                count[n] += count[word]
+    return count.get(target, 0)
+
+
 @cache
-def full_graph(length: int) -> dict[str, list[str]]:
-    """Graph of every allowed word of `length` (plus tier words), so par is the true minimum."""
-    return build_graph(allowed_words(length) + tier_words(length, 3))
+def common_graph(length: int, max_tier: int) -> dict[str, list[str]]:
+    """Graph of the level's tier words. Start, target, par and the solution path come from it,
+    so par is always reachable with everyday words; moves may use any allowed word."""
+    return build_graph(tier_words(length, max_tier))
+
+
+def _key(start: str, target: str) -> str:
+    """answer_key for a pair, the same either way round."""
+    return "-".join(sorted([start, target]))
 
 
 @cache
@@ -86,7 +110,7 @@ def _pool(length: int, max_tier: int) -> tuple[str, ...]:
 def _pick_pair(level: int, rng: random.Random, exclude: set[str]) -> tuple[str, str, int]:
     """(start, target, par). Prefers a fresh pair at exactly the level's path length."""
     length, path_length, max_tier = LEVELS[level]
-    graph, pool = full_graph(length), _pool(length, max_tier)
+    graph, pool = common_graph(length, max_tier), _pool(length, max_tier)
     reuse: tuple[str, str, int] | None = None  # an exact pair that is excluded
     # Fallback: fresh pairs first, then distance closest to path_length, then the shorter one;
     # strict "<" keeps the earliest seen on a full tie.
@@ -95,14 +119,14 @@ def _pick_pair(level: int, rng: random.Random, exclude: set[str]) -> tuple[str, 
         start = rng.choice(pool)
         dist = bfs_distances(graph, start)
         exact = [t for t in pool if dist.get(t) == path_length]
-        fresh = [t for t in exact if f"{start}-{t}" not in exclude]
+        fresh = [t for t in exact if _key(start, t) not in exclude]
         if fresh:
             return start, rng.choice(fresh), path_length
         if exact and reuse is None:
             reuse = start, rng.choice(exact), path_length
         for t in pool:
             if dist.get(t, 0) >= 1:
-                key = (f"{start}-{t}" in exclude, abs(dist[t] - path_length), dist[t])
+                key = (_key(start, t) in exclude, abs(dist[t] - path_length), dist[t])
                 if closest is None or key < closest[0]:
                     closest = key, start, t
     if reuse:
@@ -122,11 +146,13 @@ class WordLadder:
         if level not in LEVELS:
             raise ValueError(f"level must be 1..10, got {level}")
         start, target, par = _pick_pair(level, rng, exclude)
-        path = shortest_path(full_graph(len(start)), start, target, _rank)
+        length, _, max_tier = LEVELS[level]
+        graph = common_graph(length, max_tier)
         return Generated(
-            public={"start": start, "target": target, "length": len(start), "par": par},
-            solution={"path": path},
-            answer_key=f"{start}-{target}",
+            public={"start": start, "target": target, "length": length, "par": par},
+            solution={"path": shortest_path(graph, start, target, _rank),
+                      "shortest_count": count_shortest_paths(graph, start, target)},
+            answer_key=_key(start, target),
         )
 
     def initial_progress(self, public: dict) -> dict:
@@ -167,6 +193,8 @@ class WordLadder:
     def _check_word(self, public: dict, path: list[str], word: str) -> str | None:
         if path[-1] == public["target"]:
             return "Game over"
+        if len(path) >= MAX_PATH:
+            return "Too many steps"
         if not word.isascii() or not word.isalpha():
             return "Letters only"
         if len(word) != public["length"]:
@@ -174,11 +202,11 @@ class WordLadder:
         if not is_allowed(word):
             return "Not in word list"
         if sum(a != b for a, b in zip(word, path[-1])) != 1:
-            return "You can only change one letter at a time"
+            return "Not one letter different"
         return None
 
     def solve_stats(self, public: dict, progress: dict) -> dict:
         return {"steps": len(progress["path"]) - 1, "par": public["par"]}
 
     def reveal(self, solution: dict) -> dict:
-        return {"path": solution["path"]}
+        return {"path": solution["path"], "shortest_count": solution["shortest_count"]}
