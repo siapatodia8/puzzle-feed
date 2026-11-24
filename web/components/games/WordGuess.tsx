@@ -18,17 +18,9 @@ function guessesOf(progress: Record<string, unknown>): Guess[] {
  * Word guess screen: type a word (keyboard or keypad), Enter to guess. The server scores every guess;
  * the keypad only shows those marks and blocks letters they rule out.
  */
-export default function WordGuess({
-  card,
-  active,
-  ended,
-  onMove,
-  onFirstInput,
-}: GameProps) {
+export default function WordGuess({ card, active, ended, onMove, onFirstInput }: GameProps) {
   const { length, max_guesses } = card.puzzle as Puzzle;
-  const [guesses, setGuesses] = useState<Guess[]>(() =>
-    guessesOf(card.progress),
-  );
+  const [guesses, setGuesses] = useState<Guess[]>(() => guessesOf(card.progress));
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Guesses already scored when the card mounted don't animate; only new ones pop in.
@@ -42,9 +34,7 @@ export default function WordGuess({
 
   const playing = active && !over;
   const states = useMemo(() => keyStates(guesses), [guesses]);
-  const [shake, setShake] = useState<{ letter: string; n: number } | null>(
-    null,
-  );
+  const [shake, setShake] = useState<{ letter: string; n: number } | null>(null);
 
   const setTypedBoth = (next: string) => {
     typedRef.current = next;
@@ -137,23 +127,14 @@ export default function WordGuess({
                         key={c}
                         look={mark}
                         letter={guess.word[c]}
-                        className={
-                          fresh ? "motion-safe:animate-pop" : undefined
-                        }
-                        style={
-                          fresh ? { animationDelay: `${c * 60}ms` } : undefined
-                        }
+                        className={fresh ? "motion-safe:animate-pop" : undefined}
+                        style={fresh ? { animationDelay: `${c * 60}ms` } : undefined}
                       />
                     );
                   }
                   const letter = current ? typed[c] : undefined;
                   return letter ? (
-                    <Tile
-                      role="gridcell"
-                      key={c}
-                      look="typed"
-                      letter={letter}
-                    />
+                    <Tile role="gridcell" key={c} look="typed" letter={letter} />
                   ) : (
                     <Tile role="gridcell" key={c} look="empty" />
                   );
@@ -164,10 +145,7 @@ export default function WordGuess({
         </div>
       </div>
       {!over && (
-        <div
-          data-part="controls"
-          className="flex w-full shrink-0 flex-col items-center gap-3"
-        >
+        <div data-part="controls" className="flex w-full shrink-0 flex-col items-center gap-3">
           <StatusLine error={error}>Type a word, press Enter</StatusLine>
           <Keypad states={states} onKey={onKeypad} shake={shake} />
         </div>
@@ -183,9 +161,7 @@ export const wordGuessResult = {
     return n === 1 ? "1 guess" : `${n} guesses`;
   },
   reveal(reveal: Record<string, unknown>) {
-    return typeof reveal.answer === "string"
-      ? { label: "The word was", value: reveal.answer }
-      : null;
+    return typeof reveal.answer === "string" ? { label: "The word was", value: reveal.answer } : null;
   },
   failedLabel: "Out of guesses",
 };

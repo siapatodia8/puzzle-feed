@@ -287,7 +287,7 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
                 )}
               </div>
             </header>
-            <div className="flex min-h-0 flex-1 flex-col">
+            <div data-part="screen" className="flex min-h-0 flex-1 flex-col">
               <Screen
                 card={view}
                 active={active && !howTo}

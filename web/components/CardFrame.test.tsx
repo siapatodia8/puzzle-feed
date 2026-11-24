@@ -581,7 +581,7 @@ test("keeps the card 600px tall while playing and after it ends", async () => {
     expect(wrapper()).toHaveClass("w-[380px]", "h-[600px]");
     const article = screen.getByRole("article", { name: "Word guess" });
     expect(article).toHaveClass("h-full", "flex-col");
-    expect(article.querySelector('[data-part="board"]')!.parentElement!.parentElement).toHaveClass("min-h-0", "flex-1");
+    expect(article.querySelector('[data-part="screen"]')).toHaveClass("min-h-0", "flex-1");
   };
   check();
   await userEvent.click(screen.getByRole("button", { name: "Give up" }));
