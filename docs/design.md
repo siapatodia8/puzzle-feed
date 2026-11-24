@@ -60,6 +60,10 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
   `key-gone`/`key-gone-text`, aria-disabled. Enter: ink fill, white text. Replaced by the result panel.
   Keys are not tab stops (`tabIndex=-1`); names carry the state ("L, right spot", "S, in the word",
   "A, ruled out", "Q").
+- Card size: every card is 380 by 600 (`CARD_SIZE`, lib/games.ts), playing or over, so nothing jumps. The
+  header sits on top and the result panel (when over) at the bottom; the game screen fills the space between.
+  A screen is a full-height column: `data-part="board"` (fills the space, centers the grid or ladder) and,
+  while playing, `data-part="controls"` (status line, keypad or buttons, pinned to the bottom).
 - Icons: lucide-react only.
 
 ### Shared components
@@ -75,7 +79,7 @@ See them all at /kit (dev only).
 ## Screen states
 1. **Playing.** Sticker card, header "Word guess" (800, 18px); on the right the flame and streak number
    (only when streak > 0), then the `info-button` with lucide `Info` (aria-label "How to play"). Grid = max_guesses rows by length tiles: past guesses colored by mark, the
-   current row shows typed letters (white, 2.5px ink border), empty slots dashed. Under the grid:
+   current row shows typed letters (white, 2.5px ink border), empty slots dashed. In the controls under the grid:
    "Type a word, press Enter" (muted, 13px) or the server's error verbatim in `error`, then the keypad.
 2. **Solved.** Grid read-only. Below a 2px ink divider, centered chips: "Solved" (check), time m:ss
    (clock), "N guesses" (list), and "Level up" (arrow-up, `hit` fill) only if level_after > level_before.

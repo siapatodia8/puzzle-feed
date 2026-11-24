@@ -573,3 +573,18 @@ test("Word ladder has How to play with its rules, key and COLD to WARM example",
     expect(screen.getByText(text)).toBeInTheDocument();
   }
 });
+
+test("keeps the card 600px tall while playing and after it ends", async () => {
+  renderCard();
+  const wrapper = () => screen.getByRole("article", { name: "Word guess" }).parentElement!.parentElement!;
+  const check = () => {
+    expect(wrapper()).toHaveClass("w-[380px]", "h-[600px]");
+    const article = screen.getByRole("article", { name: "Word guess" });
+    expect(article).toHaveClass("h-full", "flex-col");
+    expect(article.querySelector('[data-part="board"]')!.parentElement!.parentElement).toHaveClass("min-h-0", "flex-1");
+  };
+  check();
+  await userEvent.click(screen.getByRole("button", { name: "Give up" }));
+  await screen.findByText("Gave up");
+  check();
+});
