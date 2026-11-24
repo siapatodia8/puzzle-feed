@@ -12,10 +12,11 @@ import {
   Heart,
   Info,
   List,
+  Target,
 } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { GAME_RESULTS, GAME_SCREENS } from "@/components/games";
+import { GAME_RESULTS, GAME_SCREENS, type GameResult } from "@/components/games";
 import HowToCard from "@/components/HowToCard";
 import { Chip, PillButton, RoundButton } from "@/components/ui";
 import { clearPendingLeave, setPendingLeave } from "@/lib/activeCard";
@@ -301,6 +302,8 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
                 tally={copy.tally(progress)}
                 revealed={endReveal ? copy.reveal(endReveal) : null}
                 failedLabel={copy.failedLabel}
+                badge={result === "solved" ? (copy.badge?.(view.puzzle, progress) ?? null) : null}
+                section={endReveal && copy.Section ? { Section: copy.Section, reveal: endReveal, progress } : null}
                 onReveal={outcome.end && !endReveal ? reveal : undefined}
                 revealFailed={revealFailed}
                 onRetry={failedBody ? () => void send(failedBody) : undefined}
@@ -335,6 +338,13 @@ type ResultPanelProps = {
   tally: string;
   revealed: { label: string; value: string } | null;
   failedLabel: string;
+  badge: { text: string; tone: "plain" | "hit" } | null;
+  /** The game's own result block, when it has one and reveal data is available. */
+  section: {
+    Section: NonNullable<GameResult["Section"]>;
+    reveal: Record<string, unknown>;
+    progress: Record<string, unknown>;
+  } | null;
   /** Set for a moved-on card whose answer hasn't been asked for yet. */
   onReveal?: () => void;
   revealFailed: boolean;
@@ -348,7 +358,7 @@ function stopLabelFor(outcome: Outcome, failed: boolean, failedLabel: string): s
 }
 
 function ResultPanel(props: ResultPanelProps) {
-  const { outcome, solved, failed, tally, revealed, failedLabel, onReveal, revealFailed, onRetry } = props;
+  const { outcome, solved, failed, tally, revealed, failedLabel, badge, section, onReveal, revealFailed, onRetry } = props;
   const { end } = outcome;
   const before = end?.level_before ?? null;
   const after = end?.level_after ?? null;
@@ -366,6 +376,11 @@ function ResultPanel(props: ResultPanelProps) {
         {solved ? <Chip icon={Check}>Solved</Chip> : <Chip icon={Flag}>{stopLabel}</Chip>}
         <Chip icon={Clock}>{formatTime(outcome.elapsed_ms)}</Chip>
         {solved && tally && <Chip icon={List}>{tally}</Chip>}
+        {solved && badge && (
+          <Chip icon={Target} tone={badge.tone}>
+            {badge.text}
+          </Chip>
+        )}
         {before !== null && after !== null && after > before && (
           <Chip icon={ArrowUp} tone="hit">
             Level up
@@ -373,6 +388,7 @@ function ResultPanel(props: ResultPanelProps) {
         )}
         {before !== null && after !== null && after < before && <Chip icon={ArrowDown}>Level down</Chip>}
       </div>
+      {section && <section.Section reveal={section.reveal} progress={section.progress} solved={solved} />}
       {!solved && onReveal && (
         <button
           type="button"

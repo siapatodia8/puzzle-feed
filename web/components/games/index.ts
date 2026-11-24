@@ -19,6 +19,20 @@ export type GameResult = {
   reveal: (reveal: Record<string, unknown>) => { label: string; value: string } | null;
   /** Chip text when the player ran out of tries. */
   failedLabel: string;
+  /** An extra chip after the tally when solved (icon Target), e.g. "Par!". */
+  badge?: (
+    puzzle: Record<string, unknown>,
+    progress: Record<string, unknown>,
+  ) => { text: string; tone: "plain" | "hit" } | null;
+  /**
+   * The game's own block under the chips, shown whenever reveal data is available (solved, failed, gave up,
+   * or after Reveal answer). A game with a Section returns null from `reveal`, so no "The word was" block.
+   */
+  Section?: ComponentType<{
+    reveal: Record<string, unknown>;
+    progress: Record<string, unknown>;
+    solved: boolean;
+  }>;
 };
 
 const genericResult: GameResult = {
