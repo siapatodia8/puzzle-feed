@@ -15,12 +15,8 @@ export function cardsToFetch(activeIndex: number, total: number): number {
   return Math.max(0, CARDS_AHEAD - ahead);
 }
 
-/** The /pass body for leaving a card, or null if it already ended. */
-export function passBody(
-  card: Pick<CardView, "ended" | "started">,
-  elapsedMs: number,
-): Omit<PassIn, "local_date"> | null {
-  if (card.ended) return null;
+/** The /pass body for leaving a card: whether it was started, and the time played. */
+export function passBody(card: Pick<CardView, "started">, elapsedMs: number): Omit<PassIn, "local_date"> {
   return { started: card.started, elapsed_ms: elapsedMs };
 }
 

@@ -120,10 +120,8 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
   /** Pass a seen, unfinished card once (fire and forget); the card stays open. Never-seen cards send nothing. */
   const leave = () => {
     if (endSent.current || passSent.current || !seen()) return;
-    const body = passBody({ ended: false, started: started.current }, playedMs());
-    if (!body) return;
     passSent.current = true;
-    passCard(id, body).catch(() => {});
+    passCard(id, passBody({ started: started.current }, playedMs())).catch(() => {});
   };
   const leaveRef = useRef(leave);
   useEffect(() => {

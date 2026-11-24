@@ -22,7 +22,7 @@ function scrollBehavior(): ScrollBehavior {
 
 /**
  * The For you feed: a scroll-snapped column of cards, one per screen. An IntersectionObserver picks the
- * active card; each CardFrame ends its own card (a left card once the feed is LEAVE_DISTANCE past it).
+ * active card; each CardFrame ends its own card and passes a left one (once the feed is LEAVE_DISTANCE past it).
  * Arrow keys, the nav arrows and one wheel or trackpad gesture each move exactly one card, counted from
  * where the feed is heading (`target`), so quick repeats move one card each.
  */

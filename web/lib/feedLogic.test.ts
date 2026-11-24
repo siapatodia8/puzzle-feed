@@ -22,12 +22,9 @@ describe("cardsToFetch", () => {
 });
 
 describe("passBody", () => {
-  test("is null for an ended card", () => {
-    expect(passBody(makeView({ ended: true }), 5000)).toBeNull();
-  });
-
   test("is the started flag and the time played", () => {
-    expect(passBody({ ended: false, started: true }, 5000)).toEqual({ started: true, elapsed_ms: 5000 });
+    expect(passBody(makeView({ started: true }), 5000)).toEqual({ started: true, elapsed_ms: 5000 });
+    expect(passBody(makeView({ started: false }), 0)).toEqual({ started: false, elapsed_ms: 0 });
   });
 });
 

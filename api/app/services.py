@@ -132,8 +132,11 @@ def pass_card(session: Session, card_id: int, body: PassIn) -> None:
     card = _card(session, card_id)
     if card.ended or card.result is not None:
         return
-    claimed = session.execute(update(Card).where(Card.id == card_id, Card.passed.is_(False), Card.ended.is_(False), Card.result.is_(None))
-        .values(passed=True))
+    claimed = session.execute(
+        update(Card)
+        .where(Card.id == card_id, Card.passed.is_(False), Card.ended.is_(False), Card.result.is_(None))
+        .values(passed=True)
+    )
     if claimed.rowcount == 0:  # already passed, or it ended / was solved since we read it
         session.rollback()
         return
