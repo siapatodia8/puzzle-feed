@@ -560,7 +560,7 @@ test("Word ladder has How to play with its rules, key and COLD to WARM example",
   await userEvent.click(screen.getByRole("button", { name: "How to play" }));
   for (const text of [
     "Change one letter at a time to turn the top word into the bottom one. Every step must be a real word. Try to match par, the fewest steps.",
-    "The letter you changed",
+    "A letter you changed that is in the target",
     "The word you're heading for",
     "One undo per game",
     "Example: COLD to WARM, par 4",

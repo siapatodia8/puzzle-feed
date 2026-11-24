@@ -100,7 +100,7 @@ See them all at /kit (dev only).
    word is MOST" with rows SAND, MOPS, MOST and muted 12px captions; a black pill "Got it". Closes on
    Got it, × or Escape (Escape only on the active card). Rules and body per game: `GAME_INFO` (web/CLAUDE.md).
 7. **Word ladder** (mint `wl` card). Playing: chips "Par N" (flag-triangle-right) and "Step N" (footprints); the
-   ladder: start word (`miss` look, like any placed word; only the typing row gets the bold ink border), each step with the letter that changed in `present` and the rest
+   ladder: start word (`miss` look, like any placed word; only the typing row gets the bold ink border), each step with the letter that changed in `present` only if the target contains it, and the rest
    `miss`, the typing row (typed / dashed empty; `error` look after a rejected word), a dashed connector, then the
    target in `hit`. The ladder is compact and packed at the top of the board: chips, start, steps, typing row, a short dashed connector, target. Each new step pushes the target down one row; the spare space sits below the target, above the controls. Only once the ladder reaches the board's full height (target just above the controls) do the steps scroll, with the newest step kept in view, up to the step cap. Inner scrolling uses `ScrollBox`, which takes the wheel only while it can scroll and hands it to the feed at its edges. Under it: the status line and
    the undo "life" pill (`LifePill`: filled pink heart "1 undo left", then outline "No undos left"), then the

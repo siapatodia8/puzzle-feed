@@ -79,6 +79,19 @@ test("the changed letter of a step is present, the rest miss", () => {
   expect(looks(rows()[1])).toEqual(["miss", "miss", "present", "miss"]);
 });
 
+test("a changed letter is pink only when it is in the target word", () => {
+  const card = makeLadderView({
+    puzzle: { start: "fly", target: "thy", length: 3, par: 2 },
+    progress: { path: ["fly", "fry", "try"], undo_used: false },
+  });
+  setup({ card });
+  const r = rows();
+  // FLY -> FRY: R is not in THY, so nothing turns pink.
+  expect(looks(r[1])).toEqual(["miss", "miss", "miss"]);
+  // FRY -> TRY: T is in THY, so only the T turns pink (Y was not changed).
+  expect(looks(r[2])).toEqual(["present", "miss", "miss"]);
+});
+
 test("typed letters show as typed and the rest as empty slots", async () => {
   setup();
   await userEvent.keyboard("co");

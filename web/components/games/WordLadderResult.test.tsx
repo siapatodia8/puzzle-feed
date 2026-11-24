@@ -112,3 +112,13 @@ test("a long from-last ladder sits in its own ScrollBox, starting at the top", (
   expect(box.scrollTop).toBe(0);
   spy.mockRestore();
 });
+
+test("the mini ladder marks a changed letter pink only when the target contains it", () => {
+  const reveal = { path: ["fly", "thy"], shortest_count: 1, from_last: { word: "fly", path: ["fly", "fry", "try", "thy"] } };
+  render(<Section reveal={reveal} progress={{ path: ["fly"] }} solved={false} />);
+  const rows = screen.getAllByRole("listitem");
+  const byWord = (w: string) => rows.find((r) => r.getAttribute("aria-label") === w)!;
+  expect(looks(byWord("FRY"))).toEqual(["miss", "miss", "miss"]);
+  expect(looks(byWord("TRY"))).toEqual(["present", "miss", "miss"]);
+  expect(looks(byWord("THY"))).toEqual(["hit", "hit", "hit"]);
+});
