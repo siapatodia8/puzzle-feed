@@ -55,6 +55,13 @@ const REVERSE_MIN = 4;
  */
 const RISE_RUN = 3;
 const RISE_MARGIN = 3;
+/** A gentle fresh swipe only counts from a near-stop: the tail's slowest event at most this (px). */
+const RISE_FLOOR_MAX = 8;
+/**
+ * A finger still on the trackpad speeds up and slows down; momentum slows steadily. Neither fresh-swipe rule
+ * applies until the gesture has slowed (no event faster than the one before) this many events in a row.
+ */
+const CALM_EVENTS = 5;
 
 /**
  * One wheel gesture's state. `locked`: this gesture already moved a card, so its momentum is ignored.
@@ -62,6 +69,7 @@ const RISE_MARGIN = 3;
  * `jumpFrom`: the tail level before a possible fresh swipe, waiting for a second event to confirm it.
  * `flipped`: the last event was a tiny opposite-sign one (ignored once).
  * `floor`: the slowest |dy| seen in the momentum tail; `rise`: how many events in a row have sped up above it.
+ * `calm`: events in a row that did not speed up since the move (once CALM_EVENTS, it stays: the tail has begun).
  */
 export type WheelState = {
   readonly acc: number;
@@ -74,6 +82,7 @@ export type WheelState = {
   readonly flipped: boolean;
   readonly floor: number | null;
   readonly rise: number;
+  readonly calm: number;
 };
 
 export const WHEEL_IDLE: WheelState = {
@@ -87,6 +96,7 @@ export const WHEEL_IDLE: WheelState = {
   flipped: false,
   floor: null,
   rise: 0,
+  calm: 0,
 };
 
 /** `size` clearly above a tail at `level`. */
@@ -99,8 +109,9 @@ function jumpsFrom(level: number, size: number): boolean {
  * One gesture moves one card, and its momentum can't move more. A gesture ends:
  * - on a change of direction (momentum never reverses), unless it is a single tiny opposite event;
  * - on a fresh swipe: two events in a row jump clearly above the decaying tail (one jump alone is a
- *   coalesced momentum frame), or, for a gentle swipe, RISE_RUN events in a row each speed up above
- *   the tail's slowest event (momentum never speeds up three times running);
+ *   coalesced momentum frame), or, for a gentle swipe, RISE_RUN events in a row each speed up from a
+ *   near-stop (momentum never speeds up three times running). Both apply only once the gesture has slowed
+ *   steadily for CALM_EVENTS events, so a long swipe's own speed changes never count as a second swipe;
  * - after WHEEL_QUIET_MS without events.
  */
 export function wheelGesture(s: WheelState, dy: number, at: number): { state: WheelState; move: -1 | 0 | 1 } {
@@ -110,21 +121,26 @@ export function wheelGesture(s: WheelState, dy: number, at: number): { state: Wh
 
   if (st.locked && sign !== 0) {
     let release = false;
+    const tailBegun = st.calm >= CALM_EVENTS;
+    const calm = tailBegun || size <= st.prev ? st.calm + 1 : 0;
     if (sign !== st.dir) {
       if (size < REVERSE_MIN && !st.flipped) {
         // Jitter: ignore it, and keep the tail level so it can't look like a jump either.
         return { state: { ...st, flipped: true, lastAt: at }, move: 0 };
       }
       release = true;
+    } else if (!tailBegun) {
+      // The finger may still be on the trackpad: its speed-ups are not a new swipe.
     } else if (st.jumpFrom !== null && jumpsFrom(st.jumpFrom, size)) {
       release = true;
     } else if (st.prev < st.peak * TAIL_SHARE) {
       const floor = Math.min(st.floor ?? st.prev, st.prev);
-      const rise = size > st.prev && size >= floor + RISE_MARGIN ? st.rise + 1 : 0;
+      const speedingUp = floor <= RISE_FLOOR_MAX && size > st.prev && size >= floor + RISE_MARGIN;
+      const rise = speedingUp ? st.rise + 1 : 0;
       if (rise >= RISE_RUN) {
         release = true;
       } else if (st.jumpFrom === null && jumpsFrom(st.prev, size)) {
-        const state = { ...st, jumpFrom: st.prev, peak: Math.max(st.peak, size), prev: size, flipped: false, floor, rise, lastAt: at };
+        const state = { ...st, jumpFrom: st.prev, peak: Math.max(st.peak, size), prev: size, flipped: false, floor, rise, calm, lastAt: at };
         return { state, move: 0 };
       } else {
         st = { ...st, floor, rise };
@@ -132,7 +148,7 @@ export function wheelGesture(s: WheelState, dy: number, at: number): { state: Wh
     } else if (st.rise !== 0) {
       st = { ...st, rise: 0 };
     }
-    st = release ? WHEEL_IDLE : st;
+    st = release ? WHEEL_IDLE : { ...st, calm };
   }
 
   if (st.locked || sign === 0) {
