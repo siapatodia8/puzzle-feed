@@ -61,6 +61,7 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
       }
     } catch {
       setError("Couldn't reach the puzzle server");
+      setErrorFromWord(false);
     } finally {
       busy.current = false;
     }
@@ -124,46 +125,48 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
   const slots = Array.from({ length }, (_, i) => i);
 
   return (
-    <div className="flex flex-col items-center gap-3">
-      {!over && (
-        <div className="flex gap-2">
-          <Chip icon={FlagTriangleRight}>Par {par}</Chip>
-          <Chip icon={Footprints}>Step {path.length - 1}</Chip>
-        </div>
-      )}
-      <div role="list" aria-label="Ladder" className="flex flex-col items-center gap-1.5">
-        <LadderRow word={path[0] ?? start} kind="start" />
-        <ScrollBox testId="ladder-steps" bottomKey={path.length} className="flex max-h-[194px] flex-col gap-1.5">
-          {middle.map((word, i) => (
-            <LadderRow key={i} word={word} kind={kinds[i + 1]} prev={path[i]} />
-          ))}
-          {!over && (
-            <div role="listitem" aria-label="Your word" className="flex gap-1.5">
-              {slots.map((i) =>
-                typed[i] ? (
-                  <Tile key={i} look={error && errorFromWord ? "error" : "typed"} letter={typed[i]} />
-                ) : (
-                  <Tile key={i} look="empty" />
-                ),
-              )}
-            </div>
-          )}
-        </ScrollBox>
-        {!solved && (
-          <>
-            <div aria-hidden className="h-3.5 border-l-2 border-dashed border-empty-line" />
-            <LadderRow word={target} kind="hit" />
-          </>
+    <div className="flex h-full flex-col items-center gap-3">
+      <div data-part="board" className="flex min-h-0 w-full flex-1 flex-col items-center gap-3">
+        {!over && (
+          <div className="flex gap-2">
+            <Chip icon={FlagTriangleRight}>Par {par}</Chip>
+            <Chip icon={Footprints}>Step {path.length - 1}</Chip>
+          </div>
         )}
+        <div role="list" aria-label="Ladder" className="flex min-h-0 flex-1 flex-col items-center gap-1.5">
+          <LadderRow word={path[0] ?? start} kind="start" />
+          <ScrollBox testId="ladder-steps" bottomKey={path.length} className="flex min-h-0 flex-1 flex-col gap-1.5">
+            {middle.map((word, i) => (
+              <LadderRow key={i} word={word} kind={kinds[i + 1]} prev={path[i]} />
+            ))}
+            {!over && (
+              <div role="listitem" aria-label="Your word" className="flex gap-1.5">
+                {slots.map((i) =>
+                  typed[i] ? (
+                    <Tile key={i} look={error && errorFromWord ? "error" : "typed"} letter={typed[i]} />
+                  ) : (
+                    <Tile key={i} look="empty" />
+                  ),
+                )}
+              </div>
+            )}
+          </ScrollBox>
+          {!solved && (
+            <>
+              <div aria-hidden className="h-3.5 shrink-0 border-l-2 border-dashed border-empty-line" />
+              <LadderRow word={target} kind="hit" />
+            </>
+          )}
+        </div>
       </div>
       {!over && (
-        <>
+        <div data-part="controls" className="flex w-full shrink-0 flex-col items-center gap-3">
           <div className="flex items-center gap-3">
             <StatusLine error={error}>Type a word, press Enter</StatusLine>
             <LifePill left={undoUsed ? 0 : 1} disabled={path.length === 1} onUse={undo} />
           </div>
           <Keypad onKey={onKeypad} />
-        </>
+        </div>
       )}
     </div>
   );

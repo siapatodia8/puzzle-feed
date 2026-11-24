@@ -102,7 +102,7 @@ See them all at /kit (dev only).
 7. **Word ladder** (mint `wl` card). Playing: chips "Par N" (flag-triangle-right) and "Step N" (footprints); the
    ladder: start word (`miss` look, like any placed word; only the typing row gets the bold ink border), each step with the letter that changed in `present` and the rest
    `miss`, the typing row (typed / dashed empty; `error` look after a rejected word), a dashed connector, then the
-   target in `hit`. The steps scroll once the ladder is tall; start and target stay. Under it: the status line and
+   target in `hit`. The ladder fills the card's board: start on top, target at the bottom, and the steps between take the rest of the height and scroll once they overflow. Under it: the status line and
    the undo "life" pill (`LifePill`: filled pink heart "1 undo left", then outline "No undos left"), then the
    keypad without marks. Solved: the last row turns `hit`; chips add "N steps" and a par chip ("Par!" or
    "N under par" in `hit`, "+N" white); then "The shortest was N steps, and there were K ways." Gave up / moved on

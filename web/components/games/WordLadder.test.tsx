@@ -223,3 +223,38 @@ test("a network failure shows in the status line but doesn't turn the typed lett
   expect(await screen.findByText("Couldn't reach the puzzle server")).toBeInTheDocument();
   expect(looks(screen.getByRole("listitem", { name: "Your word" }))).toEqual(["typed", "typed", "typed", "typed"]);
 });
+
+test("fills the board: chips and start on top, target at the bottom, steps flex between", () => {
+  const { container } = setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  const board = container.querySelector('[data-part="board"]') as HTMLElement;
+  const controls = container.querySelector('[data-part="controls"]') as HTMLElement;
+  const steps = screen.getByTestId("ladder-steps");
+  expect(steps).toHaveClass("flex-1", "min-h-0");
+  expect(steps.className).not.toContain("max-h-[194px]");
+  expect(board).toContainElement(ladder());
+  expect(board).toContainElement(screen.getByText("Par 4"));
+  expect(controls).toContainElement(screen.getByText("Type a word, press Enter"));
+  expect(controls).toContainElement(screen.getByRole("button", { name: /undo/ }));
+  expect(controls).toContainElement(screen.getByRole("button", { name: "Enter" }));
+});
+
+test("no controls once solved", () => {
+  const { container } = setup({
+    card: makeLadderView({ result: "solved", ended: true, progress: { path: ["cold", "cord", "card", "ward", "warm"], undo_used: false } }),
+    ended: true,
+  });
+  expect(container.querySelector('[data-part="board"]')).not.toBeNull();
+  expect(container.querySelector('[data-part="controls"]')).toBeNull();
+});
+
+test("clears the error look when a later send fails on the network", async () => {
+  onMove.mockResolvedValueOnce({ ...ok(["cold"]), error: "Not in word list" });
+  onMove.mockRejectedValueOnce(new Error("down"));
+  setup();
+  await userEvent.keyboard("cxrd{Enter}");
+  expect(await screen.findByText("Not in word list")).toBeInTheDocument();
+  expect(looks(screen.getByRole("listitem", { name: "Your word" }))).toEqual(["error", "error", "error", "error"]);
+  await userEvent.keyboard("{Enter}");
+  expect(await screen.findByText("Couldn't reach the puzzle server")).toBeInTheDocument();
+  expect(looks(screen.getByRole("listitem", { name: "Your word" }))).toEqual(["typed", "typed", "typed", "typed"]);
+});

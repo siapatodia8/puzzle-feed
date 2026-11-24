@@ -4,11 +4,16 @@ import { ArrowDown, ArrowUp, Check, Clock, Flag, Heart, Info, List, Target, Thum
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { GAME_SCREENS } from "@/components/games";
+import HowToCard from "@/components/HowToCard";
 import Keypad, { type KeyState } from "@/components/games/Keypad";
 import WordLadder from "@/components/games/WordLadder";
 import { WordLadderResult } from "@/components/games/WordLadderResult";
 import ScrollBox from "@/components/ScrollBox";
 import { Tile, type TileLook } from "@/components/tiles";
+import { GAME_INFO } from "@/lib/gameInfo";
+import { CARD_SIZE, GAME_THEME } from "@/lib/games";
+import type { CardView, GameId } from "@/lib/types";
 import { Chip, LifePill, MessageCard, PillButton, RoundButton, StatusLine } from "@/components/ui";
 
 const NOOP = () => {};
@@ -73,6 +78,22 @@ const LADDER_CARD = {
   result: null,
   ended: false,
 } as const;
+
+const CARD_VIEWS: Record<GameId, CardView> = {
+  word_guess: {
+    card_id: 2,
+    game: "word_guess",
+    level: 1,
+    streak: 0,
+    puzzle: { length: 5, max_guesses: 6 },
+    progress: { guesses: [] },
+    result: null,
+    ended: false,
+    started: false,
+  },
+  word_ladder: { ...LADDER_CARD, started: false, progress: { path: ["cold", "cord", "card"], undo_used: false } },
+  mini_sudoku: { ...LADDER_CARD, card_id: 3, game: "mini_sudoku", puzzle: {}, progress: {}, started: false },
+};
 
 const FULL_PATH = ["cold", "cord", "card", "ward", "warm"];
 
@@ -180,6 +201,37 @@ export default function KitPage() {
             <WordLadderResult reveal={reveal} progress={{}} solved={solved} />
           </div>
         ))}
+      </Section>
+
+      <Section title="Fixed-size cards">
+        {(["word_guess", "word_ladder", "mini_sudoku"] as const).flatMap((game) => {
+          const { name, pastel } = GAME_THEME[game];
+          const Screen = GAME_SCREENS[game];
+          const view = CARD_VIEWS[game];
+          const frame = (state: string, over: boolean) => (
+            <div key={`${game}-${state}`} className={`${CARD_SIZE} sticker ${pastel} flex flex-col gap-4 p-4`}>
+              <h3 className="px-1 text-lg font-extrabold">
+                {name} <span className="text-xs font-normal text-muted">{state}</span>
+              </h3>
+              <div className="flex min-h-0 flex-1 flex-col">
+                <Screen card={view} active={!over} ended={over} onMove={FAKE_MOVE} onFirstInput={NOOP} />
+              </div>
+            </div>
+          );
+          const info = GAME_INFO[game];
+          return [
+            frame("playing", false),
+            frame("ended", true),
+            ...(info
+              ? [
+                  // Turned half way round so the card's own back-face flip shows it the right way up.
+                  <div key={`${game}-howto`} className={`${CARD_SIZE} relative rotate-y-180 transform-3d`}>
+                    <HowToCard info={info} pastel={pastel} open onClose={NOOP} closeRef={null} />
+                  </div>,
+                ]
+              : []),
+          ];
+        })}
       </Section>
 
       <Section title="ScrollBox">

@@ -56,3 +56,9 @@ test("a box that doesn't overflow always passes through", () => {
   wheel(box, 40);
   expect(parent).toHaveBeenCalledTimes(1);
 });
+
+test("lets the feed have the wheel at the bottom even with a fractional scrollTop", () => {
+  const { box, parent } = setup(199.5);
+  wheel(box, 10);
+  expect(parent).toHaveBeenCalledTimes(1);
+});

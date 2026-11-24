@@ -26,7 +26,7 @@ export default function ScrollBox({
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       const canUp = el.scrollTop > 0;
-      const canDown = el.scrollTop + el.clientHeight < el.scrollHeight;
+      const canDown = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
       if ((e.deltaY < 0 && canUp) || (e.deltaY > 0 && canDown)) e.stopPropagation();
     };
     // Native and non-passive, so it runs before the feed's root listener (React's onWheel would not).
