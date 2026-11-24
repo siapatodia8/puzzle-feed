@@ -92,7 +92,17 @@ const CARD_VIEWS: Record<GameId, CardView> = {
     started: false,
   },
   word_ladder: { ...LADDER_CARD, started: false, progress: { path: ["cold", "cord", "card"], undo_used: false } },
-  mini_sudoku: { ...LADDER_CARD, card_id: 3, game: "mini_sudoku", puzzle: {}, progress: {}, started: false },
+  mini_sudoku: {
+    card_id: 3,
+    game: "mini_sudoku",
+    level: 1,
+    streak: 0,
+    puzzle: {},
+    progress: {},
+    result: null,
+    ended: false,
+    started: false,
+  },
 };
 
 const FULL_PATH = ["cold", "cord", "card", "ward", "warm"];

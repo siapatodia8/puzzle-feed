@@ -110,7 +110,7 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput }:
 
   return (
     <div className="flex h-full flex-col items-center gap-3">
-      <div data-part="board" className="flex min-h-0 flex-1 items-center">
+      <div data-part="board" className="flex min-h-0 flex-1 items-[safe_center] overflow-y-auto">
         <div role="grid" aria-label="Guesses" className="flex flex-col gap-1.5">
           {rows.map((r) => {
             const guess = guesses[r];

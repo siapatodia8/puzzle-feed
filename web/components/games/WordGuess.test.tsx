@@ -188,3 +188,10 @@ test("splits into a board and controls", () => {
   expect(solved.container.querySelector('[data-part="controls"]')).toBeNull();
   expect(solved.container.querySelector('[data-part="board"]')).not.toBeNull();
 });
+
+test("the board centres safely and scrolls as a last resort", () => {
+  const { container } = render(
+    <WordGuess card={makeView()} active ended={false} onMove={vi.fn()} onFirstInput={vi.fn()} />,
+  );
+  expect(container.querySelector('[data-part="board"]')).toHaveClass("items-[safe_center]", "overflow-y-auto");
+});

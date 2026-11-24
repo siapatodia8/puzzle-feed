@@ -6,7 +6,8 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
  * An inner scroll area that wheel-scrolls inside the feed. The feed cancels every vertical wheel event
  * (one gesture = one card), so while this box can still scroll in the wheel's direction it stops the event
  * before the feed sees it; at an edge the event passes on and the feed moves cards as before.
- * `bottomKey`: when it changes (and on mount) the box scrolls to its end; omit it to stay at the top.
+ * `bottomKey`: with it the box pins to its end on mount and whenever the key changes, and stays pinned through
+ * resizes while it is at the bottom; omit it to stay at the top.
  */
 export default function ScrollBox({
   className = "",
