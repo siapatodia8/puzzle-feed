@@ -1,11 +1,12 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import CardFrame from "@/components/CardFrame";
+import { GAME_RESULTS } from "@/components/games";
 import * as api from "@/lib/api";
 import { flushLeave, resetLeaves } from "@/lib/activeCard";
-import { makeView } from "@/test/fixtures/cards";
+import { makeLadderView, makeView } from "@/test/fixtures/cards";
 import type { CardView, EndOut } from "@/lib/types";
 
 vi.mock("@/lib/api", () => ({
@@ -484,4 +485,91 @@ test("a failed Like rolls back, and so does Less's switch", async () => {
   await act(async () => {});
   expect(likeButton).toHaveAttribute("aria-pressed", "false");
   expect(lessButton).toHaveAttribute("aria-pressed", "true");
+});
+
+// A game's own result badge and section (GameResult.badge / Section), via a stub on Word guess
+
+describe("a game with a result badge and section", () => {
+  const original = GAME_RESULTS.word_guess;
+  beforeEach(() => {
+    GAME_RESULTS.word_guess = {
+      ...original,
+      badge: (_puzzle, progress) => (progress.guesses ? { text: "Nice", tone: "hit" } : null),
+      Section: ({ reveal, progress, solved }) => (
+        <p>{`section ${String(reveal.answer)} ${Array.isArray(progress.guesses)} ${solved ? "solved" : "not solved"}`}</p>
+      ),
+    };
+  });
+  afterEach(() => {
+    GAME_RESULTS.word_guess = original;
+  });
+
+  test("giving up shows the section with reveal, progress and solved, and no badge", async () => {
+    renderCard();
+    await userEvent.click(screen.getByRole("button", { name: "Give up" }));
+    expect(await screen.findByText("section crane true not solved")).toBeInTheDocument();
+    expect(screen.queryByText("Nice")).not.toBeInTheDocument();
+  });
+
+  test("a solved card shows the badge chip after the tally, and the section", async () => {
+    vi.mocked(api.move).mockResolvedValue({
+      progress: { guesses: [{ word: "crane", marks: ["hit", "hit", "hit", "hit", "hit"] }] },
+      feedback: {},
+      solved: true,
+      failed: false,
+      error: null,
+    });
+    renderCard();
+    await userEvent.keyboard("crane{Enter}");
+    const badge = await screen.findByText("Nice");
+    expect(badge.closest(".chip")).toHaveClass("bg-hit");
+    expect(screen.getByText("1 guess").compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("section crane true solved")).toBeInTheDocument();
+  });
+
+  test("the section shows after Reveal answer on a moved-on card", async () => {
+    await moveOnFrom(makeView(), "cr");
+    vi.mocked(api.revealAnswer).mockResolvedValue({ answer: "later" });
+    await userEvent.click(await screen.findByRole("button", { name: "Reveal answer" }));
+    expect(await screen.findByText("section later true not solved")).toBeInTheDocument();
+  });
+});
+
+test("a solved Word ladder card shows its tally, Par! and the shortest-path line", async () => {
+  vi.mocked(api.move).mockResolvedValue({
+    progress: { path: ["cold", "cord", "card", "ward", "warm"], undo_used: false },
+    feedback: {},
+    solved: true,
+    failed: false,
+    error: null,
+  });
+  vi.mocked(api.endCard).mockResolvedValue(
+    endOut({ reveal: { path: ["cold", "cord", "card", "ward", "warm"], shortest_count: 1 } }),
+  );
+  renderCard(makeLadderView());
+  await userEvent.keyboard("warm{Enter}");
+  const result = await screen.findByRole("region", { name: "Result" });
+  expect(within(result).getByText("Par!").closest(".chip")).toHaveClass("bg-hit");
+  expect(within(result).getAllByText("4 steps").some((el) => el.closest(".chip"))).toBe(true);
+  expect(result).toHaveTextContent("The shortest was 4 steps, and there was 1 way.");
+  expect(screen.queryByText("The word was")).not.toBeInTheDocument();
+});
+
+test("Word ladder has How to play with its rules, key and COLD to WARM example", async () => {
+  renderCard(makeLadderView());
+  await userEvent.click(screen.getByRole("button", { name: "How to play" }));
+  for (const text of [
+    "Change one letter at a time to turn the top word into the bottom one. Every step must be a real word. Try to match par, the fewest steps.",
+    "The letter you changed",
+    "The word you're heading for",
+    "One undo per game",
+    "Example: COLD to WARM, par 4",
+    "Start",
+    "L becomes R",
+    "O becomes A",
+    "C becomes W",
+    "Par!",
+  ]) {
+    expect(screen.getByText(text)).toBeInTheDocument();
+  }
 });

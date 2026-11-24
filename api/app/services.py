@@ -3,7 +3,7 @@
 import random
 from typing import Literal
 
-from sqlalchemy import update
+from sqlalchemy import func, update
 from sqlmodel import Session, select
 
 from app.games import GAMES
@@ -52,13 +52,19 @@ def _card_out(card: Card, puzzle: Puzzle) -> CardOut:
     )
 
 
+def _alternate(served: int) -> GameId:
+    """Temporary feed order by cards ever served: word guess, word ladder, word guess, ..."""
+    return "word_guess" if served % 2 == 0 else "word_ladder"
+
+
 def serve_cards(session: Session, rng: random.Random, count: int, source: str,
                 local_date: str, game: GameId | None = None) -> list[CardOut]:
-    game_id: GameId = game or "word_guess"  # Task 8 replaces this with the picker
-    impl = GAMES[game_id]
-    level = _state(session, game_id).level
+    served = session.exec(select(func.count()).select_from(Card)).one()
     cards = []
-    for _ in range(count):
+    for i in range(count):
+        game_id: GameId = game or _alternate(served + i)  # Task 8 replaces this with the picker
+        impl = GAMES[game_id]
+        level = _state(session, game_id).level
         exclude = set(session.exec(
             select(Puzzle.answer_key).where(Puzzle.game == game_id, Puzzle.answer_key.is_not(None))
         ).all())
@@ -100,7 +106,7 @@ def _end_out(card: Card, puzzle: Puzzle) -> EndOut:
     # Solved/failed/gave up show the answer; moving on from an unfinished puzzle doesn't (ask for it).
     shown = card.result is not None or card.end_reason == "gave_up"
     return EndOut(signal=card.signal, level_before=card.level_before, level_after=card.level_after,
-                  reveal=GAMES[puzzle.game].reveal(puzzle.solution) if shown else None)
+                  reveal=GAMES[puzzle.game].reveal(puzzle.solution, card.progress) if shown else None)
 
 
 def reveal_card(session: Session, card_id: int) -> dict:
@@ -108,7 +114,7 @@ def reveal_card(session: Session, card_id: int) -> dict:
     if not card.ended:
         raise CardNotEnded(card_id)
     puzzle = session.get(Puzzle, card.puzzle_id)
-    return GAMES[puzzle.game].reveal(puzzle.solution)
+    return GAMES[puzzle.game].reveal(puzzle.solution, card.progress)
 
 
 def end_card(session: Session, card_id: int, body: EndIn) -> EndOut:

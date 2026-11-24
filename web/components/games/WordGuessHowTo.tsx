@@ -1,7 +1,5 @@
-import { MARK_CLASS } from "@/components/tiles";
+import { Tile } from "@/components/tiles";
 import type { Mark } from "@/lib/types";
-
-const SMALL_TILE = "flex size-7 items-center justify-center rounded-key text-sm font-semibold";
 
 const LEGEND: { mark: Mark; label: string }[] = [
   { mark: "hit", label: "Right letter, right spot" },
@@ -22,7 +20,7 @@ export default function WordGuessHowTo() {
       <ul className="flex flex-col gap-2 px-1">
         {LEGEND.map(({ mark, label }) => (
           <li key={mark} className="flex items-center gap-3 text-[13px] font-semibold">
-            <span data-mark={mark} className={`${SMALL_TILE} ${MARK_CLASS[mark]}`} aria-hidden />
+            <Tile look={mark} size="sm" aria-hidden />
             {label}
           </li>
         ))}
@@ -33,9 +31,7 @@ export default function WordGuessHowTo() {
           <div key={word} className="flex items-center gap-3">
             <div className="flex gap-1" aria-label={word.toUpperCase()} role="img">
               {[...word].map((ch, i) => (
-                <span key={i} data-mark={marks[i]} className={`${SMALL_TILE} ${MARK_CLASS[marks[i]]}`}>
-                  {ch.toUpperCase()}
-                </span>
+                <Tile key={i} look={marks[i]} size="sm" letter={ch} />
               ))}
             </div>
             <p className="text-xs text-muted">{caption}</p>

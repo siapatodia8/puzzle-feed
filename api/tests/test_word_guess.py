@@ -116,7 +116,8 @@ def test_solve_and_fail():
     assert result.feedback == {"marks": ["hit"] * 5}
     assert result.progress["guesses"][-1] == {"word": answer, "marks": ["hit"] * 5}
     assert game.solve_stats(gen.public, result.progress) == {"guesses": 2}
-    assert game.reveal(gen.solution) == {"answer": answer}
+    assert game.reveal(gen.solution, result.progress) == {"answer": answer}
+    assert game.reveal(gen.solution, {}) == {"answer": answer}  # progress is ignored
 
     progress = game.initial_progress(gen.public)
     max_guesses = gen.public["max_guesses"]

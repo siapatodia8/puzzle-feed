@@ -1,4 +1,5 @@
 import random
+import re
 
 from sqlmodel import Session, select
 
@@ -15,6 +16,11 @@ def _feed(client, count=2):
     response = client.get(f"/feed/next?count={count}&local_date={DATE}")
     assert response.status_code == 200
     return response.json()
+
+
+def _guess(session, seed=42):
+    """A word guess card, served like the feed does (fresh Random(seed)) regardless of which game the feed would serve next."""
+    return services.serve_cards(session, random.Random(seed), 1, "feed", DATE, game="word_guess")[0].card_id
 
 
 def _answer(session, card_id):
@@ -41,14 +47,13 @@ def test_feed_next_returns_cards(client):
     cards = response.json()
     assert len(cards) == 2
     for card in cards:
-        assert card["game"] == "word_guess"
         assert card["level"] == 1
     assert "answer" not in response.text
 
 
-def test_move_scores_guess(client):
-    card = _feed(client, 1)[0]
-    response = client.post(f"/cards/{card['card_id']}/move", json={"move": {"guess": "tree"}, "local_date": DATE})
+def test_move_scores_guess(client, session):
+    card_id = _guess(session)
+    response = client.post(f"/cards/{card_id}/move", json={"move": {"guess": "tree"}, "local_date": DATE})
     assert response.status_code == 200
     body = response.json()
     assert len(body["progress"]["guesses"]) == 1
@@ -91,17 +96,17 @@ def test_show_less_once_per_card(client, session):
 
 
 def test_end_reveals_answer(client, session):
-    moved = _feed(client, 1)[0]["card_id"]
+    moved = _guess(session)
     response = _end(client, moved, "moved_on")
     assert response.status_code == 200
     assert response.json()["reveal"] is None
     assert _end(client, moved, "moved_on").json()["reveal"] is None  # repeat reads back the same shape
-    gave_up = _feed(client, 1)[0]["card_id"]
+    gave_up = _guess(session)
     assert _end(client, gave_up, "gave_up").json()["reveal"]["answer"] == _answer(session, gave_up)
 
 
 def test_end_reveals_answer_when_solved(client, session):
-    card_id = _feed(client, 1)[0]["card_id"]
+    card_id = _guess(session)
     answer = _answer(session, card_id)
     client.post(f"/cards/{card_id}/move", json={"move": {"guess": answer}, "local_date": DATE})
     # even a moved_on end reveals once the puzzle is over
@@ -109,7 +114,7 @@ def test_end_reveals_answer_when_solved(client, session):
 
 
 def test_reveal_endpoint(client, session):
-    card_id = _feed(client, 1)[0]["card_id"]
+    card_id = _guess(session)
     assert client.get(f"/cards/{card_id}/reveal").status_code == 409
     _end(client, card_id, "moved_on")
     response = client.get(f"/cards/{card_id}/reveal")
@@ -204,7 +209,7 @@ def test_completed_on_unfinished_card_409(client):
 
 
 def test_completed_after_solving(client, session):
-    card_id = _feed(client, 1)[0]["card_id"]
+    card_id = _guess(session)
     answer = _answer(session, card_id)
     move = client.post(f"/cards/{card_id}/move", json={"move": {"guess": answer}, "local_date": DATE}).json()
     assert move["solved"] is True
@@ -215,7 +220,7 @@ def test_completed_after_solving(client, session):
 
 
 def test_invalid_move_does_not_start_card(client, session):
-    card_id = _feed(client, 1)[0]["card_id"]
+    card_id = _guess(session)
     body = client.post(f"/cards/{card_id}/move", json={"move": {"guess": "zz"}, "local_date": DATE}).json()
     assert body["error"]
     assert body["progress"]["guesses"] == []
@@ -225,7 +230,7 @@ def test_invalid_move_does_not_start_card(client, session):
 
 
 def test_valid_move_marks_started(client, session):
-    card_id = _feed(client, 1)[0]["card_id"]
+    card_id = _guess(session)
     client.post(f"/cards/{card_id}/move", json={"move": {"guess": "tree"}, "local_date": DATE})
     session.expire_all()
     assert session.get(Card, card_id).started is True
@@ -249,13 +254,14 @@ def test_negative_elapsed_422(client):
 
 
 def test_answers_not_repeated(client, session):
-    # Two requests, each with a fresh Random(42): only `exclude` keeps the answers apart.
-    ids = [_feed(client, 1)[0]["card_id"] for _ in range(2)]
+    # Two word guess cards, each with a fresh Random(42): only `exclude` keeps the answers apart.
+    ids = [_guess(session) for _ in range(2)]
     assert _answer(session, ids[0]) != _answer(session, ids[1])
 
 
 def test_responses_never_carry_solution(client, session):
     card = _feed(client, 1)[0]
+    assert card["game"] == "word_guess"  # the feed's first card
     text = str(card) + client.post(
         f"/cards/{card['card_id']}/move", json={"move": {"guess": "tree"}, "local_date": DATE}
     ).text
@@ -317,3 +323,69 @@ def test_concurrent_unlike_counts_once(tmp_path, client):
         types = [e.type for e in check.exec(select(Event).where(Event.card_id == card_id).order_by(Event.id)).all()]
     assert types == ["like", "unlike", "like", "unlike"]
     a.close(); b.close(); engine.dispose()
+
+
+def _ladder_solution(session, card_id):
+    session.expire_all()
+    return session.get(Puzzle, session.get(Card, card_id).puzzle_id).solution
+
+
+def _step(client, card_id, move):
+    response = client.post(f"/cards/{card_id}/move", json={"move": move, "local_date": DATE})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["error"] is None, (move, body["error"])
+    return body
+
+
+def test_feed_alternates_word_guess_and_word_ladder(client):
+    games = [c["game"] for c in _feed(client, 4)]
+    assert games == ["word_guess", "word_ladder", "word_guess", "word_ladder"]
+    # The count carries over between requests: the 5th card ever served is word guess.
+    assert [c["game"] for c in _feed(client, 2)] == ["word_guess", "word_ladder"]
+
+
+def test_feed_uses_each_games_level(client, session):
+    session.get(GameState, "word_ladder").level = 3
+    session.commit()
+    assert [(c["game"], c["level"]) for c in _feed(client, 2)] == [("word_guess", 1), ("word_ladder", 3)]
+
+
+def test_ladder_card_hides_path(client, session):
+    response = client.get(f"/feed/next?count=2&local_date={DATE}")
+    card = response.json()[1]
+    assert card["game"] == "word_ladder"
+    puzzle = card["puzzle"]
+    assert set(puzzle) == {"start", "target", "length", "par"}
+    assert card["progress"] == {"path": [puzzle["start"]], "undo_used": False}
+    middle = _ladder_solution(session, card["card_id"])["path"][1:-1]
+    assert middle  # level 1 is 3 steps, so the path has words between start and target
+    tokens = set(re.findall(r"\w+", response.text))
+    assert not tokens & set(middle)
+
+
+def test_ladder_flow(client, session):
+    card_id = _feed(client, 2)[1]["card_id"]
+    solution = _ladder_solution(session, card_id)
+    path = solution["path"]
+    assert _step(client, card_id, {"word": path[1]})["progress"]["path"] == path[:2]
+    assert _step(client, card_id, {"undo": True})["progress"] == {"path": path[:1], "undo_used": True}
+    for word in path[1:]:
+        body = _step(client, card_id, {"word": word})
+    assert body["solved"] is True
+    response = _end(client, card_id, "completed")
+    assert response.status_code == 200
+    assert response.json()["reveal"] == {"path": path, "shortest_count": solution["shortest_count"]}
+
+
+def test_ladder_reveal_from_last_word(client, session):
+    gave_up, moved_on = (c["card_id"] for c in _feed(client, 4)[1::2])
+    for card_id in (gave_up, moved_on):
+        _step(client, card_id, {"word": _ladder_solution(session, card_id)["path"][1]})
+    reveal = _end(client, gave_up, "gave_up").json()["reveal"]
+    path = _ladder_solution(session, gave_up)["path"]
+    assert reveal["from_last"]["word"] == path[1]
+    assert reveal["from_last"]["path"][0] == path[1] and reveal["from_last"]["path"][-1] == path[-1]
+    _end(client, moved_on, "moved_on")
+    step = _ladder_solution(session, moved_on)["path"][1]
+    assert client.get(f"/cards/{moved_on}/reveal").json()["reveal"]["from_last"]["word"] == step
