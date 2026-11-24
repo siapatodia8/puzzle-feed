@@ -224,13 +224,16 @@ test("a network failure shows in the status line but doesn't turn the typed lett
   expect(looks(screen.getByRole("listitem", { name: "Your word" }))).toEqual(["typed", "typed", "typed", "typed"]);
 });
 
-test("fills the board: chips and start on top, target at the bottom, steps flex between", () => {
+test("packs the ladder at the top of the board; the steps shrink and scroll only when it is full", () => {
   const { container } = setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
   const board = container.querySelector('[data-part="board"]') as HTMLElement;
   const controls = container.querySelector('[data-part="controls"]') as HTMLElement;
   const steps = screen.getByTestId("ladder-steps");
-  expect(steps).toHaveClass("flex-1", "min-h-0");
-  expect(steps.className).not.toContain("max-h-[194px]");
+  expect(steps).toHaveClass("min-h-0");
+  expect(steps).not.toHaveClass("flex-1");
+  expect(steps).not.toHaveClass("grow");
+  expect(ladder()).not.toHaveClass("flex-1");
+  expect(container.querySelector('[data-part="target"]')).toHaveClass("shrink-0");
   expect(board).toContainElement(ladder());
   expect(board).toContainElement(screen.getByText("Par 4"));
   expect(controls).toContainElement(screen.getByText("Type a word, press Enter"));

@@ -133,14 +133,16 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
             <Chip icon={Footprints}>Step {path.length - 1}</Chip>
           </div>
         )}
-        <div role="list" aria-label="Ladder" className="flex min-h-0 flex-1 flex-col items-center gap-1.5">
-          <LadderRow word={path[0] ?? start} kind="start" />
-          <ScrollBox testId="ladder-steps" bottomKey={path.length} className="flex min-h-0 flex-1 flex-col gap-1.5">
+        <div role="list" aria-label="Ladder" className="flex min-h-0 flex-col items-center gap-1.5">
+          <div data-part="start" className="shrink-0">
+            <LadderRow word={path[0] ?? start} kind="start" />
+          </div>
+          <ScrollBox testId="ladder-steps" bottomKey={path.length} className="flex min-h-0 shrink flex-col gap-1.5">
             {middle.map((word, i) => (
               <LadderRow key={i} word={word} kind={kinds[i + 1]} prev={path[i]} />
             ))}
             {!over && (
-              <div role="listitem" aria-label="Your word" className="flex gap-1.5">
+              <div role="listitem" aria-label="Your word" className="flex shrink-0 gap-1.5">
                 {slots.map((i) =>
                   typed[i] ? (
                     <Tile key={i} look={error && errorFromWord ? "error" : "typed"} letter={typed[i]} />
@@ -154,7 +156,9 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
           {!solved && (
             <>
               <div aria-hidden className="h-3.5 shrink-0 border-l-2 border-dashed border-empty-line" />
-              <LadderRow word={target} kind="hit" />
+              <div data-part="target" className="shrink-0">
+                <LadderRow word={target} kind="hit" />
+              </div>
             </>
           )}
         </div>
