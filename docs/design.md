@@ -62,7 +62,7 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
   "A, ruled out", "Q").
 - Card size: every card is 380 by 600 (`CARD_SIZE`, lib/games.ts), playing or over, so nothing jumps. The
   header sits on top and the result panel (when over) at the bottom; the game screen fills the space between.
-  A screen is a full-height column: `data-part="board"` (fills the space, centers the grid or ladder) and,
+  A screen is a full-height column: `data-part="board"` (fills the space; Word guess centers its grid, Word ladder packs from the top) and,
   while playing, `data-part="controls"` (status line, keypad or buttons, pinned to the bottom).
 - Icons: lucide-react only.
 
@@ -102,7 +102,7 @@ See them all at /kit (dev only).
 7. **Word ladder** (mint `wl` card). Playing: chips "Par N" (flag-triangle-right) and "Step N" (footprints); the
    ladder: start word (`miss` look, like any placed word; only the typing row gets the bold ink border), each step with the letter that changed in `present` and the rest
    `miss`, the typing row (typed / dashed empty; `error` look after a rejected word), a dashed connector, then the
-   target in `hit`. The ladder fills the card's board: start on top, target at the bottom, and the steps between take the rest of the height and scroll once they overflow. Under it: the status line and
+   target in `hit`. The ladder is compact and packed at the top of the board: chips, start, steps, typing row, a short dashed connector, target. Each new step pushes the target down one row; the spare space sits below the target, above the controls. Only once the ladder reaches the board's full height (target just above the controls) do the steps scroll, with the newest step kept in view, up to the step cap. Inner scrolling uses `ScrollBox`, which takes the wheel only while it can scroll and hands it to the feed at its edges. Under it: the status line and
    the undo "life" pill (`LifePill`: filled pink heart "1 undo left", then outline "No undos left"), then the
    keypad without marks. Solved: the last row turns `hit`; chips add "N steps" and a par chip ("Par!" or
    "N under par" in `hit`, "+N" white); then "The shortest was N steps, and there were K ways." Gave up / moved on
