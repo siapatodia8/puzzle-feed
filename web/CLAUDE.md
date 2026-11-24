@@ -27,7 +27,8 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
 - One wheel or trackpad gesture moves one card (`wheelGesture`, lib/feedLogic.ts): the feed cancels the
   native wheel scroll and ignores the gesture's momentum. A new gesture starts on a change of direction
   (not a single tiny opposite event), on a fresh swipe (two events in a row jump out of a decaying tail;
-  one is a coalesced frame), or after 450ms of quiet. Wheel, arrow keys and arrow buttons step from where
+  one is a coalesced frame), on a gentle swipe (three events in a row each speed up above the tail's
+  slowest; momentum only slows), or after 450ms of quiet. Regression trace: test/fixtures/wheelTrace.ts. Wheel, arrow keys and arrow buttons step from where
   the feed is heading (`target`), not the observed card.
 
 ## Leaving a card

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { cardsToFetch, leaveBody, readWatch, runWatch, STOPPED, WHEEL_IDLE, wheelGesture } from "@/lib/feedLogic";
+import { TRACKPAD_SESSION, TRACKPAD_SESSION_MOVES } from "@/test/fixtures/wheelTrace";
 import { makeView } from "@/test/fixtures/cards";
 
 describe("cardsToFetch", () => {
@@ -133,6 +134,22 @@ describe("wheelGesture", () => {
 
   test("a real reversal during the tail still moves up", () => {
     expect(replay(timeline(swipe(0, 1), swipe(600, -1, 30)))).toEqual([1, -1]);
+  });
+
+  test("a second down swipe that ramps up gently out of the tail moves again", () => {
+    const tail = swipe(0, 1).filter((e) => e.at < 600);
+    const ramp = [1, 2, 4, 6, 8, 9, 8, 8, 9, 49, 10, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((dy, i) => ({ dy, at: 600 + i * 16 }));
+    expect(replay([...tail, ...ramp])).toEqual([1, 1]);
+  });
+
+  test("a finger that slows and briefly speeds up again inside one swipe is still one move", () => {
+    const events = [20, 30, 45, 60, 40, 22, 18, 12, 12, 19, 21, 21, 20, 15, 10, 6, 3, 1].map((dy, i) => ({ dy, at: i * 16 }));
+    expect(replay(events)).toEqual([1]);
+  });
+
+  test("a recorded trackpad session moves exactly one card per swipe", () => {
+    const events = TRACKPAD_SESSION.map((dy, i) => ({ dy, at: i * 16 }));
+    expect(replay(events)).toEqual(TRACKPAD_SESSION_MOVES);
   });
 
   test("after 450ms of quiet the next notch is a new gesture", () => {

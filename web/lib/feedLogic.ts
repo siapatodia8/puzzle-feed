@@ -49,12 +49,19 @@ export const WHEEL_QUIET_MS = 450;
 const TAIL_SHARE = 0.7;
 /** An opposite-sign event smaller than this (px) is jitter, unless the next one is opposite too. */
 const REVERSE_MIN = 4;
+/**
+ * A gentle fresh swipe: this many events in a row, each faster than the one before and at least
+ * RISE_MARGIN px above the tail's slowest event. Momentum only slows down (bar one-off coalesced frames).
+ */
+const RISE_RUN = 3;
+const RISE_MARGIN = 3;
 
 /**
  * One wheel gesture's state. `locked`: this gesture already moved a card, so its momentum is ignored.
  * `dir` is that move's direction, `peak` its largest |dy|, `prev` the last counted event's |dy|.
  * `jumpFrom`: the tail level before a possible fresh swipe, waiting for a second event to confirm it.
  * `flipped`: the last event was a tiny opposite-sign one (ignored once).
+ * `floor`: the slowest |dy| seen in the momentum tail; `rise`: how many events in a row have sped up above it.
  */
 export type WheelState = {
   readonly acc: number;
@@ -65,6 +72,8 @@ export type WheelState = {
   readonly lastAt: number | null;
   readonly jumpFrom: number | null;
   readonly flipped: boolean;
+  readonly floor: number | null;
+  readonly rise: number;
 };
 
 export const WHEEL_IDLE: WheelState = {
@@ -76,6 +85,8 @@ export const WHEEL_IDLE: WheelState = {
   lastAt: null,
   jumpFrom: null,
   flipped: false,
+  floor: null,
+  rise: 0,
 };
 
 /** `size` clearly above a tail at `level`. */
@@ -88,7 +99,8 @@ function jumpsFrom(level: number, size: number): boolean {
  * One gesture moves one card, and its momentum can't move more. A gesture ends:
  * - on a change of direction (momentum never reverses), unless it is a single tiny opposite event;
  * - on a fresh swipe: two events in a row jump clearly above the decaying tail (one jump alone is a
- *   coalesced momentum frame);
+ *   coalesced momentum frame), or, for a gentle swipe, RISE_RUN events in a row each speed up above
+ *   the tail's slowest event (momentum never speeds up three times running);
  * - after WHEEL_QUIET_MS without events.
  */
 export function wheelGesture(s: WheelState, dy: number, at: number): { state: WheelState; move: -1 | 0 | 1 } {
@@ -106,9 +118,19 @@ export function wheelGesture(s: WheelState, dy: number, at: number): { state: Wh
       release = true;
     } else if (st.jumpFrom !== null && jumpsFrom(st.jumpFrom, size)) {
       release = true;
-    } else if (st.jumpFrom === null && st.prev < st.peak * TAIL_SHARE && jumpsFrom(st.prev, size)) {
-      const state = { ...st, jumpFrom: st.prev, peak: Math.max(st.peak, size), prev: size, flipped: false, lastAt: at };
-      return { state, move: 0 };
+    } else if (st.prev < st.peak * TAIL_SHARE) {
+      const floor = Math.min(st.floor ?? st.prev, st.prev);
+      const rise = size > st.prev && size >= floor + RISE_MARGIN ? st.rise + 1 : 0;
+      if (rise >= RISE_RUN) {
+        release = true;
+      } else if (st.jumpFrom === null && jumpsFrom(st.prev, size)) {
+        const state = { ...st, jumpFrom: st.prev, peak: Math.max(st.peak, size), prev: size, flipped: false, floor, rise, lastAt: at };
+        return { state, move: 0 };
+      } else {
+        st = { ...st, floor, rise };
+      }
+    } else if (st.rise !== 0) {
+      st = { ...st, rise: 0 };
     }
     st = release ? WHEEL_IDLE : st;
   }
