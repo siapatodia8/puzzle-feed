@@ -114,7 +114,8 @@ test("a long from-last ladder sits in its own ScrollBox, starting at the top", (
 });
 
 test("the mini ladder marks a changed letter pink only when the target contains it", () => {
-  const reveal = { path: ["fly", "thy"], shortest_count: 1, from_last: { word: "fly", path: ["fly", "fry", "try", "thy"] } };
+  // Never moved: the panel draws the shortest ladder from the start.
+  const reveal = { path: ["fly", "fry", "try", "thy"], shortest_count: 1 };
   render(<Section reveal={reveal} progress={{ path: ["fly"] }} solved={false} />);
   const rows = screen.getAllByRole("listitem");
   const byWord = (w: string) => rows.find((r) => r.getAttribute("aria-label") === w)!;

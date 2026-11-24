@@ -74,7 +74,7 @@ test("the ladder shows start, the path, the typing row and the target", () => {
   expect(looks(r[3])).toEqual(["hit", "hit", "hit", "hit"]);
 });
 
-test("the changed letter of a step is present, the rest miss", () => {
+test("the changed letter of a step is present when the target has it (R is in WARM), the rest miss", () => {
   setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
   expect(looks(rows()[1])).toEqual(["miss", "miss", "present", "miss"]);
 });

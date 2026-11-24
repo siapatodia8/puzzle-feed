@@ -18,7 +18,7 @@ export default function WordLadderHowTo() {
       <ul className="flex flex-col gap-2 px-1">
         <li className="flex items-center gap-3 text-[13px] font-semibold">
           <Tile look="present" size="sm" letter="r" aria-hidden />
-          A letter you changed that is in the target
+          A letter you changed that's in the bottom word
         </li>
         <li className="flex items-center gap-3 text-[13px] font-semibold">
           <Tile look="hit" size="sm" letter="w" aria-hidden />
