@@ -1,10 +1,10 @@
 # Status
 
-Last updated: 2026-11-24 · main chat, Task 10 PR open
+Last updated: 2026-11-24 · main chat, Task 8 PR open (Task 10 merged)
 
 ## Next
-- Main chat: Sia merges the Task 10 PR; then Task 8 (engine). Its grill-me is done: decisions in the local ledger
-  folder (`.superpowers/sdd/2026-11-23-puzzle-feed/task-8-decisions.md`).
+- Main chat: Sia merges the Task 8 PR (engine + docs/engine.md + one doc per game); then Task 11 (streaks and
+  Games tab): grill-me first.
 
 Finished tasks and how they work: docs/build-log.md.
 
@@ -13,7 +13,7 @@ Finished tasks and how they work: docs/build-log.md.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Task 10: Mini sudoku screen · `feat/mini-sudoku-screen` · review approved; PR open, waiting for CI and Sia.
+Task 8: Engine v1 · `feat/engine-v1` · review approved; PR open, waiting for CI and Sia.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -33,11 +33,11 @@ Task 10: Mini sudoku screen · `feat/mini-sudoku-screen` · review approved; PR 
 - CI actions moved to node24 versions in Task 1 (checkout@v7, setup-node@v7, setup-uv@v10.4.0).
 - Word guess answers skip plurals and -ed forms (suffix heuristic, `is_inflected`) · all words stay valid guesses.
 - Word guess guesses are normalized with `.strip().lower()` before checks and scoring; a repeated valid guess counts.
-- Word guess error strings: "Use {length} letters", "Letters only", "Not in word list", "Game over" (a move after
-  solved/failed). Check order: game over, letters only, length, word list.
+- Word guess error strings: "Use {length} letters", "Letters only", "{L} is ruled out", "Not in word list", "Game over".
+  Check order: game over, letters only, length, ruled out (Task 5b), word list.
 - Word guess reuses answers when `exclude` covers the whole pool, rather than failing.
 - Moves are not events (move details live on `Card.progress`); only end, like and show-less are events.
-- End event type is `"end"` until Task 8 replaces it with the engine signal. Added `Card.mistakes`.
+- End event type = the engine signal (solve, fail, gave_up); passes log `pass`. Added `Card.mistakes`.
 - Card routes: unknown card 404; move on an ended card 409; `/end` "completed" before solving 409;
   bad `local_date` 422. A move with an error returns 200 and does not mark the card started.
 - Like and show-less happen once per card each (repeat returns 200, writes nothing), allowed after end.
@@ -59,7 +59,8 @@ Task 10: Mini sudoku screen · `feat/mini-sudoku-screen` · review approved; PR 
 - Result panel hook (Task 7, Sia approved a generic CardFrame edit): `GAME_RESULTS` may add `badge` and `Section`.
   Shared `Tile`, `StatusLine`, `LifePill` and a dev-only `/kit` page · see docs/design.md.
 - Every card is 380 × 600; screens split into `board` + `controls` · see web/CLAUDE.md, docs/design.md.
-- Temporary: the feed alternates Word guess and Word ladder (`_alternate` in services.py) until Task 8's picker.
+- Engine (Task 8, Sia): interest is recency-weighted (last 30 cards, ×0.9 per card back), recomputed from cards; a
+  Give up before any valid move keeps the level; each game owns `is_fast_solve` (Game protocol) · see docs/engine.md.
 - Task 5b (not in the plan): leaving a card is pending until 2 cards away or the feed is left; time only
   while active and visible · see web/CLAUDE.md, "Leaving a card".
 - Pass, not end (spec 2026-11-24-pass-not-end-design.md): leaving a seen card sends `POST /cards/{id}/pass`
@@ -81,9 +82,6 @@ Task 10: Mini sudoku screen · `feat/mini-sudoku-screen` · review approved; PR 
 - None.
 
 ## Notes for upcoming tasks
-- Task 8: a card's outcome = its /end outcome, else its move result, else skip if passed (legacy end_reason "moved_on"
-  = skip); pass kinds by `card.started`: skip / weak skip; a pass never changes a level. Use `card.started or
-  body.started` in classify_end. Ladder fast solve: time and steps <= par + 1.
 - Games that use the Space key must preventDefault it while active (focus sits on the active card).
 - Deferred review minors for the final review: `.superpowers/sdd/2026-11-23-puzzle-feed/progress.md` (local ledger).
 
