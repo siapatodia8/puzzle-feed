@@ -1,11 +1,10 @@
 # Status
 
-Last updated: 2026-11-24 · main chat, Task 5c PR #8 open (main merged in after PR #7)
+Last updated: 2026-11-24 · ladder chat, Task 7 PR open
 
 ## Next
-- Main chat: Sia merges PR #8 (Task 5c) once CI, incl. the first Postgres run, is green. Then Task 9–10
-  (Mini sudoku), or Task 8 (engine) once Task 7 is merged.
-- Ladder chat: Task 7 (Word ladder screen) on `feat/word-ladder-screen`: built and reviewed, PR next.
+- Sudoku chat: Task 9 (Mini sudoku logic), using `reveal(solution, progress)`. Task 8 (engine) after Task 7 merges.
+- Ladder chat: Task 7 PR waiting for Sia's merge.
 
 Finished tasks and how they work: docs/build-log.md.
 
@@ -15,7 +14,7 @@ Finished tasks and how they work: docs/build-log.md.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Task 5c: Alembic migrations · `chore/alembic-migrations` · PR #8, review approved, waiting for CI and Sia.
+Task 7: Word ladder screen · `feat/word-ladder-screen` · PR open, reviews approved, waiting for CI and Sia.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
