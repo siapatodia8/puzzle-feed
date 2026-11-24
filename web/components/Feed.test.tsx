@@ -249,6 +249,24 @@ test("two quick ArrowDowns move two cards", async () => {
   expect(scrolledTo()).toEqual(["1", "2"]);
 });
 
+test("focus left in a card that is no longer active moves off it", async () => {
+  await feedWithCards();
+  const card0 = document.querySelector('[data-card-index="0"]')!;
+  const like = card0.querySelector<HTMLButtonElement>('button[aria-label="Like"]')!;
+  like.focus();
+  expect(card0.contains(document.activeElement)).toBe(true);
+  showCard(1);
+  expect(card0.contains(document.activeElement)).toBe(false);
+});
+
+test("focus outside the cards is left alone when the active card changes", async () => {
+  await feedWithCards();
+  const next = screen.getByRole("button", { name: "Next card" });
+  next.focus();
+  showCard(1);
+  expect(document.activeElement).toBe(next);
+});
+
 test("the wheel's default scroll is cancelled", async () => {
   await feedWithCards();
   const notCancelled = fireEvent.wheel(scroller(), { deltaY: 100 });

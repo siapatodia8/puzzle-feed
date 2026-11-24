@@ -171,6 +171,17 @@ export default function Feed() {
     return () => root.removeEventListener("wheel", onWheel);
   }, [hasCards]);
 
+  // Focus left inside a card that is no longer active (a button clicked there, How to play's ×) moves to
+  // the active card, so Space or Enter can't press an off-screen button.
+  useEffect(() => {
+    const root = list.current;
+    const focused = document.activeElement;
+    if (!root || !(focused instanceof HTMLElement) || !root.contains(focused)) return;
+    const card = focused.closest<HTMLElement>("[data-card-index]");
+    if (!card || Number(card.dataset.cardIndex) === active) return;
+    root.querySelector<HTMLElement>(`[data-card-index="${active}"]`)?.focus({ preventScroll: true });
+  }, [active]);
+
   // Closing or reloading the page ends the card on screen and any pending ones as moved_on.
   useEffect(() => {
     const onHide = () => flushLeave({ immediate: true });
@@ -211,7 +222,8 @@ export default function Feed() {
             key={view.card_id}
             data-card-index={i}
             aria-current={i === active || undefined}
-            className="flex h-full snap-start snap-always flex-col items-center justify-center gap-6 py-8"
+            tabIndex={-1}
+            className="flex h-full outline-none snap-start snap-always flex-col items-center justify-center gap-6 py-8"
           >
             <CardFrame
               view={view}

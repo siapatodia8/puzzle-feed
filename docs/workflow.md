@@ -11,6 +11,8 @@ Implementers don't need this file. They work from their task brief.
    a separate opus review agent after each task, then one final review of the whole branch.
    The reviewer reports pass or a list of fixes; the implementer fixes; the reviewer re-checks.
 3. After each finished task: update STATUS.md, add the task to docs/build-log.md.
+4. Never run `next build` while a dev server is running from the same folder. Both write web/.next and
+   the running app goes stale. If one is running, run tests and lint only.
 
 ## Models by level of work
 | Work | Model | Examples |
