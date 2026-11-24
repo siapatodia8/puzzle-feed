@@ -47,3 +47,4 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
 - A new game adds one entry each to `GAME_THEME` (lib/games.ts: name, pastel class), `GAME_SCREENS`
   and `GAME_RESULTS` (components/games/index.ts: screen, result-panel copy). No feed or frame edits.
 - How to play: one `GAME_INFO` entry (lib/gameInfo.ts: `rules` string + `Body` component with the game's key and example, e.g. `WordGuessHowTo`) inside HowToCard's fixed frame; no entry, no i button.
+- Reuse the shared pieces (`components/tiles.tsx`, `components/ui.tsx`, `Keypad`) and add any new shared piece to the dev-only `/kit` page (`app/kit/page.tsx`).

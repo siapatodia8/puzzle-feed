@@ -62,6 +62,15 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
   "A, ruled out", "Q").
 - Icons: lucide-react only.
 
+### Shared components
+- `Tile` (components/tiles.tsx): letter tile, sizes lg/sm, looks hit, present, miss, typed, empty, start, error.
+- `StatusLine` (ui.tsx): the hint under a grid, or the server's error verbatim.
+- `LifePill` (ui.tsx): "1 undo left" heart pill for Word ladder's one undo; "No undos left" when spent.
+- `Keypad` (games/Keypad.tsx): QWERTY keys; marks are optional.
+- `Chip`, `PillButton`, `RoundButton`, `MessageCard` (ui.tsx): result chips, pill and round buttons, message card.
+
+See them all at /kit (dev only).
+
 ## Screen states
 1. **Playing.** Sticker card, header "Word guess" (800, 18px); on the right the flame and streak number
    (only when streak > 0), then the `info-button` with lucide `Info` (aria-label "How to play"). Grid = max_guesses rows by length tiles: past guesses colored by mark, the
