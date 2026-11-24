@@ -1,29 +1,21 @@
 # Status
 
-Last updated: 2026-11-24 · main chat, Task 5c built and reviewed, PR open
+Last updated: 2026-11-24 · main chat, Task 5c PR #8 open (main merged in after PR #7)
 
 ## Next
-Sia merges the Task 5c PR once CI (incl. the first Postgres run) is green. Then Task 9–10 (Mini sudoku,
-independent of the ladder), or Task 8 (engine) once Task 7 is merged.
+- Main chat: Sia merges PR #8 (Task 5c) once CI, incl. the first Postgres run, is green. Then Task 9–10
+  (Mini sudoku), or Task 8 (engine) once Task 7 is merged.
+- Ladder chat: Task 7 (Word ladder screen) grill-me and mockups.
 
 Finished tasks and how they work: docs/build-log.md.
 
-## In progress
-Task 5c: Alembic migrations · `chore/alembic-migrations` · review approved; PR open, waiting for CI and Sia.
+## Parallel work
+- Word ladder chat (worktree `~/personal/puzzle-feed-ladder`) owns Task 7 on `feat/word-ladder-screen`.
+  Word ladder plugs in through the registries only; don't edit its files here.
+- Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
-## Parallel work (another session is running: do not duplicate it)
-- A separate chat owns Tasks 6–7 (Word ladder) in the worktree `~/personal/puzzle-feed-ladder`, branch
-  `feat/word-ladder-logic`. PR #7 (Task 6) is open and must NOT be merged until that chat finishes the
-  changes Sia approved on 2026-11-24: par and revealed path from common words (tiers 1..level max_tier) while
-  any allowed word is a valid move; `allowed_words()` and `is_inflected` move to app/words.py; reveal adds
-  `shortest_count`; errors "Not in word list" / "Not one letter different"; direction-independent answer_key;
-  path cap; merging origin/main to resolve STATUS.md/build-log conflicts. Then Sia merges it.
-- That chat's Task 7 scope adds: steps vs par ("Par!", "+2", "1 under par"); "N shortest paths" in the
-  reveal; on Give up, the path from the player's last word (needs `Game.reveal(solution, progress)` in
-  api/app/games/base.py); a stretch "Is there a way from here?" hint.
-- Don't edit Word ladder files, api/app/words.py or the Game protocol here while that work is open.
-- Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running
-  (docs/workflow.md).
+## In progress
+Task 5c: Alembic migrations · `chore/alembic-migrations` · PR #8, review approved, waiting for CI and Sia.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -65,13 +57,22 @@ Task 5c: Alembic migrations · `chore/alembic-migrations` · review approved; PR
 - Client game registries (GAME_THEME, GAME_SCREENS, GAME_RESULTS) · see web/CLAUDE.md.
 - One `/end` per card from CardFrame; leaving the feed or closing the page ends the active card;
   one wheel gesture moves one card · see web/CLAUDE.md.
+- Word ladder (Task 6): any allowed word of the right length is a valid step; repeats allowed; one undo per game;
+  at most 40 words on the path ("Too many steps"); rejected words only show a message and are never counted (no
+  `invalid` field). Errors include "Not in word list" and "Not one letter different".
+- Word ladder uses two graphs: moves are checked against all allowed words; start, target, par and the revealed
+  path come from the level's common words (tiers 1..max_tier), so par is always reachable with everyday words and
+  rarer words can beat it. Generation falls back to the target closest to the level's distance (plan: farthest).
+- Word ladder shapes: progress `{path, undo_used}`, solve_stats `{steps, par}`, reveal `{path, shortest_count}`,
+  answer_key = the two end words sorted and joined with "-" (direction-independent).
+- `is_inflected` and `allowed_words(length)` live in app/words.py, so games don't import each other.
+- Word ladder screen (Task 7): undo is sent as `{"undo": true}` (JSON true).
 - Task 5b (not in the plan): leaving a card is pending until 2 cards away or the feed is left; time only
   while active and visible · see web/CLAUDE.md, "Leaving a card".
 - Task 5b: answers for moved-on cards only on request (Reveal answer, GET /reveal); Like/Less undoable
   and exclusive; ruled-out letters rejected · see api/CLAUDE.md and docs/design.md.
 - Task 5b: How to play card (GAME_INFO) and Word guess keypad · see docs/design.md.
 - A card counts as seen after 1.5s on screen or as soon as you type into it (a started card always gets an /end) · see web/CLAUDE.md.
-- Word ladder (Sia, PR #7): rejected moves don't count, undo, closest-distance fallback, par from common words.
 - Pace: Sia plays every merged task locally and asks for UX changes; expect follow-up tasks like 5b.
 - Task 5c (not in the plan): Alembic migrations run on startup; an old unversioned SQLite file is renamed to
   `.bak-<UTC time>` once and rebuilt (Postgres refuses instead); a drift test fails when a model changes

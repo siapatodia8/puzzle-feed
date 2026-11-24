@@ -39,7 +39,16 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   back resumes play. The answer only leaves the server when you ask for it: a moved-on card shows Reveal
   answer, which calls `GET /cards/{id}/reveal`. Plus a How to play card, a keypad, and Like/Less toggles.
 
-- [x] Task 5c: Alembic migrations (Sia's request, not in the plan) · `chore/alembic-migrations` · tests: 69 api + 2 Postgres-only
+- [x] Task 6: Word ladder game logic · `feat/word-ladder-logic` · PR #7 · tests: 89 passing in api (25 word ladder)
+  How it works: Words are linked when they differ by one letter, found with wildcard buckets (`c_ld` holds
+  cold and cord). Puzzles come from a "common" graph of the level's tier words: up to 50 random starts look for
+  a target at exactly the level's BFS distance (else the closest one), and par is that distance, so it is always
+  reachable with everyday words. The stored path prefers common words, and `shortest_count` counts every
+  shortest route (BFS layer counting). Moves accept any allowed word one letter off the last word, so rarer
+  words can beat par; repeats are fine, one undo per game, 40 words at most, and rejected words only return a
+  message. `allowed_words` and `is_inflected` live in app/words.py so games don't import each other.
+
+- [x] Task 5c: Alembic migrations (Sia's request, not in the plan) · `chore/alembic-migrations` · tests: 95 api with main (6 new) + 2 Postgres-only
   How it works: Startup (`init_db`) runs `alembic upgrade head` through the app's own engine, then seeds one
   GameState per game. A SQLite file that has tables but no `alembic_version` predates migrations: it is renamed
   to `.bak-<UTC time>` and rebuilt, once. Test fixtures build their in-memory database through the same
