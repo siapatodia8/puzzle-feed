@@ -1,6 +1,6 @@
 import { Tile, type TileLook } from "@/components/tiles";
 
-/** How a ladder row is drawn: the start word, a step (changed letter marked), or a word that is all hit. */
+/** How a ladder row is drawn: the start word, a step (changed letter marked if it is in the target), or all hit. */
 export type RowKind = "start" | "step" | "hit";
 
 /** The one letter that differs from the previous word, or -1 when there is no previous word. */
@@ -14,17 +14,21 @@ export default function LadderRow({
   word,
   kind,
   prev,
+  target,
   size = "lg",
   role = "listitem",
 }: {
   word: string;
   kind: RowKind;
-  /** The word before this one, to mark the changed letter on a step. */
+  /** The word before this one, to find the changed letter on a step. */
   prev?: string;
+  /** The word being climbed to: a changed letter turns pink only if this word contains it. */
+  target?: string;
   size?: "lg" | "sm";
   role?: "listitem" | "img";
 }) {
-  const changed = kind === "step" ? changedIndex(prev, word) : -1;
+  const at = kind === "step" ? changedIndex(prev, word) : -1;
+  const changed = at >= 0 && target !== undefined && target.includes(word[at]) ? at : -1;
   const look = (i: number): TileLook =>
     kind === "start" ? "start" : kind === "hit" ? "hit" : i === changed ? "present" : "miss";
   return (
