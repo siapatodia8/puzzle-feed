@@ -3,13 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Keypad, { keyStates } from "@/components/games/Keypad";
-import { MARK_CLASS } from "@/components/tiles";
+import { Tile } from "@/components/tiles";
+import { StatusLine } from "@/components/ui";
 import type { GameProps, Mark } from "@/lib/types";
 
 type Guess = { word: string; marks: Mark[] };
 type Puzzle = { length: number; max_guesses: number };
-
-const TILE = "flex size-11 items-center justify-center rounded-tile text-xl font-semibold";
 
 function guessesOf(progress: Record<string, unknown>): Guess[] {
   return (progress.guesses as Guess[] | undefined) ?? [];
@@ -122,24 +121,21 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput }:
                   const mark = guess.marks[c];
                   const fresh = r >= firstFresh;
                   return (
-                    <div
+                    <Tile
                       role="gridcell"
                       key={c}
-                      data-mark={mark}
-                      className={`${TILE} ${MARK_CLASS[mark]} ${fresh ? "motion-safe:animate-pop" : ""}`}
+                      look={mark}
+                      letter={guess.word[c]}
+                      className={fresh ? "motion-safe:animate-pop" : undefined}
                       style={fresh ? { animationDelay: `${c * 60}ms` } : undefined}
-                    >
-                      {guess.word[c].toUpperCase()}
-                    </div>
+                    />
                   );
                 }
                 const letter = current ? typed[c] : undefined;
                 return letter ? (
-                  <div role="gridcell" key={c} data-state="typed" className={`${TILE} border-[2.5px] border-ink bg-page`}>
-                    {letter.toUpperCase()}
-                  </div>
+                  <Tile role="gridcell" key={c} look="typed" letter={letter} />
                 ) : (
-                  <div role="gridcell" key={c} data-state="empty" className={`${TILE} border-2 border-dashed border-empty-line`} />
+                  <Tile role="gridcell" key={c} look="empty" />
                 );
               })}
             </div>
@@ -148,9 +144,7 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput }:
       </div>
       {!over && (
         <>
-          <p aria-live="polite" className={`text-[13px] ${error ? "font-semibold text-error" : "text-muted"}`}>
-            {error ?? "Type a word, press Enter"}
-          </p>
+          <StatusLine error={error}>Type a word, press Enter</StatusLine>
           <Keypad states={states} onKey={onKeypad} shake={shake} />
         </>
       )}

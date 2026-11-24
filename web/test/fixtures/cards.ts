@@ -15,3 +15,13 @@ export function makeView(over: Partial<CardView> = {}): CardView {
     ...over,
   };
 }
+
+/** A Word ladder card view for tests (cold to warm, par 4). Override any field. */
+export function makeLadderView(over: Partial<CardView> = {}): CardView {
+  return makeView({
+    game: "word_ladder",
+    puzzle: { start: "cold", target: "warm", length: 4, par: 4 },
+    progress: { path: ["cold"], undo_used: false },
+    ...over,
+  });
+}

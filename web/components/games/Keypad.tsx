@@ -37,15 +37,16 @@ const STATE_CLASS: Record<KeyState, string> = {
 };
 
 type Props = {
-  states: Record<string, KeyState>;
+  /** Per-letter looks; omit for a game with no letter marks. */
+  states?: Record<string, KeyState>;
   /** "a"–"z", "Enter" or "Backspace": the same keys the physical keyboard sends. */
   onKey: (key: string) => void;
   /** The last ruled-out letter attempted (by click or typing); `n` counts attempts so each one shakes. */
-  shake: { letter: string; n: number } | null;
+  shake?: { letter: string; n: number } | null;
 };
 
 /** On-screen QWERTY keypad under the Word guess grid. Flat keys; see docs/design.md. */
-export default function Keypad({ states, onKey, shake }: Props) {
+export default function Keypad({ states = {}, onKey, shake = null }: Props) {
   // Keys never take focus (no tab stops, no focus on click): typing on the keyboard is the keyboard path,
   // and Space and Enter keep going to the game instead of the last key clicked.
   const noFocus = (e: React.MouseEvent) => e.preventDefault();

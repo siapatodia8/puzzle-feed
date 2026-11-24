@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable
 from functools import cache
 
 from app.games.base import GameId, Generated, MoveResult
-from app.words import is_allowed, is_inflected
+from app.words import allowed_words, is_allowed, is_inflected
 from app.words import words as tier_words
 
 # level: (length, path_length, max_tier)
@@ -83,6 +83,12 @@ def common_graph(length: int, max_tier: int) -> dict[str, list[str]]:
     return build_graph(tier_words(length, max_tier))
 
 
+@cache
+def full_graph(length: int) -> dict[str, list[str]]:
+    """Graph of every allowed word of `length` (plus the common words): the words a move may use."""
+    return build_graph([*allowed_words(length), *tier_words(length, 3)])
+
+
 def _key(start: str, target: str) -> str:
     """answer_key for a pair, the same either way round."""
     return "-".join(sorted([start, target]))
@@ -135,6 +141,15 @@ def _pick_pair(level: int, rng: random.Random, exclude: set[str]) -> tuple[str, 
         raise RuntimeError(f"no word ladder found for level {level}")
     (_, _, par), start, target = closest
     return start, target, par
+
+
+def _path_on(word: str, target: str) -> list[str] | None:
+    """Shortest path word..target over every allowed word, common words first; None on a dead end."""
+    try:
+        # Also raises for a word missing from the graph, which a valid move can't produce.
+        return shortest_path(full_graph(len(target)), word, target, _rank)
+    except ValueError:
+        return None
 
 
 class WordLadder:
@@ -208,5 +223,11 @@ class WordLadder:
     def solve_stats(self, public: dict, progress: dict) -> dict:
         return {"steps": len(progress["path"]) - 1, "par": public["par"]}
 
-    def reveal(self, solution: dict) -> dict:
-        return {"path": solution["path"], "shortest_count": solution["shortest_count"]}
+    def reveal(self, solution: dict, progress: dict) -> dict:
+        """The solution path, plus a shortest way on from the player's last word if they stopped midway."""
+        reveal = {"path": solution["path"], "shortest_count": solution["shortest_count"]}
+        start, target = solution["path"][0], solution["path"][-1]
+        last = (progress.get("path") or [start])[-1]
+        if last not in (start, target):
+            reveal["from_last"] = {"word": last, "path": _path_on(last, target)}
+        return reveal

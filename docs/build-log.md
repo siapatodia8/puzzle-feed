@@ -55,6 +55,15 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   migrations, and a drift test compares `models.py` with the migrations so a model change without one fails CI.
   CI also runs the migrations on a real Postgres 17 (pg8000 driver) to keep the Supabase path open.
 
+- [x] Task 7: Word ladder screen · `feat/word-ladder-screen` · PR #10 · tests: 106 api, 186 web
+  How it works: The screen shows the start word, your steps (the changed letter in pink), a typing row and the
+  target pinned at the bottom; keys and the keypad send `{word}`, the heart pill sends `{undo: true}` once, and
+  the server decides every step. When a card ends, `reveal(solution, progress)` adds the shortest way from your
+  last word (BFS over all allowed words), and the result panel's new generic hook lets the ladder add a par chip
+  ("Par!", "+2", "1 under par") and its own section ("The shortest was N steps, and there were K ways."). Shared
+  pieces (`Tile`, `StatusLine`, `LifePill`) live in components/ and show on the dev-only `/kit` page. Until Task 8,
+  the feed alternates Word guess and Word ladder.
+
 - [x] Task 9: Mini sudoku game logic · `feat/mini-sudoku-logic` · tests: 121 api (26 mini sudoku) + 2 Postgres-only
   How it works: `full_grid` fills a 4x4 or 6x6 grid by backtracking with shuffled digits; `make_puzzle` removes
   cells in random order and puts one back whenever `count_solutions` (a bitmask solver that stops at 2) finds a

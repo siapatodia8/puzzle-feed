@@ -1,21 +1,20 @@
 # Status
 
-Last updated: 2026-11-24 · main chat, Task 9 PR open (Tasks 5c and 6 merged)
+Last updated: 2026-11-24 · ladder chat, after merging PRs #10 (Task 7) and #9 (Task 9)
 
 ## Next
-- Main chat: Sia merges the Task 9 PR; then Task 10 (Mini sudoku screen): grill-me starts with a mock-up
-  (none exists yet). Task 8 (engine) once Task 7 is merged.
-- Ladder chat: Task 7 (Word ladder screen).
+- Main chat: Task 10 (Mini sudoku screen): grill-me starts with a mock-up built from the /kit pieces;
+  Task 8 (engine) is unblocked (see the pass-not-end Decisions once that lands).
+- Ladder chat: fixed card size, then pass-not-end (plans: docs/superpowers/plans/2026-11-24-*.md).
 
 Finished tasks and how they work: docs/build-log.md.
 
 ## Parallel work
-- Word ladder chat (worktree `~/personal/puzzle-feed-ladder`) owns Task 7 on `feat/word-ladder-screen`.
-  Word ladder plugs in through the registries only; don't edit its files here.
+- Ladder chat (worktree `~/personal/puzzle-feed-ladder`): fixed card size and pass-not-end; both edit CardFrame.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Task 9: Mini sudoku logic · `feat/mini-sudoku-logic` · review approved; PR open, waiting for CI and Sia.
+Ladder chat: fixed card size on `feat/fixed-card-size` (plan in docs/superpowers/plans/).
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -57,16 +56,14 @@ Task 9: Mini sudoku logic · `feat/mini-sudoku-logic` · review approved; PR ope
 - Client game registries (GAME_THEME, GAME_SCREENS, GAME_RESULTS) · see web/CLAUDE.md.
 - One `/end` per card from CardFrame; leaving the feed or closing the page ends the active card;
   one wheel gesture moves one card · see web/CLAUDE.md.
-- Word ladder (Task 6): any allowed word of the right length is a valid step; repeats allowed; one undo per game;
-  at most 40 words on the path ("Too many steps"); rejected words only show a message and are never counted (no
-  `invalid` field). Errors include "Not in word list" and "Not one letter different".
-- Word ladder uses two graphs: moves are checked against all allowed words; start, target, par and the revealed
-  path come from the level's common words (tiers 1..max_tier), so par is always reachable with everyday words and
-  rarer words can beat it. Generation falls back to the target closest to the level's distance (plan: farthest).
-- Word ladder shapes: progress `{path, undo_used}`, solve_stats `{steps, par}`, reveal `{path, shortest_count}`,
-  answer_key = the two end words sorted and joined with "-" (direction-independent).
+- Word ladder rules (Tasks 6–7): steps are any allowed word one letter off (repeats ok, 40 max, one undo); rejected
+  words only show a message. Par, start, target and the revealed path use the level's common words, so rarer words
+  can beat par; the fallback is the closest distance (plan: farthest). answer_key is direction-independent.
+  Reveal `{path, shortest_count, from_last}` via `reveal(solution, progress)` · see docs/build-log.md.
 - `is_inflected` and `allowed_words(length)` live in app/words.py, so games don't import each other.
-- Word ladder screen (Task 7): undo is sent as `{"undo": true}` (JSON true).
+- Result panel hook (Task 7, Sia approved a generic CardFrame edit): `GAME_RESULTS` may add `badge` and `Section`.
+  Shared `Tile`, `StatusLine`, `LifePill` and a dev-only `/kit` page · see docs/design.md.
+- Temporary: the feed alternates Word guess and Word ladder (`_alternate` in services.py) until Task 8's picker.
 - Task 5b (not in the plan): leaving a card is pending until 2 cards away or the feed is left; time only
   while active and visible · see web/CLAUDE.md, "Leaving a card".
 - Task 5b: answers for moved-on cards only on request (Reveal answer, GET /reveal); Like/Less undoable
@@ -91,6 +88,9 @@ Task 9: Mini sudoku logic · `feat/mini-sudoku-logic` · review approved; PR ope
 - Deferred review minors for the final review: `.superpowers/sdd/2026-11-23-puzzle-feed/progress.md` (local ledger).
 
 ## Later (not scheduled)
+- Word ladder stretch: an "Is there a way?" hint (move `{hint: true}`, marks the card hinted, not a fast solve), and a
+  flip to show a shortest ladder after solving. Both agreed with Sia as stretch.
+- How to play on a short, ended Word ladder card is ~57px taller than the card (it scrolls); consider a min height.
 - New game (Sia): a two-row Word guess variant. Row 1 is a pre-scored clue word (1 right spot, 2 in-the-word
   letters; 6 letters at the easiest level); row 2 is where you guess the final word; fewer guesses = better.
   First game after the cut line, before Mastermind and chess, in its own chat once the engine works.
