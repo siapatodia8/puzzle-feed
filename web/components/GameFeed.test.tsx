@@ -88,3 +88,25 @@ test("Escape closes the panel and Got it does too", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Got it" }));
   await waitFor(() => expect(screen.queryByRole("region", { name: "How to play" })).not.toBeInTheDocument());
 });
+
+test("if a later card fails to load, the cards that arrived are kept", async () => {
+  vi.mocked(api.gamePuzzle)
+    .mockReset()
+    .mockImplementationOnce(async () => ladder())
+    .mockRejectedValue(new Error("down"));
+  render(<GameFeed game="word_ladder" />);
+  expect(await screen.findAllByRole("article", { name: "Word ladder" })).toHaveLength(1);
+});
+
+test("while the panel is open the card nav is hidden and the arrow keys don't move the feed", async () => {
+  render(<GameFeed game="word_ladder" />);
+  await screen.findAllByRole("article");
+  expect(screen.getByRole("navigation", { name: "Cards" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "How to play" }));
+  expect(screen.queryByRole("navigation", { name: "Cards" })).not.toBeInTheDocument();
+  vi.mocked(Element.prototype.scrollIntoView).mockClear();
+  await userEvent.keyboard("{ArrowDown}");
+  expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.getByRole("navigation", { name: "Cards" })).toBeInTheDocument();
+});

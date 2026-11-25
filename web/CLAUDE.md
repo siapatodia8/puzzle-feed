@@ -37,7 +37,7 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
 - Seen: active and visible for `SEEN_MS` (1.5s) in total, or started. Never-seen cards send nothing.
 - Leaving never ends a card. A seen card that stops being active is passed once per mount
   (`POST /cards/{id}/pass`, `keepalive`; `passBody`, `passCard`) when the active card is `LEAVE_DISTANCE` (2) cards away (`far`), or on leaving the
-  feed: a plain sidebar click (not modifier or new-tab clicks), back/forward off "/" (Sidebar's pathname
+  feed: a plain sidebar click (not modifier or new-tab clicks), back/forward off or between feed pages, "/" or /games/* (Sidebar's pathname
   effect), or `pagehide`. Each calls `flushLeave()` (`lib/activeCard.ts`); entries outlive unmount.
   A pass is a skip signal for the engine: the card stays playable (no result panel, keys work on return).
 - `elapsed_ms` counts only while active, the page is visible and How to play is closed; it keeps adding up

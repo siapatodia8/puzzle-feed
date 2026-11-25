@@ -3,7 +3,7 @@
 import { ChartColumn, House, LayoutGrid, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type MouseEvent, useCallback, useEffect, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import TodayProgress from "@/components/TodayProgress";
 import { flushLeave } from "@/lib/activeCard";
@@ -44,6 +44,11 @@ function useTodayProgress(): ProgressSummary {
   useEffect(() => {
     reload();
     window.addEventListener(PROGRESS_CHANGED, reload);
+    // A laptop asleep over midnight misses the timer: reload when the page is shown again.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reload();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     let timer: ReturnType<typeof setTimeout>;
     const nextDay = () => {
       reload();
@@ -52,6 +57,7 @@ function useTodayProgress(): ProgressSummary {
     timer = setTimeout(nextDay, untilMidnight());
     return () => {
       window.removeEventListener(PROGRESS_CHANGED, reload);
+      document.removeEventListener("visibilitychange", onVisible);
       clearTimeout(timer);
     };
   }, [reload]);
@@ -68,8 +74,12 @@ export default function Sidebar() {
 
   // Any route other than the feed means the feed was left (back/forward included): end its pending cards.
   // Next swaps the page before this runs; the cards stay registered for exactly this (lib/activeCard.ts).
+  // Going between two feed pages ("/" and /games/x, back/forward included) leaves a feed too.
+  const lastPath = useRef<string | null>(null);
   useEffect(() => {
-    if (!inFeed(pathname)) flushLeave();
+    const changed = lastPath.current !== null && lastPath.current !== pathname;
+    lastPath.current = pathname;
+    if (changed || !inFeed(pathname)) flushLeave();
   }, [pathname]);
 
   return (

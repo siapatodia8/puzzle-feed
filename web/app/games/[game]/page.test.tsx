@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-import GamePage from "./page";
+import GamePage, { generateMetadata } from "./page";
 
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -16,4 +16,8 @@ test("a known game renders its one-game feed", async () => {
 
 test("an unknown game id is a 404", async () => {
   await expect(GamePage({ params: Promise.resolve({ game: "chess" }) })).rejects.toThrow("NEXT_NOT_FOUND");
+});
+
+test("the page title is the game's name", async () => {
+  expect(await generateMetadata({ params: Promise.resolve({ game: "word_ladder" }) })).toEqual({ title: "Word ladder" });
 });

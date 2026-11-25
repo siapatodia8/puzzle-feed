@@ -139,6 +139,15 @@ test("back/forward still passes the card when the feed has already unmounted", (
   expect(api.endCard).not.toHaveBeenCalled();
 });
 
+test("back/forward between two feed pages passes the card too", () => {
+  const { rerender } = feedWithSidebar();
+  advance(2000);
+  nav.path = "/games/word_guess";
+  rerender(<Sidebar />);
+  expect(api.passCard).toHaveBeenCalledTimes(1);
+  expect(api.endCard).not.toHaveBeenCalled();
+});
+
 test("clicking For you while on the feed ends nothing", async () => {
   feedWithSidebar();
   advance(2000);

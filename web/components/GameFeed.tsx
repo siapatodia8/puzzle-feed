@@ -49,7 +49,14 @@ export default function GameFeed({ game }: { game: GameId }) {
   // Cards are fetched one at a time: each /puzzle call serves (and records) a card.
   const load = useCallback(async (count: number) => {
     const cards: Card[] = [];
-    for (let i = 0; i < count; i++) cards.push(await gamePuzzle(game));
+    for (let i = 0; i < count; i++) {
+      try {
+        cards.push(await gamePuzzle(game));
+      } catch (e) {
+        if (cards.length === 0) throw e; // keep the cards that did arrive
+        break;
+      }
+    }
     return cards;
   }, [game]);
 
@@ -82,7 +89,7 @@ export default function GameFeed({ game }: { game: GameId }) {
           <Feed load={load} showHowTo={false} paused={howTo} />
         </div>
         {howTo && info && (
-          <div className="flex shrink-0 items-center pr-24">
+          <div className="flex shrink-0 items-center pr-10">
             {/* Turned half way round so HowToCard's own back-face shows it the right way up. */}
             <div className={`${CARD_SIZE} relative rotate-y-180 transform-3d`}>
               <HowToCard info={info} pastel={theme.pastel} open onClose={() => toggle(false)} closeRef={closer} />

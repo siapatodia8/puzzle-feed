@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import Sidebar from "@/components/Sidebar";
@@ -58,10 +58,24 @@ test("updates after a puzzle is solved", async () => {
   expect(await screen.findByText("All streaks kept")).toBeInTheDocument();
 });
 
-test("keeps the last numbers when the server can't be reached", async () => {
-  vi.mocked(api.games).mockRejectedValue(new Error("down"));
+test("keeps the last numbers when a reload can't reach the server", async () => {
+  vi.mocked(api.games).mockResolvedValueOnce(makeGames({ mini_sudoku: { streak: 1, best_streak: 1, solved_today: 2 } }));
   render(<Sidebar />);
-  expect(await screen.findByText("Solved today: 0")).toBeInTheDocument();
+  expect(await screen.findByText("Solved today: 2")).toBeInTheDocument();
+  vi.mocked(api.games).mockRejectedValue(new Error("down"));
+  act(() => announceProgress());
+  await waitFor(() => expect(api.games).toHaveBeenCalledTimes(2));
+  expect(screen.getByText("Solved today: 2")).toBeInTheDocument();
+});
+
+test("reloads when the page is shown again (a laptop asleep over midnight)", async () => {
+  render(<Sidebar />);
+  await act(async () => {});
+  expect(api.games).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(api.games).toHaveBeenCalledTimes(2);
 });
 
 test("reloads at local midnight so a new day starts fresh", async () => {

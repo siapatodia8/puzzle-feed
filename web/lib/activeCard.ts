@@ -1,6 +1,6 @@
 /**
  * Cards that leaving the feed must pass: the active card and any card left but still pending (see
- * web/CLAUDE.md, "Leaving a card"). Leaving the feed (a sidebar link, back/forward away from "/", or the
+ * web/CLAUDE.md, "Leaving a card"). Leaving the feed (a sidebar link, back/forward away from a feed page ("/" or /games/*), or the
  * page closing) calls flushLeave(), which calls each card's callback once; a callback passes its card
  * (a skip signal; the card is not ended) only if the card was seen, and CardFrame's once-only guard makes a
  * repeat harmless.

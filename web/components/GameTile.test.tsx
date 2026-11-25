@@ -14,6 +14,13 @@ test("a game never solved says to solve one, and offers Try it", () => {
   expect(tile()).toHaveAttribute("data-streak", "none");
 });
 
+test("link names say which game they open", () => {
+  const { rerender } = render(<GameTile game={makeGame({ game: "mini_sudoku", name: "Mini sudoku" })} />);
+  expect(screen.getByRole("link", { name: "Try it Mini sudoku" })).toBeInTheDocument();
+  rerender(<GameTile game={makeGame({ streak: 2, best_streak: 2 })} />);
+  expect(screen.getByRole("link", { name: "Play Word guess" })).toBeInTheDocument();
+});
+
 test("a lapsed streak says to solve today, and offers Play", () => {
   render(<GameTile game={makeGame({ best_streak: 5 })} />);
   expect(screen.getByText("No streak — solve today to start one")).toBeInTheDocument();
