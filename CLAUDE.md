@@ -45,6 +45,7 @@ changes, update docs/engine.md or that game's doc in the same PR.
 
 ## Commands
 - Dev (both apps): `npm run dev` -> http://localhost:3000
+- Demo (fresh seeded `api/demo.db`): `npm run demo` (reseeds every start; docs/demo.md)
 - API tests: `cd api && uv run pytest -v`
 - Web tests: `npm --prefix web test`
 - Install: `npm install` (repo root, for `npm run dev`), `cd api && uv sync`, `npm --prefix web ci`
