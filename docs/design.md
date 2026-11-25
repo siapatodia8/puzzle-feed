@@ -105,7 +105,18 @@ See them all at /kit (dev only).
    "N under par" in `hit`, "+N" white); then "The shortest was N steps, and there were K ways." Gave up:
    the same line, then "From WORD you were N steps away:" with a 28px mini ladder (scrolls in a `ScrollBox` capped at 156px), or
    "WORD was a dead end: no path from there."; if you never moved, one shortest ladder from the start.
-8. **Games and Stats tabs.** Heading plus one muted line "Coming soon" until Tasks 11 and 12.
+8. **Stats tab.** Heading plus one muted line "Coming soon" until Task 12.
+
+### Games tab and one-game page (Task 11b)
+- Games tab: heading "Games", then a grid of `GameTile`s (`sticker`, the game's pastel, min 420px high): name (800, 24px)
+  with a "Level N" chip, a one-line description, then at the bottom a streak line (flame, filled `flame` only when live),
+  a "Solved today" check when solved_today > 0, and a `press` pill link to `/games/[game]`.
+  Never solved: "Solve one to start a streak" + "Try it" (sparkles). Lapsed: "No streak — solve today to start one" + "Play".
+  Live: "N-day streak" + "Play". Loading and error use the feed's `MessageCard`.
+- One-game page (`/games/[game]`): header with "All games" (arrow-left), the game's name (h1) and one "How to play" pill
+  (info icon) that opens the game's How to play card as a panel beside the cards. Cards have no i button. Same feed
+  behavior as For you.
+  Unknown game: 404.
 
 ### Mini sudoku (Task 10)
 - Calm paper grid: 2.5px ink outer border (rounded-tile), 2px ink box lines, 1px `empty-line` cell lines, every cell
@@ -123,7 +134,8 @@ See them all at /kit (dev only).
   - counted > 0, all kept: full ring + "All streaks kept".
   - counted = 0: no ring; "Solved today: N" + "Play a game 3 days in a row to add it here".
   - longestStreak > 0: flame + "Longest streak N".
-- Task 5 renders the counted = 0 state with zeros; Task 11 wires real data.
+- Real data from `GET /games` (`summarizeProgress`): counted = games with a live streak >= goal, keptToday = those solved
+  today, solvedToday = solves today across games, longestStreak = the best streak any game has reached (`best_streak`).
 
 ## Motion
 - When a guess is scored, its tiles pop in left to right (`animate-pop`, 60ms stagger, small scale

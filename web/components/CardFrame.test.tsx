@@ -6,6 +6,7 @@ import CardFrame from "@/components/CardFrame";
 import { GAME_RESULTS } from "@/components/games";
 import * as api from "@/lib/api";
 import { flushLeave, resetLeaves } from "@/lib/activeCard";
+import { PROGRESS_CHANGED } from "@/lib/progressEvents";
 import { makeLadderView, makeSudokuView, makeView, SUDOKU_6_SOLUTION } from "@/test/fixtures/cards";
 import type { CardView, EndOut } from "@/lib/types";
 
@@ -605,4 +606,34 @@ describe("gave up: the tally chip", () => {
     await screen.findByText("Gave up");
     expect(screen.queryByText(/mistake/)).not.toBeInTheDocument();
   });
+});
+
+// Task 11b
+test("showHowTo={false} hides the i button and the How to play back", () => {
+  render(<CardFrame view={makeView()} active showHowTo={false} />);
+  expect(screen.queryByRole("button", { name: "How to play" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "How to play", hidden: true })).not.toBeInTheDocument();
+});
+
+test("a solve tells the rest of the page once its /end has landed; a give up does not", async () => {
+  const heard = vi.fn();
+  window.addEventListener(PROGRESS_CHANGED, heard);
+  vi.mocked(api.move).mockResolvedValue({
+    progress: { guesses: [{ word: "crane", marks: ["hit", "hit", "hit", "hit", "hit"] }] },
+    feedback: {},
+    solved: true,
+    failed: false,
+    error: null,
+  });
+  const { unmount } = renderCard();
+  await userEvent.keyboard("crane{Enter}");
+  await screen.findByText("Solved");
+  expect(heard).toHaveBeenCalledTimes(1);
+  unmount();
+  heard.mockClear();
+  renderCard(makeView({ card_id: 2 }));
+  await userEvent.click(screen.getByRole("button", { name: "Give up" }));
+  await screen.findByText("Gave up");
+  expect(heard).not.toHaveBeenCalled();
+  window.removeEventListener(PROGRESS_CHANGED, heard);
 });

@@ -3,20 +3,25 @@
 import random
 from typing import Literal
 
-from sqlalchemy import update
+from sqlalchemy import func, update
 from sqlmodel import Session, select
 
 from app.engine.difficulty import LevelState, level_outcome, next_level
 from app.engine.interest import WINDOW, recency_scores
 from app.engine.picker import pick_next_game
 from app.engine.signals import card_outcome, card_points, classify_end
+from app.engine.streaks import display_streak, record_solve, streak_candidates, streak_slot
 from app.games import GAMES
 from app.games.base import GameId
 from app.models import Card, Event, GameState, Puzzle
-from app.schemas import CardOut, EndIn, EndOut, MoveOut, PassIn
+from app.schemas import CardOut, EndIn, EndOut, GameOut, MoveOut, PassIn
 
 
 class CardNotFound(Exception):
+    pass
+
+
+class UnknownGame(Exception):
     pass
 
 
@@ -44,10 +49,14 @@ def _state(session: Session, game: str) -> GameState:
     return state
 
 
-def _card_out(card: Card, puzzle: Puzzle) -> CardOut:
+def _read_state(session: Session, game: str) -> GameState:
+    """A game's state for reading: the defaults if it has no row yet (writes nothing)."""
+    return session.get(GameState, game) or GameState(game=game)
+
+
+def _card_out(card: Card, puzzle: Puzzle, streak: int) -> CardOut:
     return CardOut(
-        card_id=card.id, game=puzzle.game, level=puzzle.level,
-        streak=0,  # until Task 11
+        card_id=card.id, game=puzzle.game, level=puzzle.level, streak=streak,
         puzzle=puzzle.public, progress=card.progress, result=card.result, ended=card.ended,
     )
 
@@ -85,18 +94,46 @@ def _recent_feed_games(session: Session) -> list[GameId]:
     return list(reversed(newest))
 
 
+def _solved_counts(session: Session, local_date: str) -> dict[str, int]:
+    """Cards solved per game (any source) among the cards of local_date."""
+    rows = session.exec(
+        select(Puzzle.game, func.count()).join(Card, Card.puzzle_id == Puzzle.id)
+        .where(Card.result == "solved", Card.local_date == local_date).group_by(Puzzle.game)
+    ).all()
+    return dict(rows)
+
+
+def _streak_forced(session: Session, local_date: str, recent: list[GameId]) -> list[GameId]:
+    """The feed's streak slot for its next card: [game] or []. Counts today's feed cards made so far."""
+    feed_games = session.exec(
+        select(Puzzle.game).join(Card, Card.puzzle_id == Puzzle.id)
+        .where(Card.source == "feed", Card.local_date == local_date)
+    ).all()
+    streaks = {}
+    for game_id in GAMES:
+        state = _read_state(session, game_id)
+        streaks[game_id] = (state.streak_days, state.streak_last_date)
+    candidates = streak_candidates(streaks, local_date, set(_solved_counts(session, local_date)),
+                                   set(feed_games), recent)
+    slot = streak_slot(len(feed_games), candidates)
+    return [slot] if slot else []
+
+
 def serve_cards(session: Session, rng: random.Random, count: int, source: str,
                 local_date: str, game: GameId | None = None) -> list[CardOut]:
-    """Games-tab (and tests) name the game; the feed picks each card by interest."""
+    """Games-tab (and tests) name the game; the feed fills streak slots, else picks each card by interest."""
     cards = []
     for _ in range(count):
         if game is None:
-            # forced=[] until Task 11 (streak games); recent includes cards served earlier in this call
-            game_id = pick_next_game(interest_scores(session), _recent_feed_games(session), [], rng)
+            # recent and today's feed cards include cards served earlier in this call
+            recent = _recent_feed_games(session)
+            forced = _streak_forced(session, local_date, recent)
+            game_id = pick_next_game(interest_scores(session), recent, forced, rng)
         else:
             game_id = game
         impl = GAMES[game_id]
-        level = _state(session, game_id).level
+        state = _state(session, game_id)
+        level = state.level
         exclude = set(session.exec(
             select(Puzzle.answer_key).where(Puzzle.game == game_id, Puzzle.answer_key.is_not(None))
         ).all())
@@ -109,9 +146,35 @@ def serve_cards(session: Session, rng: random.Random, count: int, source: str,
                     progress=impl.initial_progress(puzzle.public))
         session.add(card)
         session.flush()
-        cards.append(_card_out(card, puzzle))
+        cards.append(_card_out(card, puzzle, display_streak(state.streak_days, state.streak_last_date, local_date)))
     session.commit()
     return cards
+
+
+def serve_game_card(session: Session, rng: random.Random, game: str, local_date: str) -> CardOut:
+    """One Games-tab card of the named game, at its level. No streak slots, no picker."""
+    if game not in GAMES:
+        raise UnknownGame(game)
+    return serve_cards(session, rng, 1, "games_tab", local_date, game=game)[0]
+
+
+def list_games(session: Session, local_date: str) -> list[GameOut]:
+    """Every registered game in GAMES order, with its live streak, best streak, level and solves on local_date."""
+    solved = _solved_counts(session, local_date)
+    out = []
+    for game_id, impl in GAMES.items():
+        state = _read_state(session, game_id)
+        out.append(GameOut(
+            game=game_id, name=impl.name, description=impl.description,
+            streak=display_streak(state.streak_days, state.streak_last_date, local_date),
+            best_streak=state.best_streak, level=state.level, solved_today=solved.get(game_id, 0),
+        ))
+    return out
+
+
+def _record_solve(state: GameState, solved_date: str) -> None:
+    state.streak_days, state.streak_last_date = record_solve(state.streak_days, state.streak_last_date, solved_date)
+    state.best_streak = max(state.best_streak, state.streak_days)
 
 
 def apply_move(session: Session, card_id: int, move: dict, local_date: str) -> MoveOut:
@@ -124,11 +187,14 @@ def apply_move(session: Session, card_id: int, move: dict, local_date: str) -> M
         card.progress = result.progress  # a new object, so SQLAlchemy sees the change
         card.started = True
         card.mistakes += int(result.mistake)
+        state = _state(session, puzzle.game)
         if result.solved:
+            if card.result != "solved":  # a streak counts the card's own local date, once per day
+                _record_solve(state, card.local_date)
             card.result = "solved"
         elif result.failed:
             card.result = "failed"
-        _state(session, puzzle.game).started = True
+        state.started = True
         if card.result is not None:  # a recorded result is the card's outcome even if /end never arrives
             interest_scores(session)
         session.commit()

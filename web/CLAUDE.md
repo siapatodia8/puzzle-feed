@@ -37,12 +37,20 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
 - Seen: active and visible for `SEEN_MS` (1.5s) in total, or started. Never-seen cards send nothing.
 - Leaving never ends a card. A seen card that stops being active is passed once per mount
   (`POST /cards/{id}/pass`, `keepalive`; `passBody`, `passCard`) when the active card is `LEAVE_DISTANCE` (2) cards away (`far`), or on leaving the
-  feed: a plain sidebar click (not modifier or new-tab clicks), back/forward off "/" (Sidebar's pathname
+  feed: a plain sidebar click (not modifier or new-tab clicks), back/forward off or between feed pages, "/" or /games/* (Sidebar's pathname
   effect), or `pagehide`. Each calls `flushLeave()` (`lib/activeCard.ts`); entries outlive unmount.
   A pass is a skip signal for the engine: the card stays playable (no result panel, keys work on return).
 - `elapsed_ms` counts only while active, the page is visible and How to play is closed; it keeps adding up
   across visits and the eventual `/end` carries the total. `/end` uses `keepalive` too.
 - `/end` always returns the answer. There is no Reveal answer, and no Skipped or Moved on chip.
+
+## Feeds
+- `Feed` takes its card loader as a prop (`load(count)`, default `nextCards`), plus `showHowTo` (default true: each card's i button)
+  and `paused` (a page-level How to play panel is open: no card is active, so no keys or play time).
+- The For you feed is `<Feed />`. The one-game feed (`components/GameFeed.tsx`, route `/games/[game]`) is
+  `<Feed load={...gamePuzzle(game)} showHowTo={false} />` under a header with "All games" and one How to play button.
+- `CardFrame` announces a solve once its `/end` lands (`lib/progressEvents.ts`); the Sidebar reloads Today's progress
+  from `GET /games` on that event, on mount and at local midnight (`summarizeProgress`, lib/progress.ts).
 
 ## Games on the client
 - `GameProps` (lib/types.ts): `{card, active, ended, reveal?, onMove(m) => Promise<MoveOut>, onFirstInput()}`;

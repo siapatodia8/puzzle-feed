@@ -26,7 +26,16 @@ function scrollBehavior(): ScrollBehavior {
  * Arrow keys, the nav arrows and one wheel or trackpad gesture each move exactly one card, counted from
  * where the feed is heading (`target`), so quick repeats move one card each.
  */
-export default function Feed() {
+type Props = {
+  /** Where cards come from: `count` of them. Defaults to the For you feed's `nextCards`. */
+  load?: (count: number) => Promise<Card[]>;
+  /** Show each card's i button (How to play on its back). The one-game page turns it off. */
+  showHowTo?: boolean;
+  /** The page shows its own How to play panel: no card takes keys or counts play time, and the nav arrows are hidden. */
+  paused?: boolean;
+};
+
+export default function Feed({ load: loader = nextCards, showHowTo = true, paused = false }: Props) {
   const [views, setViews] = useState<CardView[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   /** Shown under the last card when a top-up failed or brought nothing new; the top-up waits for Try again. */
@@ -47,12 +56,16 @@ export default function Feed() {
   const observed = useRef(0);
   const known = useRef(new Set<number>());
   const list = useRef<HTMLDivElement>(null);
+  const loaderRef = useRef(loader);
+  useEffect(() => {
+    loaderRef.current = loader;
+  }, [loader]);
 
   // State changes happen in the promise callbacks, after the request returns.
   const load = useCallback((count: number) => {
     if (fetching.current) return;
     fetching.current = true;
-    nextCards(count)
+    loaderRef.current(count)
       .then((cards) => {
         const fresh = cards.filter((c) => !known.current.has(c.card_id));
         fresh.forEach((c) => known.current.add(c.card_id));
@@ -139,14 +152,14 @@ export default function Feed() {
   // Arrow keys move one card. Games handle their own keys first (capture phase) and mark them handled.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (paused || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
       step(e.key === "ArrowDown" ? 1 : -1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [step]);
+  }, [step, paused]);
 
   const stepRef = useRef(step);
   useEffect(() => {
@@ -227,7 +240,8 @@ export default function Feed() {
           >
             <CardFrame
               view={view}
-              active={i === active}
+              active={i === active && !paused}
+              showHowTo={showHowTo}
               far={Math.abs(i - active) >= LEAVE_DISTANCE}
               onStart={markStarted}
               onEnded={markEnded}
@@ -241,6 +255,8 @@ export default function Feed() {
           </section>
         ))}
       </div>
+      {/* Hidden while the page's How to play panel is open: the panel takes the room beside the cards. */}
+      {!paused && (
       <nav aria-label="Cards" className="absolute top-1/2 right-8 flex -translate-y-1/2 flex-col gap-3">
         <button
           type="button"
@@ -261,6 +277,7 @@ export default function Feed() {
           <ChevronDown size={18} strokeWidth={2.5} aria-hidden />
         </button>
       </nav>
+      )}
     </div>
   );
 }

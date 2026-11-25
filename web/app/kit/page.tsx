@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Check, Clock, Flag, Heart, Info, List, Target, Thum
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import GameTile from "@/components/GameTile";
 import { GAME_SCREENS } from "@/components/games";
 import HowToCard from "@/components/HowToCard";
 import Keypad, { type KeyState } from "@/components/games/Keypad";
@@ -342,6 +343,12 @@ export default function KitPage() {
             ))}
           </ScrollBox>
         </div>
+      </Section>
+
+      <Section title="Games tab tiles">
+        <GameTile game={{ game: "word_guess", name: "Word guess", description: "Find the hidden word. Each guess shows which letters are in place, in the word, or not in it.", streak: 4, best_streak: 6, level: 3, solved_today: 1 }} />
+        <GameTile game={{ game: "word_ladder", name: "Word ladder", description: "Change one letter at a time to turn the start word into the target.", streak: 0, best_streak: 2, level: 2, solved_today: 0 }} />
+        <GameTile game={{ game: "mini_sudoku", name: "Mini sudoku", description: "Fill the grid so every row, column and box has each number once.", streak: 0, best_streak: 0, level: 1, solved_today: 0 }} />
       </Section>
 
       <Section title="Cards">

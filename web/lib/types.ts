@@ -14,6 +14,20 @@ export type Card = {
   ended: boolean;
 };
 
+/** Mirrors GameOut (GET /games): one game's state for the Games tab and today's progress. */
+export type GameOut = {
+  game: GameId;
+  name: string;
+  description: string;
+  /** The live streak: 0 once a day is missed. */
+  streak: number;
+  /** 0 = never solved. */
+  best_streak: number;
+  level: number;
+  /** Cards of this game solved on the request's local date. */
+  solved_today: number;
+};
+
 /** The feed's per-card state on the client. */
 export type CardView = Card & { started: boolean };
 

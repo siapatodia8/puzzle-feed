@@ -318,3 +318,24 @@ test("an empty first load says there are no puzzles, with Try again", async () =
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findAllByText("Word guess")).toHaveLength(3);
 });
+
+// Task 11b: the card loader and the How to play switch are props.
+test("loads cards with a loader prop instead of nextCards", async () => {
+  const load = vi.fn().mockResolvedValue([card(1), card(2), card(3)]);
+  render(<Feed load={load} />);
+  expect(await screen.findAllByText("Word guess")).toHaveLength(3);
+  expect(load).toHaveBeenCalledWith(3);
+  expect(api.nextCards).not.toHaveBeenCalled();
+});
+
+test("the For you feed still shows the i button; showHowTo={false} hides it on every card", async () => {
+  vi.mocked(api.nextCards).mockResolvedValue([card(1), card(2), card(3)]);
+  const { unmount } = render(<Feed />);
+  await cardsReady(3);
+  expect(screen.getAllByRole("button", { name: "How to play" })).toHaveLength(3);
+  unmount();
+  observed = [];
+  render(<Feed load={() => Promise.resolve([card(4), card(5), card(6)])} showHowTo={false} />);
+  await cardsReady(3);
+  expect(screen.queryByRole("button", { name: "How to play" })).not.toBeInTheDocument();
+});

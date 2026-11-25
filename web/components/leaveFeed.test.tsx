@@ -10,6 +10,7 @@ import { makeView } from "@/test/fixtures/cards";
 
 vi.mock("@/lib/api", () => ({
   nextCards: vi.fn(),
+  games: vi.fn().mockResolvedValue([]),
   move: vi.fn(),
   endCard: vi.fn(),
   like: vi.fn(),
@@ -133,6 +134,15 @@ test("back/forward still passes the card when the feed has already unmounted", (
   advance(2000);
   // Next swaps the page and updates the sidebar in one commit, so the card unmounts first.
   nav.path = "/games";
+  rerender(<Sidebar />);
+  expect(api.passCard).toHaveBeenCalledTimes(1);
+  expect(api.endCard).not.toHaveBeenCalled();
+});
+
+test("back/forward between two feed pages passes the card too", () => {
+  const { rerender } = feedWithSidebar();
+  advance(2000);
+  nav.path = "/games/word_guess";
   rerender(<Sidebar />);
   expect(api.passCard).toHaveBeenCalledTimes(1);
   expect(api.endCard).not.toHaveBeenCalled();

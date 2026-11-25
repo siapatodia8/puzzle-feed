@@ -118,3 +118,12 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   reused or closest pairs, so every path gets the rule. Par is never below the word length, so the level table
   moved (levels 3–8 changed); with 100 random starts per puzzle every level hits its exact par in at least 99.6% of
   seeds, in under ~10 ms.
+
+- [x] Task 11: Streaks and Games tab · `feat/streaks-games-tab` · tests: 250 api + 2 Postgres-only, 297 web
+  How it works: the server records a streak the moment a move solves a card (one solve per local day; a missed day
+  shows 0; a late solve of an older card never resets a live streak). The feed's first 3 cards of a day are the longest
+  live streaks not yet solved or shown, then one more every 2 cards (`streak_slot`, pure). `GET /games` lists each
+  game's streak, best streak, level and solves today; the Games tab shows them as pastel tiles, and Play opens a
+  one-game feed: the same Feed with a different card loader (`gamePuzzle`), one How to play button in the header,
+  no i on the cards. The sidebar's Today's progress reloads after each solve, at local midnight and on wake.
+  Every local_date the API accepts must be a real calendar date (422 otherwise).
