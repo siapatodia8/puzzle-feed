@@ -29,3 +29,9 @@ test("shows the longest streak only when above zero", () => {
   rerender(<TodayProgress counted={0} keptToday={0} solvedToday={0} longestStreak={5} />);
   expect(screen.getByText("Longest streak 5")).toBeInTheDocument();
 });
+
+test("has no section label, only its accessible name", () => {
+  render(<TodayProgress counted={2} keptToday={1} solvedToday={1} longestStreak={0} />);
+  expect(screen.queryByText("Today's progress")).not.toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Today's progress" })).toBeInTheDocument();
+});

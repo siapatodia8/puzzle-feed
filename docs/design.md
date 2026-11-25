@@ -49,7 +49,7 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
   Like and Less are toggles (`aria-pressed`): click again to undo; turning one on turns the other off.
 - Nav arrows (far right of the feed): 36px `press` circles, chevron up and down.
 - Sidebar: wordmark "Nybblets" 20px/800, tight tracking. Nav: active = black pill, white text, 600;
-  inactive = muted text. Today's progress at the bottom.
+  inactive = muted text. The lives and Today's progress sit at the bottom, 28px apart, with 56px clear under them (room for the dev indicator). Neither has a section label.
 - Tiles: 44px squares, 12px radius, letter 600 weight, shown uppercase.
   Scored tiles carry `data-mark` (hit, present, miss); typed and empty ones carry `data-state`.
 - Pastel per game: set in the game registries (see web/CLAUDE.md, "Games on the client").
@@ -69,7 +69,7 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
 ### Shared components
 - `Tile` (components/tiles.tsx): letter tile, sizes lg/sm, looks hit, present, miss, typed, empty, start, error.
 - `StatusLine` (ui.tsx): the hint under a grid, or the server's error verbatim.
-- `LivesHearts` (components/LivesHearts.tsx): the sidebar's "Lives" block, see Daily lives below.
+- `LivesHearts` (components/LivesHearts.tsx): the sidebar's hearts and count in words, see Daily lives below.
 - `RoundButton` takes `hint`: the reason it is disabled, as its tooltip (`title`).
 - `Keypad` (games/Keypad.tsx): QWERTY keys; marks are optional.
 - `ScrollBox` (components/ScrollBox.tsx): an inner scroll area that wheel-scrolls inside the feed.
@@ -109,10 +109,10 @@ See them all at /kit (dev only).
 
 ### Daily lives
 3 lives a day, shared by all games, reset at local midnight. The server owns the count (`GET /lives`, and every move returns `lives_left`).
-- **Sidebar hearts** (`LivesHearts`, above Today's progress): a muted 13px "Lives" label, then three 22px hearts. An unused life is a
-  filled pink `Heart` (`present`); a used one is a muted `HeartCrack`. Used hearts sit on the right. The row is named and titled
-  "N of 3 lives left · resets at midnight". Hidden until the first load. Refreshed on load, after every move (`lives_left`), at
-  local midnight and when the page is shown again.
+- **Sidebar hearts** (`LivesHearts`, above Today's progress, no label): one line, a 12px gap between three 22px hearts and the count in words
+  (14px/600): "2 lives left", "1 life left", or "Back tomorrow" at 0. An unused life is a pink-filled `Heart` with an ink outline (2.5 stroke); a
+  used one is a `HeartCrack` in `empty-line`. Used hearts sit on the right. The row is named and titled "N of 3 lives left · resets at
+  midnight". Hidden until the first load. Refreshed on load, after every move (`lives_left`), at local midnight and when the page is shown again.
 - **Card button**: a `HeartPulse` `RoundButton` in the action column, labelled by game (`GAME_LIFE`): "Undo" (Word ladder),
   "Hint" (Mini sudoku), "+1 guess" (Word guess). Order: Like, life, Give up, Level, Less. One click spends a life at once.
   Disabled (40% opacity, `aria-disabled`, the reason as tooltip) when: "No lives left today", "This puzzle is over", or the game
@@ -160,6 +160,7 @@ Page `max-w-[1100px]`, heading "Stats", then in order:
   only (Gave up / Solved, time, "N mistakes", or a "No mistakes" badge when solved clean).
 
 ## Today's progress (sidebar)
+No visible heading (the section keeps the accessible name "Today's progress"). The ring is 48px, 14px from the text.
 - Goal = games with a streak of at least `STREAK_GOAL_MIN` (3) days, in `web/lib/progress.ts`.
 - `TodayProgress {counted, keptToday, solvedToday, longestStreak}`:
   - counted > 0, not all kept: ring (`wg` track, `hit` arc) + "{kept} of {counted}" (800, 20px) + "streaks kept".

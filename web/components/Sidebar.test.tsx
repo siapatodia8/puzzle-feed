@@ -100,6 +100,7 @@ test("shows today's lives as hearts, loaded from GET /lives", async () => {
   render(<Sidebar />);
   expect(await livesImg(2)).toBeInTheDocument();
   expect(document.querySelectorAll('[data-heart="used"]')).toHaveLength(1);
+  expect(screen.getByText("2 lives left")).toBeInTheDocument();
 });
 
 test("the hearts follow a move's lives_left without another GET", async () => {

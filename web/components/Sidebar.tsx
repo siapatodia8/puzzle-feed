@@ -91,7 +91,7 @@ export default function Sidebar() {
   }, [pathname]);
 
   return (
-    <aside className="flex h-screen w-60 shrink-0 flex-col justify-between px-5 py-7">
+    <aside className="flex h-screen w-60 shrink-0 flex-col justify-between px-5 pb-14 pt-7">
       <div className="flex flex-col gap-8">
         <p className="px-3 text-xl font-extrabold tracking-tighter">Nybblets</p>
         <nav aria-label="Main" className="flex flex-col gap-1">
@@ -117,7 +117,7 @@ export default function Sidebar() {
           })}
         </nav>
       </div>
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-7">
         {lives && <LivesHearts left={lives.left} max={lives.max} />}
         <TodayProgress {...progress} />
       </div>

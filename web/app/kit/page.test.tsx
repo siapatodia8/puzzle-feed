@@ -13,6 +13,8 @@ describe("/kit", () => {
     for (const left of [3, 1, 0]) {
       expect(screen.getByRole("img", { name: `${left} of 3 lives left · resets at midnight` })).toBeInTheDocument();
     }
+    expect(screen.getByText("Back tomorrow")).toBeInTheDocument();
+    expect(screen.getByText("1 life left")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Undo" })).not.toHaveAttribute("aria-disabled");
     expect(screen.getByRole("button", { name: "Hint" })).toHaveAttribute("title", "Select a cell first");
     expect(screen.getByRole("button", { name: "+1 guess" })).toHaveAttribute("title", "No lives left today");
