@@ -11,12 +11,14 @@ type RoundButtonProps = {
   controls?: string;
   /** Why it is disabled: shown as the tooltip (the title also describes the button to assistive tech). */
   hint?: string;
+  /** Never take focus on a mouse click (so Enter or Space can't press it again while a game is being played). */
+  noFocus?: boolean;
   /** Fill when pressed: `present` (pink, the default) or `ink` (black with a white icon). */
   tone?: "present" | "ink";
 };
 
 /** 42px sticker circle with a label underneath. `disabled` only looks disabled; the handler decides. */
-export function RoundButton({ icon: Icon, label, onClick, pressed, disabled, expanded, controls, tone, hint }: RoundButtonProps) {
+export function RoundButton({ icon: Icon, label, onClick, pressed, disabled, expanded, controls, tone, hint, noFocus }: RoundButtonProps) {
   return (
     <div className="flex flex-col items-center gap-1">
       <button
@@ -28,6 +30,7 @@ export function RoundButton({ icon: Icon, label, onClick, pressed, disabled, exp
         aria-expanded={expanded}
         aria-controls={controls}
         data-tone={tone === "ink" ? "ink" : undefined}
+        onMouseDown={noFocus ? (e) => e.preventDefault() : undefined}
         onClick={onClick}
         className="press flex size-[42px] items-center justify-center rounded-full aria-disabled:cursor-default aria-disabled:opacity-40"
       >

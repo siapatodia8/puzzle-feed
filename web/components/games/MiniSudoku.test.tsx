@@ -402,9 +402,14 @@ test("keys never send a move on a hinted cell", async () => {
   expect(onMove).not.toHaveBeenCalledWith(expect.objectContaining({ row: 0, col: 1 }));
 });
 
-test("the life control needs a selected cell", () => {
+test("the life control is open while a cell is selected", () => {
   setup({ registerLife });
   expect(lifeControl().blocked).toBeNull();
+});
+
+test("the life control is blocked once no cell can be selected (grid full)", () => {
+  setup({ registerLife, card: makeSudokuView({ progress: { entries: SUDOKU_6_SOLUTION, mistakes: 0, conflicts: [], hinted: [] } }) });
+  expect(lifeControl().blocked).toBe("Select a cell first");
 });
 
 test("the life control is blocked with no selected cell (card not active)", () => {

@@ -22,6 +22,7 @@ import HowToCard from "@/components/HowToCard";
 import { Chip, PillButton, RoundButton } from "@/components/ui";
 import { clearPendingLeave, setPendingLeave } from "@/lib/activeCard";
 import { endCard, like, move, passCard, showLess, undoShowLess, unlike } from "@/lib/api";
+import { PUZZLE_OVER } from "@/components/games/useLifeControl";
 import { setLivesLeft, useLives } from "@/lib/lives";
 import { announceProgress } from "@/lib/progressEvents";
 import { passBody, readWatch, runWatch, SEEN_MS, STOPPED } from "@/lib/feedLogic";
@@ -254,12 +255,23 @@ export default function CardFrame({ view, active, far = false, showHowTo = true,
 
   // Why the life button is off, or null. The server still has the last word on every life move.
   const lifeBlocked = ended
-    ? "This puzzle is over"
+    ? PUZZLE_OVER
     : lives?.left === 0
       ? "No lives left today"
       : lifeControl
         ? lifeControl.blocked
         : "Not ready yet";
+
+  const life = GAME_LIFE[view.game];
+  /**
+   * One click, one life. A click while a move is still in flight (a double-click on a fast server) or a
+   * repeat of one (`detail > 1`) is ignored. The game's `use` sends its life move synchronously, so the
+   * in-flight move is the lock.
+   */
+  const spendLife = (e?: { detail?: number }) => {
+    if (lifeBlocked !== null || pendingMove.current || (e?.detail ?? 0) > 1) return;
+    lifeControl?.use();
+  };
 
   const endReveal = outcome?.end?.reveal ?? null;
 
@@ -337,15 +349,16 @@ export default function CardFrame({ view, active, far = false, showHowTo = true,
       </div>
       <div className="flex flex-col gap-4">
         <RoundButton icon={Heart} label="Like" pressed={liked} onClick={toggleLike} />
-        <RoundButton
-          icon={HeartPulse}
-          label={GAME_LIFE[view.game].label}
-          disabled={lifeBlocked !== null}
-          hint={lifeBlocked ?? undefined}
-          onClick={() => {
-            if (lifeBlocked === null) lifeControl?.use();
-          }}
-        />
+        {life && (
+          <RoundButton
+            icon={HeartPulse}
+            label={life.label}
+            noFocus
+            disabled={lifeBlocked !== null}
+            hint={lifeBlocked ?? undefined}
+            onClick={spendLife}
+          />
+        )}
         <RoundButton icon={Flag} label="Give up" disabled={ended} onClick={giveUp} />
         <LevelButton gameName={theme.name} level={view.level} />
         <RoundButton icon={EyeOff} label="Less" pressed={less} tone="ink" onClick={toggleLess} />

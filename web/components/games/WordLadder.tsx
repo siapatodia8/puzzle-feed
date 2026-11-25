@@ -7,7 +7,7 @@ import Keypad from "@/components/games/Keypad";
 import LadderRow, { wordKinds } from "@/components/games/LadderRow";
 import ScrollBox from "@/components/ScrollBox";
 import { Tile } from "@/components/tiles";
-import { useLifeControl } from "@/components/games/useLifeControl";
+import { PUZZLE_OVER, useLifeControl } from "@/components/games/useLifeControl";
 import { Chip, StatusLine } from "@/components/ui";
 import type { GameProps } from "@/lib/types";
 
@@ -106,7 +106,7 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput, 
     seen();
     void send({}, true);
   };
-  useLifeControl(registerLife, over ? "This puzzle is over" : path.length <= 1 ? "Nothing to undo yet" : null, undo);
+  useLifeControl(registerLife, over ? PUZZLE_OVER : path.length <= 1 ? "Nothing to undo yet" : null, undo);
 
   useEffect(() => {
     if (!playing) return;

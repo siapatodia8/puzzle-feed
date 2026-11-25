@@ -1,8 +1,9 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import CardFrame from "@/components/CardFrame";
+import { GAME_LIFE } from "@/components/games";
 import * as api from "@/lib/api";
 import { resetLeaves } from "@/lib/activeCard";
 import { resetLives, setLivesLeft, useLives } from "@/lib/lives";
@@ -144,14 +145,77 @@ test("a finished card disables it", async () => {
 
 test("a server error shows in the game's status line and no hearts change", async () => {
   vi.mocked(api.move).mockResolvedValue(out({ path: ["cold", "cord"] }, { error: "Nothing to undo", lives_left: 3 }));
-  renderCard(ladder());
+  const Probe = () => <p data-testid="left">{useLives()?.left ?? "?"}</p>;
+  render(
+    <>
+      <CardFrame view={ladder()} active />
+      <Probe />
+    </>,
+  );
   await userEvent.click(button("Undo"));
   expect(await screen.findByText("Nothing to undo")).toBeInTheDocument();
   expect(screen.getByRole("listitem", { name: "CORD" })).toBeInTheDocument();
+  expect(screen.getByTestId("left")).toHaveTextContent("3");
 });
 
 test("the life button is outside the card's own buttons (action column)", () => {
   renderCard(ladder());
   const article = screen.getByRole("article");
   expect(within(article).queryByRole("button", { name: "Undo" })).toBeNull();
+});
+
+test("a mouse down on the life button never takes focus", () => {
+  renderCard(ladder());
+  expect(fireEvent.mouseDown(button("Undo"))).toBe(false); // default prevented
+});
+
+test("a double-click spends exactly one life", async () => {
+  vi.mocked(api.move).mockResolvedValue(out({ path: ["cold"] }));
+  renderCard(ladder());
+  await userEvent.dblClick(button("Undo"));
+  expect(api.move).toHaveBeenCalledTimes(1);
+});
+
+test("a second click while the life move is in flight sends nothing", async () => {
+  let release!: (o: MoveOut) => void;
+  vi.mocked(api.move).mockReturnValue(new Promise((r) => (release = r)));
+  renderCard(makeView());
+  await userEvent.click(button("+1 guess"));
+  await userEvent.click(button("+1 guess"));
+  expect(api.move).toHaveBeenCalledTimes(1);
+  await act(async () => release(out({ guesses: [], extra_guesses: 1, out_of_guesses: false })));
+});
+
+test("Enter and Space after a click don't press the life button again", async () => {
+  vi.mocked(api.move).mockResolvedValue(out({ entries: makeSudokuView().progress.entries, hinted: [[0, 1]], conflicts: [], mistakes: 0 }));
+  renderCard(makeSudokuView());
+  await userEvent.click(button("Hint"));
+  await vi.waitFor(() => expect(api.move).toHaveBeenCalledTimes(1));
+  await userEvent.keyboard("{Enter} ");
+  expect(api.move).toHaveBeenCalledTimes(1);
+  expect(button("Hint")).not.toHaveFocus();
+});
+
+test("Give up on a waiting Word guess card ends it as failed", async () => {
+  const guesses = Array.from({ length: 6 }, () => ({ word: "mmmmm", marks: ["miss", "miss", "miss", "miss", "miss"] }));
+  vi.mocked(api.endCard).mockResolvedValue({ signal: "fail", level_before: 3, level_after: 2, reveal: { answer: "crane" } });
+  renderCard(makeView({ progress: { guesses, extra_guesses: 0, out_of_guesses: true } }));
+  expect(screen.getByText("Out of guesses", { selector: "p.font-extrabold" })).toBeInTheDocument();
+  await userEvent.click(button("Give up"));
+  const result = await screen.findByRole("region", { name: "Result" });
+  expect(await within(result).findByText("Level down")).toBeInTheDocument();
+  expect(within(result).getByText("Gave up")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Use a life to keep going" })).not.toBeInTheDocument();
+});
+
+test("a game without a GAME_LIFE entry has no life button", () => {
+  const saved = GAME_LIFE.word_ladder;
+  delete GAME_LIFE.word_ladder;
+  try {
+    renderCard(ladder());
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Give up" })).toBeInTheDocument();
+  } finally {
+    GAME_LIFE.word_ladder = saved;
+  }
 });

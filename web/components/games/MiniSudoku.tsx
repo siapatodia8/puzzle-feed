@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { GameResult } from "@/components/games";
 import SudokuGrid, { type SudokuCell } from "@/components/games/SudokuGrid";
-import { useLifeControl } from "@/components/games/useLifeControl";
+import { PUZZLE_OVER, useLifeControl } from "@/components/games/useLifeControl";
 import { StatusLine } from "@/components/ui";
 import type { GameProps } from "@/lib/types";
 
@@ -91,7 +91,7 @@ export default function MiniSudoku({ card, active, ended, reveal, onMove, onFirs
     seen();
     if (selected) void send({ row: selected[0], col: selected[1] }, true);
   };
-  useLifeControl(registerLife, over ? "This puzzle is over" : selected ? null : "Select a cell first", hint);
+  useLifeControl(registerLife, over ? PUZZLE_OVER : selected ? null : "Select a cell first", hint);
 
   const select = (r: number, c: number) => {
     if (!playing || !changeable(r, c)) return;

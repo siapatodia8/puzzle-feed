@@ -42,3 +42,19 @@ test("keeps the last numbers when a reload fails", async () => {
   await act(async () => reloadLives());
   expect(result.current).toEqual({ max: 3, left: 2 });
 });
+
+test("a move's lives_left beats a GET that started before it", async () => {
+  const { result } = renderHook(() => useLives());
+  let release!: (v: { max: number; used: number; left: number }) => void;
+  vi.mocked(api.lives).mockReturnValue(new Promise((r) => (release = r)));
+  let pending!: Promise<void>;
+  act(() => {
+    pending = reloadLives();
+  });
+  act(() => setLivesLeft(1));
+  await act(async () => {
+    release({ max: 3, used: 0, left: 3 });
+    await pending;
+  });
+  expect(result.current).toEqual({ max: 3, left: 1 });
+});

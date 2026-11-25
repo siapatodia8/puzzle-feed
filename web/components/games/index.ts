@@ -48,7 +48,8 @@ export const GAME_RESULTS: Record<GameId, GameResult> = {
 /** What a life buys, per game: the card's heart button shows `label` (decision: Undo / Hint / +1 guess). */
 export type GameLife = { label: string };
 
-export const GAME_LIFE: Record<GameId, GameLife> = {
+/** Optional: a game without an entry has no life button. */
+export const GAME_LIFE: Partial<Record<GameId, GameLife>> = {
   word_guess: { label: "+1 guess" },
   word_ladder: { label: "Undo" },
   mini_sudoku: { label: "Hint" },

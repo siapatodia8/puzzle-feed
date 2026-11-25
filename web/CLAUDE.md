@@ -53,7 +53,7 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
   from `GET /games` on that event, on mount and at local midnight (`summarizeProgress`, lib/progress.ts).
 
 ## Games on the client
-- `GameProps` (lib/types.ts): `{card, active, ended, reveal?, onMove(m) => Promise<MoveOut>, onFirstInput()}`;
+- `GameProps` (lib/types.ts): `{card, active, ended, reveal?, onMove(m, life?) => Promise<MoveOut>, onFirstInput(), registerLife?(control | null)}`;
   `reveal` is the `/end` reveal once the card has ended (Mini sudoku draws the answer on its board).
   `CardFrame` renders the screen, sends moves, and owns the card's single `/end`.
 - Cards are a fixed `CARD_SIZE` (380x600). A screen renders a full-height column (`h-full flex-col`): a `data-part="board"` child (`flex-1 min-h-0`) and, while playing only, a `data-part="controls"` child (`shrink-0`).

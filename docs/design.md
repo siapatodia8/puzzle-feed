@@ -45,7 +45,7 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
 
 ## Pieces
 - Round action button: 42px `press` circle, lucide icon 19px, label below 11px/500.
-  Order in the column: Like, Give up, Level, Less. Give up on an ended card looks disabled (40%).
+  Order in the column: Like, life (Daily lives, below), Give up, Level, Less. Give up on an ended card looks disabled (40%).
   Like and Less are toggles (`aria-pressed`): click again to undo; turning one on turns the other off.
 - Nav arrows (far right of the feed): 36px `press` circles, chevron up and down.
 - Sidebar: wordmark "Nybblets" 20px/800, tight tracking. Nav: active = black pill, white text, 600;
@@ -79,7 +79,7 @@ See them all at /kit (dev only).
 
 ## Screen states
 1. **Playing.** Sticker card, header "Word guess" (800, 18px); on the right the flame and streak number
-   (only when streak > 0), then the `info-button` with lucide `Info` (aria-label "How to play"). Grid = max_guesses rows by length tiles: past guesses colored by mark, the
+   (only when streak > 0), then the `info-button` with lucide `Info` (aria-label "How to play"). Grid = max_guesses + extra_guesses rows by length tiles: past guesses colored by mark, the
    current row shows typed letters (white, 2.5px ink border), empty slots dashed. In the controls under the grid:
    "Type a word, press Enter" (muted, 13px) or the server's error verbatim in `error`, then the keypad.
 2. **Solved.** Grid read-only. Below a 2px ink divider, centered chips: "Solved" (check), time m:ss

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Keypad, { keyStates } from "@/components/games/Keypad";
 import { Tile } from "@/components/tiles";
-import { useLifeControl } from "@/components/games/useLifeControl";
+import { PUZZLE_OVER, useLifeControl } from "@/components/games/useLifeControl";
 import { PillButton, StatusLine } from "@/components/ui";
 import { useLives } from "@/lib/lives";
 import type { GameProps, Mark } from "@/lib/types";
@@ -77,7 +77,7 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput, r
   };
 
   // The card's +1 guess button, and the prompt's "Use a life to keep going": one life move adds a row.
-  const useLife = () => {
+  const spendLife = () => {
     if (over) return;
     if (!inputSeen.current) {
       inputSeen.current = true;
@@ -85,7 +85,7 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput, r
     }
     void send({}, true);
   };
-  useLifeControl(registerLife, over ? "This puzzle is over" : null, useLife);
+  useLifeControl(registerLife, over ? PUZZLE_OVER : null, spendLife);
 
   /** One key from either keyboard: a lowercase letter, "Enter" or "Backspace". */
   const press = (key: string) => {
@@ -176,7 +176,7 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput, r
             {lives?.left === 0 ? "No lives left today" : "Spend a life for one more row, or end here"}
           </StatusLine>
           <div className="flex gap-2">
-            {lives?.left !== 0 && <PillButton onClick={useLife}>Use a life to keep going</PillButton>}
+            {lives?.left !== 0 && <PillButton onClick={spendLife}>Use a life to keep going</PillButton>}
             <PillButton onClick={() => void send({ decline: true })}>End</PillButton>
           </div>
         </div>
