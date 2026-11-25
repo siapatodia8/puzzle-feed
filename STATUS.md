@@ -77,8 +77,7 @@ Daily lives · `feat/daily-lives` · reviews approved; PR open, waiting for CI a
 - Mini sudoku screen (Task 10, Sia): calm paper grid, plain-digit pad (a digit fades once used `size` times), status
   line only on error; an ended board fills blanks and wrong cells with the answer; `GameProps.reveal` and
   `GameResult.tallyWhenGaveUp` (sudoku only) · see docs/design.md, web/CLAUDE.md.
-- Daily lives (Sia): 3/day shared, sidebar hearts; card button Undo / Hint / +1 guess; no fast solve after a life;
-  Word guess may "keep going" when out of guesses · docs/engine.md "Lives", migration 0003.
+- Daily lives (Sia): 3/day, sidebar hearts; card button Undo/Hint/+1 guess; no fast solve after a life · engine.md
 
 ## Problems / blockers
 - None.
@@ -88,6 +87,7 @@ Daily lives · `feat/daily-lives` · reviews approved; PR open, waiting for CI a
 - Deferred review minors for the final review: `.superpowers/sdd/2026-11-23-puzzle-feed/progress.md` (local ledger).
 
 ## Later (not scheduled)
+- Word guess board: trackpad scrolling inside the board doesn't work, dragging the scrollbar does (Sia; fix if time).
 - Mini sudoku (Sia): a compare view (your entries vs the answer) to learn from mistakes.
 - Word ladder stretch: an "Is there a way?" hint (move `{hint: true}`, marks the card hinted, not a fast solve), and a
   flip to show a shortest ladder after solving. Both agreed with Sia as stretch.
