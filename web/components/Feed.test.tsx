@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -6,6 +6,7 @@ import Feed from "@/components/Feed";
 import * as api from "@/lib/api";
 import { resetLeaves } from "@/lib/activeCard";
 import { makeView } from "@/test/fixtures/cards";
+import { settle } from "@/test/settle";
 import type { Card, CardView } from "@/lib/types";
 
 vi.mock("@/lib/api", () => ({
@@ -44,7 +45,19 @@ function card(id: number): Card {
 
 /** Wait until the cards are on screen and observed (effects can run after the DOM commits). */
 async function cardsReady(count: number) {
-  await waitFor(() => expect(observed).toHaveLength(count));
+  await settle(() => observed.length === count);
+  expect(observed).toHaveLength(count);
+}
+
+/** Wait (in React turns, not milliseconds) until `count` Word guess cards show. */
+async function cardsShown(count: number) {
+  await settle(() => screen.queryAllByText("Word guess").length === count);
+  expect(screen.getAllByText("Word guess")).toHaveLength(count);
+}
+
+async function textShown(text: string) {
+  await settle(() => screen.queryByText(text) !== null);
+  expect(screen.getByText(text)).toBeInTheDocument();
 }
 
 function showCard(index: number) {
@@ -107,7 +120,7 @@ test("shows a loading card, then the first three cards", async () => {
   vi.mocked(api.nextCards).mockResolvedValue([card(1), card(2), card(3)]);
   render(<Feed />);
   expect(screen.getByText("Loading puzzles…")).toBeInTheDocument();
-  expect(await screen.findAllByText("Word guess")).toHaveLength(3);
+  await cardsShown(3);
   expect(api.nextCards).toHaveBeenCalledWith(3);
 });
 
@@ -115,9 +128,9 @@ test("shows an error with Try again when the server can't be reached", async () 
   vi.mocked(api.nextCards).mockRejectedValueOnce(new Error("down"));
   vi.mocked(api.nextCards).mockResolvedValueOnce([card(1), card(2), card(3)]);
   render(<Feed />);
-  expect(await screen.findByText("Couldn't reach the puzzle server")).toBeInTheDocument();
+  await textShown("Couldn't reach the puzzle server");
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(await screen.findAllByText("Word guess")).toHaveLength(3);
+  await cardsShown(3);
 });
 
 test("moving to the next card tops up the feed and ends nothing yet", async () => {
@@ -130,7 +143,8 @@ test("moving to the next card tops up the feed and ends nothing yet", async () =
   advance(2000);
   showCard(1);
   showCard(1);
-  await waitFor(() => expect(api.nextCards).toHaveBeenCalledTimes(2));
+  await settle(() => vi.mocked(api.nextCards).mock.calls.length === 2);
+  expect(api.nextCards).toHaveBeenCalledTimes(2);
   expect(api.nextCards).toHaveBeenLastCalledWith(1);
   expect(api.endCard).not.toHaveBeenCalled();
 });
@@ -146,7 +160,8 @@ test("a seen card is passed once, not ended, when the feed is two cards past it"
   showCard(1);
   advance(500);
   showCard(2);
-  await waitFor(() => expect(api.passCard).toHaveBeenCalledTimes(1));
+  await settle(() => vi.mocked(api.passCard).mock.calls.length === 1);
+  expect(api.passCard).toHaveBeenCalledTimes(1);
   expect(api.passCard).toHaveBeenCalledWith(1, { elapsed_ms: 2000 });
   expect(api.endCard).not.toHaveBeenCalled();
 });
@@ -161,7 +176,8 @@ test("flying past cards in under 1.5s each sends nothing", async () => {
     showCard(i);
     advance(400);
   }
-  await waitFor(() => expect(observed.length).toBeGreaterThan(3));
+  await settle(() => observed.length > 3);
+  expect(observed.length).toBeGreaterThan(3);
   showCard(3);
   act(() => window.dispatchEvent(new Event("pagehide")));
   expect(api.endCard).not.toHaveBeenCalled();
@@ -304,26 +320,27 @@ test("when a top-up brings no new cards, the feed says so and can try again", as
   await cardsReady(3);
   showCard(0);
   showCard(1);
-  expect(await screen.findByText("No more puzzles right now")).toBeInTheDocument();
+  await textShown("No more puzzles right now");
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await waitFor(() => expect(screen.queryByText("No more puzzles right now")).not.toBeInTheDocument());
-  expect(await screen.findAllByText("Word guess")).toHaveLength(4);
+  await settle(() => screen.queryByText("No more puzzles right now") === null);
+  expect(screen.queryByText("No more puzzles right now")).not.toBeInTheDocument();
+  await cardsShown(4);
 });
 
 test("an empty first load says there are no puzzles, with Try again", async () => {
   vi.mocked(api.nextCards).mockResolvedValueOnce([]);
   vi.mocked(api.nextCards).mockResolvedValue([card(1), card(2), card(3)]);
   render(<Feed />);
-  expect(await screen.findByText("No more puzzles right now")).toBeInTheDocument();
+  await textShown("No more puzzles right now");
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(await screen.findAllByText("Word guess")).toHaveLength(3);
+  await cardsShown(3);
 });
 
 // Task 11b: the card loader and the How to play switch are props.
 test("loads cards with a loader prop instead of nextCards", async () => {
   const load = vi.fn().mockResolvedValue([card(1), card(2), card(3)]);
   render(<Feed load={load} />);
-  expect(await screen.findAllByText("Word guess")).toHaveLength(3);
+  await cardsShown(3);
   expect(load).toHaveBeenCalledWith(3);
   expect(api.nextCards).not.toHaveBeenCalled();
 });

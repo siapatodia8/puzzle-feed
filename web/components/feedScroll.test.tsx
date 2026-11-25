@@ -1,10 +1,11 @@
-import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import Feed from "@/components/Feed";
 import * as api from "@/lib/api";
 import { resetLeaves } from "@/lib/activeCard";
 import { makeLadderView, makeView } from "@/test/fixtures/cards";
+import { settle } from "@/test/settle";
 import type { Card, CardView } from "@/lib/types";
 
 vi.mock("@/lib/api", () => ({
@@ -70,7 +71,8 @@ async function feedWithLadder(ladder: CardView) {
   vi.mocked(api.nextCards).mockResolvedValueOnce([plain(10), plain(11), asCard(ladder), plain(13), plain(14)]);
   vi.mocked(api.nextCards).mockResolvedValue([]);
   render(<Feed />);
-  await waitFor(() => expect(observed).toHaveLength(5));
+  await settle(() => observed.length === 5);
+  expect(observed).toHaveLength(5);
   showCard(2);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   scrollIntoView.mockReset();
@@ -145,7 +147,10 @@ test("the result's mini ladder takes the wheel mid-scroll and hands it back at i
   await feedWithLadder(makeLadderView({ card_id: 12 }));
   vi.useRealTimers();
   fireEvent.click(within(ladderCard()).getByRole("button", { name: "Give up" }));
-  const mini = (await within(ladderCard()).findByRole("list", { name: "Shortest path from CORD" })).parentElement as HTMLElement;
+  const miniList = () => within(ladderCard()).queryByRole("list", { name: "Shortest path from CORD" });
+  await settle(() => miniList() !== null);
+  expect(miniList()).not.toBeNull();
+  const mini = miniList()!.parentElement as HTMLElement;
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   scrollIntoView.mockReset();
   const row = mini.querySelector('[role="listitem"]')!;
