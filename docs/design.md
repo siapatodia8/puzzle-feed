@@ -111,8 +111,11 @@ See them all at /kit (dev only).
 Page `max-w-[1100px]`, heading "Stats", then in order:
 - Summary strip: one bold line with small icons: Target "N puzzles solved", "N% win rate" (whole percent), Trophy "best streak N"
   and a `flame` Flame. No cards.
-- Per-game table in a `bubble`: Game (16px pastel dot with ink border + name), Level, Easy (levels 1-3), Medium (4-7),
-  Hard (8-10) as plain number columns, and Streak (Flame, `flame` only when live, then "· best N" muted).
+- Per-game table in a `bubble`: Game (16px pastel dot with ink border + name), Level, Difficulty and Streak (Flame,
+  `flame` only when live, then "· best N" muted). Difficulty is one stacked bar (12px high, 2px ink border, `rounded-full`)
+  of Easy (levels 1-3), Medium (4-7) and Hard (8-10) solves as `hit` at 35 / 65 / 100%, widths proportional to the counts
+  (empty `key-gone` bar with no solves), with "Easy 20 · Medium 31 · Hard 4" under it (12px, muted) and the same text as
+  its accessible label.
 - Activity (`bubble`, heading "Activity"): "6 months | Full year" toggle (22px / 10px squares, ink outline pill),
   All / game filter chips (`press`, the chosen game takes its pastel), "N active days · current streak N" for the selected
   filter (the streak counts from today, or yesterday while today is unsolved), month labels over the weeks, Mon-Sun rows

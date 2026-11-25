@@ -44,13 +44,13 @@ test("one table row per game with level, Easy / Medium / Hard counts and streak"
   render(<StatsTab />);
   await screen.findByRole("heading", { name: "Stats" });
   const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
-  expect(headers).toEqual(["Game", "Level", "Easy", "Medium", "Hard", "Streak"]);
+  expect(headers).toEqual(["Game", "Level", "Difficulty", "Streak"]);
   const rows = screen.getAllByRole("row").slice(1);
   expect(rows).toHaveLength(3);
   const cells = (row: HTMLElement) => within(row).getAllByRole("cell").map((c) => c.textContent);
-  expect(cells(rows[0])).toEqual(["Word guess", "5", "20", "31", "4", "4 · best 12"]);
-  expect(cells(rows[1])).toEqual(["Word ladder", "3", "25", "9", "0", "0 · best 6"]);
-  expect(cells(rows[2])).toEqual(["Mini sudoku", "1", "0", "0", "0", "0"]);
+  expect(cells(rows[0])).toEqual(["Word guess", "5", "Easy 20 · Medium 31 · Hard 4", "4 · best 12"]);
+  expect(cells(rows[1])).toEqual(["Word ladder", "3", "Easy 25 · Medium 9 · Hard 0", "0 · best 6"]);
+  expect(cells(rows[2])).toEqual(["Mini sudoku", "1", "Easy 0 · Medium 0 · Hard 0", "0"]);
 });
 
 test("a new player sees zeros, an empty calendar and no error", async () => {
@@ -75,4 +75,21 @@ test("a failed load offers Try again", async () => {
   expect(await screen.findByText("Couldn't reach the puzzle server")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByTestId("summary")).toBeInTheDocument();
+});
+
+test("one solve reads \"1 puzzle solved\"", async () => {
+  vi.mocked(api.stats).mockResolvedValue(makeStats({ solved: 1, win_rate: 1 }));
+  render(<StatsTab />);
+  expect(await screen.findByText(/1 puzzle solved/)).toBeInTheDocument();
+  expect(screen.queryByText(/1 puzzles/)).not.toBeInTheDocument();
+});
+
+test("the difficulty bar is labelled and sized by the counts; no solves leaves it empty", async () => {
+  vi.mocked(api.stats).mockResolvedValue(PLAYED);
+  render(<StatsTab />);
+  const bar = await screen.findByRole("img", { name: "Easy 20 · Medium 31 · Hard 4" });
+  const widths = [...bar.querySelectorAll("span[style]")].map((e) => (e as HTMLElement).style.width);
+  [20, 31, 4].forEach((n, i) => expect(parseFloat(widths[i])).toBeCloseTo((n / 55) * 100, 2));
+  const empty = screen.getByRole("img", { name: "Easy 0 · Medium 0 · Hard 0" });
+  expect(empty.querySelectorAll("span[style]")).toHaveLength(0);
 });

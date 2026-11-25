@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 
 import { GAME_THEME } from "@/lib/games";
-import { today as localToday } from "@/lib/localDate";
 import type { GameId, StatsDay } from "@/lib/types";
 
 const GAME_IDS = Object.keys(GAME_THEME) as GameId[];
@@ -22,10 +21,10 @@ const RANGES: Record<Range, { label: string; weeks: number; cell: number; gap: n
 const toMs = (date: string) => Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10));
 const toDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
-/** "Nov 24". */
+/** "Nov 24, 2026": the year is always there, since the full year shows two of every date near today. */
 function shortDate(ms: number) {
   const d = new Date(ms);
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
 }
 
 /** 0 = unmarked, 1-3 = shade. All: games solved that day; one game: puzzles of it solved. */
@@ -45,14 +44,28 @@ function hoverText(ms: number, day: StatsDay | undefined) {
 const pill = "px-3.5 py-1 text-sm font-bold";
 
 /** The activity calendar: a square per day, Monday to Sunday rows, a column per week. */
-export default function ActivityCalendar({ days, today = localToday() }: { days: StatsDay[]; today?: string }) {
+export default function ActivityCalendar({ days, today }: { days: StatsDay[]; today: string }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [range, setRange] = useState<Range>("6m");
   const { weeks, cell, gap } = RANGES[range];
   const step = cell + gap;
 
-  const { columns, active, streak } = useMemo(() => {
-    const byDate = new Map(days.map((d) => [d.date, d]));
+  const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
+
+  // Live streak over every day we have, not just the visible range: from today, or from yesterday
+  // while today is still unsolved.
+  const streak = useMemo(() => {
+    let ms = toMs(today);
+    if (shadeOf(byDate.get(today), filter) === 0) ms -= DAY_MS;
+    let n = 0;
+    while (shadeOf(byDate.get(toDate(ms)), filter) > 0) {
+      n++;
+      ms -= DAY_MS;
+    }
+    return n;
+  }, [byDate, today, filter]);
+
+  const { columns, active } = useMemo(() => {
     const todayMs = toMs(today);
     const monday = todayMs - ((new Date(todayMs).getUTCDay() + 6) % 7) * DAY_MS;
     const first = monday - (weeks - 1) * 7 * DAY_MS;
@@ -62,18 +75,9 @@ export default function ActivityCalendar({ days, today = localToday() }: { days:
         return ms > todayMs ? null : { ms, date: toDate(ms), day: byDate.get(toDate(ms)) };
       }),
     );
-    const cells = columns.flat().filter((c) => c !== null);
-    const active = cells.filter((c) => shadeOf(c.day, filter) > 0).length;
-    // Live streak: counted back from today, or from yesterday while today is still unsolved.
-    let i = cells.length - 1;
-    if (shadeOf(cells[i]?.day, filter) === 0) i--;
-    let streak = 0;
-    while (i >= 0 && shadeOf(cells[i].day, filter) > 0) {
-      streak++;
-      i--;
-    }
-    return { columns, active, streak };
-  }, [days, today, weeks, filter]);
+    const active = columns.flat().filter((c) => c !== null && shadeOf(c.day, filter) > 0).length;
+    return { columns, active };
+  }, [byDate, today, weeks, filter]);
 
   const filters: { id: Filter; label: string }[] = [
     { id: "all", label: "All" },
@@ -103,8 +107,10 @@ export default function ActivityCalendar({ days, today = localToday() }: { days:
               type="button"
               aria-pressed={filter === f.id}
               onClick={() => setFilter(f.id)}
-              className={`press rounded-full ${pill} ${f.id !== "all" && filter === f.id ? GAME_THEME[f.id].pastel : ""}`}
-              data-tone="ink"
+              className={`press rounded-full ${pill}`}
+              data-tone={f.id === "all" ? "ink" : undefined}
+              // Inline, so the game's pastel outranks the press rule for a pressed button.
+              style={f.id !== "all" && filter === f.id ? { background: `var(--color-${GAME_THEME[f.id].pastel.slice(3)})` } : undefined}
             >
               {f.label}
             </button>
@@ -121,14 +127,16 @@ export default function ActivityCalendar({ days, today = localToday() }: { days:
               const month = new Date(col[0]!.ms).getUTCMonth();
               const prev = w > 0 ? new Date(columns[w - 1][0]!.ms).getUTCMonth() : -1;
               // The last column is too close to the edge for a label of its own.
-              return month !== prev && w < weeks - 1 ? (
+              // The first label would run into the next one when column 1 starts a month too (GitHub does the same).
+              const crowded = w === 0 && new Date(columns[1][0]!.ms).getUTCMonth() !== month;
+              return month !== prev && w < weeks - 1 && !crowded ? (
                 <span key={w} className="absolute" style={{ left: w * step }}>
                   {MONTHS[month]}
                 </span>
               ) : null;
             })}
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2" role="group" aria-label="Activity calendar">
             <div
               data-testid="weekday-labels"
               className="grid w-6 text-xs font-bold text-muted"
@@ -147,6 +155,8 @@ export default function ActivityCalendar({ days, today = localToday() }: { days:
                     c ? (
                       <div
                         key={r}
+                        role="img"
+                        aria-label={hoverText(c.ms, c.day)}
                         title={hoverText(c.ms, c.day)}
                         data-shade={shadeOf(c.day, filter)}
                         className={`rounded-[3px] ${SHADES[shadeOf(c.day, filter)]} ${c.date === today ? "outline-2 outline-ink" : ""}`}
