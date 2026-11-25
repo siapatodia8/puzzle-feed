@@ -1,6 +1,6 @@
 """Daily streaks per game, and the feed's streak slots. Dates are local "YYYY-MM-DD" strings."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, timedelta
 
 from app.games.base import GameId
@@ -30,6 +30,16 @@ def display_streak(streak_days: int, last_date: str | None, today: str) -> int:
     if last_date is not None and (last_date == today or _next_day(last_date) == today):
         return streak_days
     return 0
+
+
+def streaks_by_day(solve_dates: Iterable[str]) -> dict[str, int]:
+    """Each solve day -> the streak that ended that day: consecutive solve days counted back from it."""
+    out: dict[str, int] = {}
+    previous: str | None = None
+    for day in sorted(set(solve_dates)):
+        out[day] = out[previous] + 1 if previous is not None and _next_day(previous) == day else 1
+        previous = day
+    return out
 
 
 def streak_candidates(streaks: Mapping[GameId, tuple[int, str | None]], today: str, solved_today: set[GameId],

@@ -1,6 +1,7 @@
 """Card logic. Takes an injected session and rng; knows nothing about HTTP."""
 
 import random
+from datetime import date, timedelta
 from typing import Literal
 
 from sqlalchemy import func, update
@@ -10,11 +11,13 @@ from app.engine.difficulty import LevelState, level_outcome, next_level
 from app.engine.interest import WINDOW, recency_scores
 from app.engine.picker import pick_next_game
 from app.engine.signals import card_outcome, card_points, classify_end
-from app.engine.streaks import display_streak, record_solve, streak_candidates, streak_slot
+from app.engine.streaks import display_streak, record_solve, streak_candidates, streak_slot, streaks_by_day
 from app.games import GAMES
 from app.games.base import GameId
 from app.models import Card, Event, GameState, Puzzle
-from app.schemas import CardOut, EndIn, EndOut, GameOut, MoveOut, PassIn
+from app.schemas import (
+    CardOut, EndIn, EndOut, GameOut, MoveOut, PassIn, StatsDay, StatsDayGame, StatsGameOut, StatsOut,
+)
 
 
 class CardNotFound(Exception):
@@ -170,6 +173,48 @@ def list_games(session: Session, local_date: str) -> list[GameOut]:
             best_streak=state.best_streak, level=state.level, solved_today=solved.get(game_id, 0),
         ))
     return out
+
+
+CALENDAR_DAYS = 371  # 53 weeks, ending on the request's local date
+ENDED_SIGNALS = ("solve", "fail", "gave_up")
+
+
+def _difficulty(level: int) -> str:
+    return "easy" if level <= 3 else "medium" if level <= 7 else "hard"
+
+
+def get_stats(session: Session, local_date: str) -> StatsOut:
+    """Totals, the per-game table and the calendar's days, all computed from cards and game state."""
+    solves = session.exec(
+        select(Puzzle.game, Puzzle.level, Card.local_date).join(Card, Card.puzzle_id == Puzzle.id)
+        .where(Card.result == "solved")
+    ).all()
+    ended = session.exec(select(func.count()).select_from(Card).where(Card.signal.in_(ENDED_SIGNALS))).one()
+    won = session.exec(select(func.count()).select_from(Card).where(Card.signal == "solve")).one()
+
+    buckets: dict[str, dict[str, int]] = {g: {"easy": 0, "medium": 0, "hard": 0} for g in GAMES}
+    per_day: dict[str, dict[str, int]] = {g: {} for g in GAMES}  # game -> date -> puzzles solved
+    for game, level, day in solves:
+        buckets[game][_difficulty(level)] += 1
+        per_day[game][day] = per_day[game].get(day, 0) + 1
+
+    per_game, best = [], 0
+    for game_id, impl in GAMES.items():
+        state = _read_state(session, game_id)
+        best = max(best, state.best_streak)
+        per_game.append(StatsGameOut(
+            game=game_id, name=impl.name, level=state.level, best_streak=state.best_streak,
+            streak=display_streak(state.streak_days, state.streak_last_date, local_date), **buckets[game_id]))
+
+    first = (date.fromisoformat(local_date) - timedelta(days=CALENDAR_DAYS - 1)).isoformat()
+    streaks = {g: streaks_by_day(per_day[g]) for g in GAMES}  # from every solve, so older ones still count
+    days = [
+        StatsDay(date=day, games=[
+            StatsDayGame(game=g, solved=per_day[g][day], streak=streaks[g][day]) for g in GAMES if day in per_day[g]])
+        for day in sorted({d for g in GAMES for d in per_day[g]}) if first <= day <= local_date
+    ]
+    return StatsOut(solved=len(solves), win_rate=won / ended if ended else 0, best_streak=best,
+                    per_game=per_game, days=days)
 
 
 def _record_solve(state: GameState, solved_date: str) -> None:

@@ -105,7 +105,25 @@ See them all at /kit (dev only).
    "N under par" in `hit`, "+N" white); then "The shortest was N steps, and there were K ways." Gave up:
    the same line, then "From WORD you were N steps away:" with a 28px mini ladder (scrolls in a `ScrollBox` capped at 156px), or
    "WORD was a dead end: no path from there."; if you never moved, one shortest ladder from the start.
-8. **Stats tab.** Heading plus one muted line "Coming soon" until Task 12.
+8. **Stats tab** (Task 12): see "Stats tab" below.
+
+### Stats tab (Task 12)
+Page `max-w-[1100px]`, heading "Stats", then in order:
+- Summary strip: one bold line with small icons: Target "N puzzles solved", "N% win rate" (whole percent), Trophy "best streak N"
+  and a `flame` Flame. No cards.
+- Per-game table in a `bubble`: Game (16px pastel dot with ink border + name), Level, Difficulty and Streak (Flame,
+  `flame` only when live, then "· best N" muted). Difficulty is one stacked bar (12px high, 2px ink border, `rounded-full`)
+  of Easy (levels 1-3), Medium (4-7) and Hard (8-10) solves as `hit` at 35 / 65 / 100%, widths proportional to the counts
+  (empty `key-gone` bar with no solves), with "Easy 20 · Medium 31 · Hard 4" under it (12px, muted) and the same text as
+  its accessible label.
+- Activity (`bubble`, heading "Activity"): "6 months | Full year" toggle (22px / 10px squares, ink outline pill),
+  All / game filter chips (`press`, the chosen game takes its pastel), "N active days · current streak N" for the selected
+  filter (the streak counts from today, or yesterday while today is unsolved), month labels over the weeks, Mon-Sun rows
+  (labels Mon, Wed, Fri, Sun), then a Less / More legend. A day is marked when any game was solved; shade = games solved
+  that day (`hit` at 35 / 65 / 100%); with one game chosen, shade = puzzles of it solved (1, 2, 3+). Today has an ink
+  outline; days after today are not drawn. Hover (`title`) = "Nov 24 · Word guess: 2 solved (streak 2) · ..." or
+  "nothing solved". Component: `ActivityCalendar` (also in /kit).
+- Loading and error use `MessageCard`, like the Games tab. A new player sees zeros and an empty calendar.
 
 ### Games tab and one-game page (Task 11b)
 - Games tab: heading "Games", then a grid of `GameTile`s (`sticker`, the game's pastel, min 420px high): name (800, 24px)

@@ -1,6 +1,6 @@
 /** Browser calls to FastAPI through the /api rewrite. Every call carries the player's local date. */
 import { today } from "@/lib/localDate";
-import type { Card, EndIn, EndOut, GameId, GameOut, MoveOut, PassIn } from "@/lib/types";
+import type { Card, EndIn, EndOut, GameId, GameOut, MoveOut, PassIn, StatsOut } from "@/lib/types";
 
 export class ApiError extends Error {
   constructor(public status: number, path: string) {
@@ -34,6 +34,11 @@ export function nextCards(count: number): Promise<Card[]> {
 /** Every game with its streak, level and solves today. */
 export function games(): Promise<GameOut[]> {
   return request<GameOut[]>(`/games?local_date=${today()}`);
+}
+
+/** Totals, the per-game table and the calendar's days. */
+export function stats(): Promise<StatsOut> {
+  return request<StatsOut>(`/stats?local_date=${today()}`);
 }
 
 /** One puzzle of `game` at the player's level (source games_tab). */

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { endCard, gamePuzzle, games, like, move, nextCards, passCard, undoShowLess, unlike } from "@/lib/api";
+import { endCard, gamePuzzle, games, like, move, nextCards, passCard, stats, undoShowLess, unlike } from "@/lib/api";
 
 const fetchMock = vi.fn();
 
@@ -59,6 +59,11 @@ test("undoing Like and Less sends DELETE with the local date", async () => {
     ["/api/cards/7/like", "DELETE", { local_date: "2026-11-23" }],
     ["/api/cards/7/show-less", "DELETE", { local_date: "2026-11-23" }],
   ]);
+});
+
+test("stats asks for the totals on the local date", async () => {
+  await stats();
+  expect(fetchMock).toHaveBeenCalledWith("/api/stats?local_date=2026-11-23", undefined);
 });
 
 test("games lists the games on the local date", async () => {

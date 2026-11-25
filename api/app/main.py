@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import db
-from app.routes import cards, feed, games
+from app.routes import cards, feed, games, stats
 
 
 @asynccontextmanager
@@ -17,6 +17,7 @@ app = FastAPI(lifespan=lifespan)
 app.include_router(feed.router)
 app.include_router(cards.router)
 app.include_router(games.router)
+app.include_router(stats.router)
 
 
 @app.get("/health")
