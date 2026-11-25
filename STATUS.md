@@ -1,9 +1,9 @@
 # Status
 
-Last updated: 2026-11-25 · main chat, Task 12 PR open (all earlier PRs merged)
+Last updated: 2026-11-25 · main chat, daily lives PR open (Task 12 merged)
 
 ## Next
-- Main chat: Sia merges Task 12; core plan done (cut line). Next: daily lives (Later) or a final review of deferred minors.
+- Main chat: Sia merges daily lives. Core plan + lives done. Next: final review of deferred minors (ledger) or stretch.
 
 Finished tasks and how they work: docs/build-log.md.
 
@@ -11,7 +11,7 @@ Finished tasks and how they work: docs/build-log.md.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Task 12: Stats tab · `feat/stats-tab` · review approved; PR open, waiting for CI and Sia.
+Daily lives · `feat/daily-lives` · reviews approved; PR open, waiting for CI and Sia.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -77,6 +77,8 @@ Task 12: Stats tab · `feat/stats-tab` · review approved; PR open, waiting for 
 - Mini sudoku screen (Task 10, Sia): calm paper grid, plain-digit pad (a digit fades once used `size` times), status
   line only on error; an ended board fills blanks and wrong cells with the answer; `GameProps.reveal` and
   `GameResult.tallyWhenGaveUp` (sudoku only) · see docs/design.md, web/CLAUDE.md.
+- Daily lives (Sia): 3/day shared, sidebar hearts; card button Undo / Hint / +1 guess; no fast solve after a life;
+  Word guess may "keep going" when out of guesses · docs/engine.md "Lives", migration 0003.
 
 ## Problems / blockers
 - None.
@@ -86,8 +88,6 @@ Task 12: Stats tab · `feat/stats-tab` · review approved; PR open, waiting for 
 - Deferred review minors for the final review: `.superpowers/sdd/2026-11-23-puzzle-feed/progress.md` (local ledger).
 
 ## Later (not scheduled)
-- Daily lives (Sia, after Task 11): 3 hearts/day in the sidebar only, reset at local midnight, shared by all games (ladder
-  undo, sudoku hint, extra Word guess row; ladder undo pill leaves the card); used = broken heart. Grill-me first.
 - Mini sudoku (Sia): a compare view (your entries vs the answer) to learn from mistakes.
 - Word ladder stretch: an "Is there a way?" hint (move `{hint: true}`, marks the card hinted, not a fast solve), and a
   flip to show a shortest ladder after solving. Both agreed with Sia as stretch.
