@@ -8,6 +8,8 @@ export type SudokuCell = {
   /** Clashes with its row, column or box. */
   conflict: boolean;
   selected: boolean;
+  /** A cell the player spent a life on: the right digit, drawn like a revealed answer, and fixed. */
+  hinted?: boolean;
   /** The correct digit shown after the card ended, for a blank or wrong cell. */
   answer: boolean;
 };
@@ -46,15 +48,15 @@ export default function SudokuGrid({ cells, boxRows, boxCols, cell, font, onSele
             r < size - 1 ? (boxBottom ? "border-b-2 border-b-ink" : "border-b border-b-empty-line") : "",
           ].join(" ");
           // Weight says given or yours; a clash only swaps the color to red.
-          const tone = c.answer
+          const tone = c.answer || c.hinted
             ? "font-semibold text-hit"
             : `${c.given ? "font-extrabold" : "font-medium"} ${c.conflict ? "text-error" : c.given ? "text-ink" : "text-ink/70"}`;
-          const changeable = interactive && !c.given && !c.answer;
+          const changeable = interactive && !c.given && !c.answer && !c.hinted;
           return (
             <div
               key={`${r}-${col}`}
               role={interactive ? "gridcell" : undefined}
-              aria-label={interactive ? `Row ${r + 1} column ${col + 1}, ${c.digit || "empty"}${c.given ? ", given" : ""}` : undefined}
+              aria-label={interactive ? `Row ${r + 1} column ${col + 1}, ${c.digit || "empty"}${c.given ? ", given" : ""}${c.hinted ? ", hint" : ""}` : undefined}
               aria-selected={interactive ? c.selected : undefined}
               data-row={r}
               data-col={col}
@@ -63,6 +65,7 @@ export default function SudokuGrid({ cells, boxRows, boxCols, cell, font, onSele
               data-conflict={c.conflict || undefined}
               data-selected={c.selected || undefined}
               data-answer={c.answer || undefined}
+              data-hinted={c.hinted || undefined}
               onClick={changeable ? () => onSelect?.(r, col) : undefined}
               style={{ width: cell, height: cell }}
               className={`flex items-center justify-center border-solid ${font} ${edge} ${tone} ${

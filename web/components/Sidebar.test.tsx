@@ -3,14 +3,17 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import Sidebar from "@/components/Sidebar";
 import * as api from "@/lib/api";
+import { resetLives, setLivesLeft } from "@/lib/lives";
 import { announceProgress } from "@/lib/progressEvents";
 import { makeGames } from "@/test/fixtures/games";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
-vi.mock("@/lib/api", () => ({ games: vi.fn() }));
+vi.mock("@/lib/api", () => ({ games: vi.fn(), lives: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(api.games).mockReset().mockResolvedValue(makeGames());
+  vi.mocked(api.lives).mockReset().mockResolvedValue({ max: 3, used: 1, left: 2 });
+  resetLives();
 });
 
 test("links to the three tabs", () => {
@@ -88,5 +91,46 @@ test("reloads at local midnight so a new day starts fresh", async () => {
     vi.advanceTimersByTime(31_000);
   });
   expect(api.games).toHaveBeenCalledTimes(2);
+  vi.useRealTimers();
+});
+
+const livesImg = (left: number) => screen.findByRole("img", { name: `${left} of 3 lives left · resets at midnight` });
+
+test("shows today's lives as hearts, loaded from GET /lives", async () => {
+  render(<Sidebar />);
+  expect(await livesImg(2)).toBeInTheDocument();
+  expect(document.querySelectorAll('[data-heart="used"]')).toHaveLength(1);
+});
+
+test("the hearts follow a move's lives_left without another GET", async () => {
+  render(<Sidebar />);
+  await livesImg(2);
+  act(() => setLivesLeft(0));
+  expect(await livesImg(0)).toBeInTheDocument();
+  expect(api.lives).toHaveBeenCalledTimes(1);
+});
+
+test("the hearts reload when the page is shown again", async () => {
+  render(<Sidebar />);
+  await livesImg(2);
+  vi.mocked(api.lives).mockResolvedValue({ max: 3, used: 0, left: 3 });
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(await livesImg(3)).toBeInTheDocument();
+});
+
+test("the hearts reload at local midnight", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+  vi.setSystemTime(new Date(2026, 10, 23, 23, 59, 30));
+  render(<Sidebar />);
+  await act(async () => {});
+  expect(api.lives).toHaveBeenCalledTimes(1);
+  vi.mocked(api.lives).mockResolvedValue({ max: 3, used: 0, left: 3 });
+  await act(async () => {
+    vi.advanceTimersByTime(31_000);
+  });
+  expect(api.lives).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("img", { name: "3 of 3 lives left · resets at midnight" })).toBeInTheDocument();
   vi.useRealTimers();
 });

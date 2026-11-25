@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { endCard, gamePuzzle, games, like, move, nextCards, passCard, stats, undoShowLess, unlike } from "@/lib/api";
+import { endCard, gamePuzzle, games, lives, like, move, nextCards, passCard, stats, undoShowLess, unlike } from "@/lib/api";
 
 const fetchMock = vi.fn();
 
@@ -74,4 +74,19 @@ test("games lists the games on the local date", async () => {
 test("gamePuzzle asks for one puzzle of that game on the local date", async () => {
   await gamePuzzle("word_ladder");
   expect(fetchMock).toHaveBeenCalledWith("/api/games/word_ladder/puzzle?local_date=2026-11-23", undefined);
+});
+
+test("a life move sends life true; a normal move leaves it out", async () => {
+  await move(7, {}, true);
+  await move(7, { guess: "crane" });
+  const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body));
+  expect(bodies).toEqual([
+    { move: {}, life: true, local_date: "2026-11-23" },
+    { move: { guess: "crane" }, local_date: "2026-11-23" },
+  ]);
+});
+
+test("lives asks for today's lives on the local date", async () => {
+  await lives();
+  expect(fetchMock).toHaveBeenCalledWith("/api/lives?local_date=2026-11-23", undefined);
 });

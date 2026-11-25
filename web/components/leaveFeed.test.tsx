@@ -11,6 +11,7 @@ import { makeView } from "@/test/fixtures/cards";
 vi.mock("@/lib/api", () => ({
   nextCards: vi.fn(),
   games: vi.fn().mockResolvedValue([]),
+  lives: vi.fn().mockResolvedValue({ max: 3, used: 0, left: 3 }),
   move: vi.fn(),
   endCard: vi.fn(),
   like: vi.fn(),

@@ -57,8 +57,13 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
   `reveal` is the `/end` reveal once the card has ended (Mini sudoku draws the answer on its board).
   `CardFrame` renders the screen, sends moves, and owns the card's single `/end`.
 - Cards are a fixed `CARD_SIZE` (380x600). A screen renders a full-height column (`h-full flex-col`): a `data-part="board"` child (`flex-1 min-h-0`) and, while playing only, a `data-part="controls"` child (`shrink-0`).
-- A new game adds one entry each to `GAME_THEME` (lib/games.ts: name, pastel class), `GAME_SCREENS`
-  and `GAME_RESULTS` (components/games/index.ts: screen, result-panel copy; optional `badge`, `Section`, and `tallyWhenGaveUp` to
+- Lives (docs/design.md, Daily lives): the card's heart button (`GAME_LIFE[game].label`) is owned by `CardFrame`; the game screen owns
+  the state. A screen calls `useLifeControl(registerLife, blocked, use)` (components/games/useLifeControl.ts): `blocked` is the reason
+  it can't use a life now (or null), `use` sends one life move with `onMove(move, true)` and applies the result like any move. The frame
+  also disables the button when the card is over or no lives are left, and sends `lives_left` from every move to `lib/lives.ts`
+  (`setLivesLeft`), the store the sidebar hearts and the frame read (`useLives`; `reloadLives` does `GET /lives`).
+- A new game adds one entry each to `GAME_THEME` (lib/games.ts: name, pastel class), `GAME_SCREENS`,
+  `GAME_LIFE` and `GAME_RESULTS` (components/games/index.ts: screen, result-panel copy; optional `badge`, `Section`, and `tallyWhenGaveUp` to
   show the tally chip after Give up too). No feed or frame edits.
 - How to play: one `GAME_INFO` entry (lib/gameInfo.ts: `rules` string + `Body` component with the game's key and example, e.g. `WordGuessHowTo`) inside HowToCard's fixed frame; no entry, no i button.
 - Reuse the shared pieces (`components/tiles.tsx`, `components/ui.tsx`, `Keypad`) and add any new shared piece to the dev-only `/kit` page (`app/kit/page.tsx`).

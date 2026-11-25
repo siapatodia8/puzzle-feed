@@ -1,12 +1,15 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import WordGuess from "@/components/games/WordGuess";
+import { resetLives, setLivesLeft } from "@/lib/lives";
 import { makeView } from "@/test/fixtures/cards";
-import type { MoveOut } from "@/lib/types";
+import type { LifeControl, MoveOut } from "@/lib/types";
 
-const onMove = vi.fn<(m: object) => Promise<MoveOut>>();
+const onMove = vi.fn<(m: object, life?: boolean) => Promise<MoveOut>>();
+const registerLife = vi.fn<(c: LifeControl | null) => void>();
+const lifeControl = () => registerLife.mock.calls.filter(([c]) => c).at(-1)![0]!;
 const onFirstInput = vi.fn();
 
 const ok = (guesses: object[]): MoveOut => ({
@@ -15,10 +18,13 @@ const ok = (guesses: object[]): MoveOut => ({
   solved: false,
   failed: false,
   error: null,
+  lives_left: 3,
 });
 
 beforeEach(() => {
   onMove.mockReset();
+  registerLife.mockReset();
+  resetLives();
   onFirstInput.mockReset();
   onMove.mockResolvedValue(ok([{ word: "crane", marks: ["miss", "miss", "miss", "miss", "miss"] }]));
 });
@@ -194,4 +200,97 @@ test("the board centres safely and scrolls as a last resort", () => {
     <WordGuess card={makeView()} active ended={false} onMove={vi.fn()} onFirstInput={vi.fn()} />,
   );
   expect(container.querySelector('[data-part="board"]')).toHaveClass("items-[safe_center]", "overflow-y-auto");
+});
+
+const full = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({ word: "mmmm" + "abcdefg"[i], marks: ["miss", "miss", "miss", "miss", "miss"] }));
+const waiting = (extra = 0) =>
+  makeView({ progress: { guesses: full(6 + extra), extra_guesses: extra, out_of_guesses: true } });
+const rowCount = () => screen.getAllByRole("row").length;
+
+test("an extra row appears per extra guess", () => {
+  setup({ card: makeView({ progress: { guesses: [], extra_guesses: 2, out_of_guesses: false } }) });
+  expect(rowCount()).toBe(8);
+});
+
+test("a card without extra_guesses has max_guesses rows", () => {
+  setup();
+  expect(rowCount()).toBe(6);
+});
+
+test("the life control is open while playing and sends an empty life move", async () => {
+  onMove.mockResolvedValue({ ...ok([]), progress: { guesses: [], extra_guesses: 1, out_of_guesses: false } });
+  setup({ registerLife });
+  expect(lifeControl().blocked).toBeNull();
+  await act(async () => lifeControl().use());
+  expect(onMove).toHaveBeenCalledWith({}, true);
+  expect(rowCount()).toBe(7);
+});
+
+test("the life control is blocked once the card is over", () => {
+  setup({ registerLife, card: makeView({ result: "solved", ended: true }), ended: true });
+  expect(lifeControl().blocked).toBe("This puzzle is over");
+});
+
+test("out of guesses with a life left offers to keep going or end", () => {
+  setup({ card: waiting() });
+  expect(screen.getByText("Out of guesses")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Use a life to keep going" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "End" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Enter" })).not.toBeInTheDocument();
+});
+
+test("typing does nothing while the prompt is showing", async () => {
+  setup({ card: waiting() });
+  await userEvent.keyboard("crane{Enter}");
+  expect(onMove).not.toHaveBeenCalled();
+});
+
+test("Use a life to keep going sends a life move and brings back the keypad with a new row", async () => {
+  onMove.mockResolvedValue({ ...ok(full(6)), progress: { guesses: full(6), extra_guesses: 1, out_of_guesses: false } });
+  setup({ card: waiting() });
+  await userEvent.click(screen.getByRole("button", { name: "Use a life to keep going" }));
+  expect(onMove).toHaveBeenCalledWith({}, true);
+  expect(rowCount()).toBe(7);
+  expect(screen.queryByText("Out of guesses")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Enter" })).toBeInTheDocument();
+});
+
+test("the card's life button works from the prompt too", async () => {
+  onMove.mockResolvedValue({ ...ok(full(6)), progress: { guesses: full(6), extra_guesses: 1, out_of_guesses: false } });
+  setup({ card: waiting(), registerLife });
+  expect(lifeControl().blocked).toBeNull();
+  await act(async () => lifeControl().use());
+  expect(onMove).toHaveBeenCalledWith({}, true);
+});
+
+test("End declines: sends the decline move and the card is done", async () => {
+  onMove.mockResolvedValue({ ...ok(full(6)), progress: { guesses: full(6), out_of_guesses: false }, failed: true });
+  setup({ card: waiting() });
+  await userEvent.click(screen.getByRole("button", { name: "End" }));
+  expect(onMove).toHaveBeenCalledWith({ decline: true });
+  expect(screen.queryByText("Out of guesses")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "End" })).not.toBeInTheDocument();
+});
+
+test("a last wrong guess that waits for a life shows the prompt, not the result", async () => {
+  onMove.mockResolvedValue({ ...ok(full(6)), progress: { guesses: full(6), extra_guesses: 0, out_of_guesses: true } });
+  setup({ card: makeView({ progress: { guesses: full(5) } }) });
+  await userEvent.keyboard("crane{Enter}");
+  expect(await screen.findByRole("button", { name: "Use a life to keep going" })).toBeInTheDocument();
+});
+
+test("when lives ran out elsewhere the prompt offers only End", () => {
+  setup({ card: waiting() });
+  act(() => setLivesLeft(0));
+  expect(screen.queryByRole("button", { name: "Use a life to keep going" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "End" })).toBeInTheDocument();
+});
+
+test("a life error shows in the prompt's status line", async () => {
+  onMove.mockResolvedValue({ ...ok([]), error: "No lives left today" });
+  setup({ card: waiting() });
+  await userEvent.click(screen.getByRole("button", { name: "Use a life to keep going" }));
+  expect(await screen.findByText("No lives left today")).toBeInTheDocument();
+  expect(screen.getByText("Out of guesses")).toBeInTheDocument();
 });

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { GameResult } from "@/components/games";
 import SudokuGrid, { type SudokuCell } from "@/components/games/SudokuGrid";
+import { useLifeControl } from "@/components/games/useLifeControl";
 import { StatusLine } from "@/components/ui";
 import type { GameProps } from "@/lib/types";
 
@@ -13,6 +14,7 @@ type Pos = [number, number];
 
 const entriesOf = (progress: Record<string, unknown>, puzzle: Puzzle): number[][] =>
   (progress.entries as number[][] | undefined) ?? puzzle.grid;
+const hintedOf = (progress: Record<string, unknown>): Pos[] => (progress.hinted as Pos[] | undefined) ?? [];
 const conflictsOf = (progress: Record<string, unknown>): Pos[] => (progress.conflicts as Pos[] | undefined) ?? [];
 
 const ARROWS: Record<string, Pos> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
@@ -22,11 +24,12 @@ const ARROWS: Record<string, Pos> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], Arrow
  * says what clashes and when the grid is solved; the only thing counted here is how often a digit shows up,
  * to fade it on the pad.
  */
-export default function MiniSudoku({ card, active, ended, reveal, onMove, onFirstInput }: GameProps) {
+export default function MiniSudoku({ card, active, ended, reveal, onMove, onFirstInput, registerLife }: GameProps) {
   const puzzle = card.puzzle as Puzzle;
   const { size, box_rows, box_cols, grid } = puzzle;
   const [entries, setEntries] = useState(() => entriesOf(card.progress, puzzle));
   const [conflicts, setConflicts] = useState(() => conflictsOf(card.progress));
+  const [hinted, setHinted] = useState(() => hintedOf(card.progress));
   const [picked, setPicked] = useState<Pos | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
@@ -36,14 +39,17 @@ export default function MiniSudoku({ card, active, ended, reveal, onMove, onFirs
   const over = ended || done;
   const playing = active && !over;
 
-  const changeable = (r: number, c: number) => grid[r][c] === 0;
+  const isHinted = (r: number, c: number) => hinted.some(([hr, hc]) => hr === r && hc === c);
+  // A given and a hinted cell are fixed.
+  const changeable = (r: number, c: number) => grid[r][c] === 0 && !isHinted(r, c);
   const firstEmpty = (): Pos | null => {
     for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (entries[r][c] === 0 && changeable(r, c)) return [r, c];
     return null;
   };
 
   // Until the player picks a cell, the first empty one is selected (while the card is active).
-  const selected: Pos | null = playing ? (picked ?? firstEmpty()) : null;
+  const keepPicked = picked && changeable(picked[0], picked[1]) ? picked : null;
+  const selected: Pos | null = playing ? (keepPicked ?? firstEmpty()) : null;
 
   const seen = () => {
     if (!inputSeen.current) {
@@ -52,17 +58,18 @@ export default function MiniSudoku({ card, active, ended, reveal, onMove, onFirs
     }
   };
 
-  const send = async (row: number, col: number, value: number) => {
+  const send = async (move: { row: number; col: number; value?: number }, life = false) => {
     if (busy.current) return;
     busy.current = true;
     try {
-      const out = await onMove({ row, col, value });
+      const out = await (life ? onMove(move, true) : onMove(move));
       if (out.error) {
         setError(out.error);
       } else {
         setError(null);
         setEntries(entriesOf(out.progress, puzzle));
         setConflicts(conflictsOf(out.progress));
+        setHinted(hintedOf(out.progress));
         if (out.solved || out.failed) setDone(true);
       }
     } catch {
@@ -76,8 +83,15 @@ export default function MiniSudoku({ card, active, ended, reveal, onMove, onFirs
     seen();
     if (!selected) return;
     setPicked(selected); // keep it here even though the first empty cell moves on
-    void send(selected[0], selected[1], value);
+    void send({ row: selected[0], col: selected[1], value });
   };
+
+  // The card's Hint button: a life move that fills the selected cell with its right digit.
+  const hint = () => {
+    seen();
+    if (selected) void send({ row: selected[0], col: selected[1] }, true);
+  };
+  useLifeControl(registerLife, over ? "This puzzle is over" : selected ? null : "Select a cell first", hint);
 
   const select = (r: number, c: number) => {
     if (!playing || !changeable(r, c)) return;
@@ -131,11 +145,13 @@ export default function MiniSudoku({ card, active, ended, reveal, onMove, onFirs
   const cells: SudokuCell[][] = entries.map((row, r) =>
     row.map((digit, c) => {
       const given = grid[r][c] !== 0;
-      const wrongOrBlank = showAnswer && !given && digit !== answer[r][c];
+      const isHint = isHinted(r, c);
+      const wrongOrBlank = showAnswer && !given && !isHint && digit !== answer[r][c];
       return {
         digit: wrongOrBlank ? answer[r][c] : digit,
         given,
-        entry: !given && digit !== 0 && !wrongOrBlank,
+        entry: !given && !isHint && digit !== 0 && !wrongOrBlank,
+        hinted: isHint,
         conflict: !showAnswer && conflicts.some(([cr, cc]) => cr === r && cc === c),
         selected: selected?.[0] === r && selected?.[1] === c,
         answer: wrongOrBlank,

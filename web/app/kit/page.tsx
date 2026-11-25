@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, Clock, Flag, Heart, Info, List, Target, ThumbsUp, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Clock, Flag, Heart, HeartPulse, Info, List, Target, ThumbsUp, type LucideIcon } from "lucide-react";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -12,12 +12,13 @@ import Keypad, { type KeyState } from "@/components/games/Keypad";
 import MiniSudoku, { miniSudokuResult } from "@/components/games/MiniSudoku";
 import WordLadder from "@/components/games/WordLadder";
 import { WordLadderResult } from "@/components/games/WordLadderResult";
+import LivesHearts from "@/components/LivesHearts";
 import ScrollBox from "@/components/ScrollBox";
 import { Tile, type TileLook } from "@/components/tiles";
 import { GAME_INFO } from "@/lib/gameInfo";
 import { CARD_SIZE, GAME_THEME } from "@/lib/games";
 import type { CardView, GameId, StatsDay } from "@/lib/types";
-import { Chip, LifePill, MessageCard, PillButton, RoundButton, StatusLine } from "@/components/ui";
+import { Chip, MessageCard, PillButton, RoundButton, StatusLine } from "@/components/ui";
 
 const NOOP = () => {};
 
@@ -64,11 +65,12 @@ const CHIPS: { icon: LucideIcon; text: string; tone?: "hit" }[] = [
 ];
 
 const FAKE_MOVE = async () => ({
-  progress: { path: ["cold"], undo_used: false },
+  progress: { path: ["cold"] },
   feedback: {},
   solved: false,
   failed: false,
   error: "Not in word list",
+  lives_left: 3,
 });
 
 const FAKE_SUDOKU_MOVE = async () => ({
@@ -77,6 +79,7 @@ const FAKE_SUDOKU_MOVE = async () => ({
   solved: false,
   failed: false,
   error: "That number is fixed",
+  lives_left: 3,
 });
 
 const LADDER_CARD = {
@@ -85,7 +88,7 @@ const LADDER_CARD = {
   level: 1,
   streak: 0,
   puzzle: { start: "cold", target: "warm", length: 4, par: 4 },
-  progress: { path: ["cold"], undo_used: false },
+  progress: { path: ["cold"] },
   result: null,
   ended: false,
 } as const;
@@ -124,7 +127,7 @@ const SUDOKU_4 = {
 };
 
 /** A Mini sudoku card: the 6x6 puzzle with the given entries (row, col, digit) and clashing cells. */
-function sudokuCard(puzzle: typeof SUDOKU_6, entries: [number, number, number][], conflicts: number[][], mistakes = 0): CardView {
+function sudokuCard(puzzle: typeof SUDOKU_6, entries: [number, number, number][], conflicts: number[][], mistakes = 0, hinted: [number, number][] = []): CardView {
   const grid = puzzle.grid.map((row) => [...row]);
   entries.forEach(([r, c, d]) => (grid[r][c] = d));
   return {
@@ -133,7 +136,7 @@ function sudokuCard(puzzle: typeof SUDOKU_6, entries: [number, number, number][]
     level: 6,
     streak: 0,
     puzzle,
-    progress: { entries: grid, mistakes, conflicts },
+    progress: { entries: grid, mistakes, conflicts, hinted },
     result: null,
     ended: false,
     started: false,
@@ -141,6 +144,7 @@ function sudokuCard(puzzle: typeof SUDOKU_6, entries: [number, number, number][]
 }
 
 const SUDOKU_CLASH = sudokuCard(SUDOKU_6, [[0, 1, 2], [0, 2, 3], [1, 0, 4], [2, 0, 2], [0, 4, 4]], [[0, 3], [0, 4]], 1);
+const SUDOKU_HINTED = sudokuCard(SUDOKU_6, [[0, 1, 2], [1, 0, 4]], [], 0, [[0, 1]]);
 const SUDOKU_SOLVED = sudokuCard(
   SUDOKU_6,
   SUDOKU_6_SOLUTION.flatMap((row, r) => row.map((d, c) => [r, c, d] as [number, number, number])).filter(([r, c]) => SUDOKU_6.grid[r][c] === 0),
@@ -159,7 +163,7 @@ const CARD_VIEWS: Record<GameId, CardView> = {
     ended: false,
     started: false,
   },
-  word_ladder: { ...LADDER_CARD, started: false, progress: { path: ["cold", "cord", "card"], undo_used: false } },
+  word_ladder: { ...LADDER_CARD, started: false, progress: { path: ["cold", "cord", "card"] } },
   mini_sudoku: SUDOKU_CLASH,
 };;
 
@@ -239,12 +243,20 @@ export default function KitPage() {
         <button type="button" aria-label="How to play" className="info-button">
           <Info size={14} strokeWidth={2.5} aria-hidden />
         </button>
-        <LifePill left={1} onUse={NOOP} />
-        <LifePill left={1} onUse={NOOP} disabled />
-        <LifePill left={0} onUse={NOOP} />
+        <RoundButton icon={HeartPulse} label="Undo" onClick={NOOP} />
+        <RoundButton icon={HeartPulse} label="Hint" onClick={NOOP} disabled hint="Select a cell first" />
+        <RoundButton icon={HeartPulse} label="+1 guess" onClick={NOOP} disabled hint="No lives left today" />
         <button type="button" className="rounded-full bg-ink px-6 py-2 text-sm font-semibold text-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
           Got it
         </button>
+      </Section>
+
+      <Section title="Sidebar lives">
+        {[3, 1, 0].map((left) => (
+          <div key={left} className="w-60">
+            <LivesHearts left={left} max={3} />
+          </div>
+        ))}
       </Section>
 
       <Section title="StatusLine">
@@ -288,6 +300,7 @@ export default function KitPage() {
           [
             ["6x6 playing, one clash, a selected cell", SUDOKU_CLASH, false, null],
             ["4x4 playing", sudokuCard(SUDOKU_4, [], []), false, null],
+            ["A hinted cell (indigo, fixed) next to an entry", SUDOKU_HINTED, false, null],
             ["Ended: gave up, with the answer", SUDOKU_CLASH, true, { grid: SUDOKU_6_SOLUTION }],
             ["Ended: solved", SUDOKU_SOLVED, true, { grid: SUDOKU_6_SOLUTION }],
           ] as const

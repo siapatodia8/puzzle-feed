@@ -1,25 +1,27 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import WordLadder from "@/components/games/WordLadder";
 import { makeLadderView } from "@/test/fixtures/cards";
-import type { MoveOut } from "@/lib/types";
+import type { LifeControl, MoveOut } from "@/lib/types";
 
-const onMove = vi.fn<(m: object) => Promise<MoveOut>>();
+const onMove = vi.fn<(m: object, life?: boolean) => Promise<MoveOut>>();
 const onFirstInput = vi.fn();
 
-const ok = (path: string[], over: Partial<MoveOut> = {}, undo_used = false): MoveOut => ({
-  progress: { path, undo_used },
+const ok = (path: string[], over: Partial<MoveOut> = {}): MoveOut => ({
+  progress: { path },
   feedback: {},
   solved: false,
   failed: false,
   error: null,
+  lives_left: 3,
   ...over,
 });
 
 beforeEach(() => {
   onMove.mockReset();
+  registerLife.mockReset();
   onFirstInput.mockReset();
   onMove.mockResolvedValue(ok(["cold", "cord"]));
 });
@@ -61,13 +63,13 @@ test("typing is capped at the word length", async () => {
 });
 
 test("shows Par and the step count while playing", () => {
-  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"] } }) });
   expect(screen.getByText("Par 4")).toBeInTheDocument();
   expect(screen.getByText("Step 1")).toBeInTheDocument();
 });
 
 test("the ladder shows start, the path, the typing row and the target", () => {
-  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"] } }) });
   const r = rows();
   expect(r.map((x) => x.getAttribute("aria-label"))).toEqual(["COLD", "CORD", "Your word", "WARM"]);
   expect(looks(r[0])).toEqual(["start", "start", "start", "start"]);
@@ -75,14 +77,14 @@ test("the ladder shows start, the path, the typing row and the target", () => {
 });
 
 test("a step's letter is present when it sits in the same spot in the target (R in WARM), the rest miss", () => {
-  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"] } }) });
   expect(looks(rows()[1])).toEqual(["miss", "miss", "present", "miss"]);
 });
 
 test("every letter already in its spot is pink, whichever step changed it", () => {
   const card = makeLadderView({
     puzzle: { start: "tin", target: "pet", length: 3, par: 3 },
-    progress: { path: ["tin", "ten", "pen"], undo_used: false },
+    progress: { path: ["tin", "ten", "pen"] },
   });
   setup({ card });
   const r = rows();
@@ -132,30 +134,44 @@ test("the on-screen keypad types, and Enter sends", async () => {
   expect(onMove).toHaveBeenCalledWith({ word: "cord" });
 });
 
-test("the undo pill sends undo true", async () => {
-  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
-  await userEvent.click(screen.getByRole("button", { name: "1 undo left, undo last word" }));
-  expect(onMove).toHaveBeenCalledWith({ undo: true });
+const registerLife = vi.fn<(c: LifeControl | null) => void>();
+const lifeControl = () => registerLife.mock.calls.filter(([c]) => c).at(-1)![0]!;
+
+test("no undo pill in the controls any more", () => {
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"] } }) });
+  expect(screen.queryByRole("button", { name: /undo/i })).not.toBeInTheDocument();
+  expect(screen.queryByText(/undos? left/)).not.toBeInTheDocument();
 });
 
-test("undo is inert at path length 1", async () => {
-  setup();
-  await userEvent.click(screen.getByRole("button", { name: "1 undo left, undo last word" }));
-  expect(onMove).not.toHaveBeenCalled();
+test("the life control is blocked at the start word", () => {
+  setup({ registerLife });
+  expect(lifeControl().blocked).toBe("Nothing to undo yet");
 });
 
-test("a spent undo shows No undos left and does nothing", async () => {
-  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: true } }) });
-  await userEvent.click(screen.getByRole("button", { name: "No undos left" }));
-  expect(onMove).not.toHaveBeenCalled();
+test("the life control is open once there is a word to undo", () => {
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"] } }), registerLife });
+  expect(lifeControl().blocked).toBeNull();
 });
 
-test("an undo drops the last word", async () => {
-  onMove.mockResolvedValue(ok(["cold"], {}, true));
-  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
-  await userEvent.click(screen.getByRole("button", { name: "1 undo left, undo last word" }));
-  await screen.findByRole("button", { name: "No undos left" });
+test("using the life sends an empty move as a life move", async () => {
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"] } }), registerLife });
+  await act(async () => lifeControl().use());
+  expect(onMove).toHaveBeenCalledWith({}, true);
+});
+
+test("a life move drops the last word", async () => {
+  onMove.mockResolvedValue(ok(["cold"]));
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"] } }), registerLife });
+  expect(screen.getByRole("listitem", { name: "CORD" })).toBeInTheDocument();
+  await act(async () => lifeControl().use());
   expect(screen.queryByRole("listitem", { name: "CORD" })).not.toBeInTheDocument();
+  expect(lifeControl().blocked).toBe("Nothing to undo yet");
+});
+
+test("the life control goes away with the screen", () => {
+  const { unmount } = setup({ registerLife });
+  unmount();
+  expect(registerLife).toHaveBeenLastCalledWith(null);
 });
 
 test("keys do nothing on an inactive card", async () => {
@@ -203,7 +219,7 @@ test("solved: the last row is all hit, there is no separate target, and the scre
 
 test("a card that arrives solved is read-only with the last row hit", () => {
   setup({
-    card: makeLadderView({ result: "solved", ended: true, progress: { path: ["cold", "cord", "card", "ward", "warm"], undo_used: false } }),
+    card: makeLadderView({ result: "solved", ended: true, progress: { path: ["cold", "cord", "card", "ward", "warm"] } }),
     ended: true,
   });
   expect(looks(rows()[4])).toEqual(["hit", "hit", "hit", "hit"]);
@@ -211,16 +227,16 @@ test("a card that arrives solved is read-only with the last row hit", () => {
 
 test("a tall ladder scrolls its middle", () => {
   const path = ["cold", "cord", "card", "ward", "word", "wore", "wire", "wise"];
-  setup({ card: makeLadderView({ progress: { path, undo_used: false } }) });
+  setup({ card: makeLadderView({ progress: { path } }) });
   expect(screen.getByTestId("ladder-steps")).toHaveClass("overflow-y-auto");
 });
 
 test("a failed undo shows its error in the status line only, not on the typed letters", async () => {
-  onMove.mockResolvedValue({ ...ok(["cold", "cord"]), error: "You already used your undo" });
-  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  onMove.mockResolvedValue({ ...ok(["cold", "cord"]), error: "Nothing to undo" });
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"] } }), registerLife });
   await userEvent.keyboard("wa");
-  await userEvent.click(screen.getByRole("button", { name: "1 undo left, undo last word" }));
-  expect(await screen.findByText("You already used your undo")).toBeInTheDocument();
+  await act(async () => lifeControl().use());
+  expect(await screen.findByText("Nothing to undo")).toBeInTheDocument();
   expect(looks(screen.getByRole("listitem", { name: "Your word" }))).toEqual(["typed", "typed", "empty", "empty"]);
 });
 
@@ -238,7 +254,7 @@ test("a network failure shows in the status line but doesn't turn the typed lett
 });
 
 test("packs the ladder at the top of the board; the steps shrink and scroll only when it is full", () => {
-  const { container } = setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  const { container } = setup({ card: makeLadderView({ progress: { path: ["cold", "cord"] } }) });
   const board = container.querySelector('[data-part="board"]') as HTMLElement;
   const controls = container.querySelector('[data-part="controls"]') as HTMLElement;
   const steps = screen.getByTestId("ladder-steps");
@@ -250,13 +266,12 @@ test("packs the ladder at the top of the board; the steps shrink and scroll only
   expect(board).toContainElement(ladder());
   expect(board).toContainElement(screen.getByText("Par 4"));
   expect(controls).toContainElement(screen.getByText("Type a word, press Enter"));
-  expect(controls).toContainElement(screen.getByRole("button", { name: /undo/ }));
   expect(controls).toContainElement(screen.getByRole("button", { name: "Enter" }));
 });
 
 test("no controls once solved", () => {
   const { container } = setup({
-    card: makeLadderView({ result: "solved", ended: true, progress: { path: ["cold", "cord", "card", "ward", "warm"], undo_used: false } }),
+    card: makeLadderView({ result: "solved", ended: true, progress: { path: ["cold", "cord", "card", "ward", "warm"] } }),
     ended: true,
   });
   expect(container.querySelector('[data-part="board"]')).not.toBeNull();
@@ -279,7 +294,7 @@ const WORDS = ["cold", "cord", "card", "ward", "word", "wore", "wire", "wise", "
 const longPath = (n: number) => Array.from({ length: n }, (_, i) => WORDS[i % WORDS.length]);
 
 test("a 40-word ladder keeps every step in the steps box, with start, target and controls outside it", () => {
-  const { container } = setup({ card: makeLadderView({ progress: { path: longPath(40), undo_used: false } }) });
+  const { container } = setup({ card: makeLadderView({ progress: { path: longPath(40) } }) });
   const steps = screen.getByTestId("ladder-steps");
   const items = within(steps).getAllByRole("listitem");
   // 39 steps plus the typing row.
@@ -297,7 +312,7 @@ test("a 40-word ladder keeps every step in the steps box, with start, target and
 
 test("after a move lands, the steps box is pinned to its newest step", async () => {
   onMove.mockResolvedValue(ok(["cold", "cord", "card"]));
-  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"] } }) });
   const steps = screen.getByTestId("ladder-steps");
   Object.defineProperty(steps, "scrollHeight", { configurable: true, value: 800 });
   Object.defineProperty(steps, "clientHeight", { configurable: true, value: 200 });
@@ -309,7 +324,7 @@ test("after a move lands, the steps box is pinned to its newest step", async () 
 
 test("a box that does not overflow is fine after a move", async () => {
   onMove.mockResolvedValue(ok(["cold", "cord", "card"]));
-  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"], undo_used: false } }) });
+  setup({ card: makeLadderView({ progress: { path: ["cold", "cord"] } }) });
   const steps = screen.getByTestId("ladder-steps");
   Object.defineProperty(steps, "scrollHeight", { configurable: true, value: 200 });
   Object.defineProperty(steps, "clientHeight", { configurable: true, value: 200 });

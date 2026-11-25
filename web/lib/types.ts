@@ -68,6 +68,19 @@ export type MoveOut = {
   solved: boolean;
   failed: boolean;
   error: string | null;
+  /** Lives left today, after this move (every move carries it). */
+  lives_left: number;
+};
+
+/** Mirrors LivesOut (GET /lives): today's lives. */
+export type LivesOut = { max: number; used: number; left: number };
+
+/** What a game screen tells its card about the card's life button (see components/games/useLifeControl.ts). */
+export type LifeControl = {
+  /** Why the game can't use a life right now, or null when it can. */
+  blocked: string | null;
+  /** Spend a life the game's way: one life move through `onMove`. */
+  use: () => void;
 };
 
 export type EndReason = "completed" | "gave_up";
@@ -104,6 +117,9 @@ export type GameProps = {
   ended: boolean;
   /** The answer, once the card has ended (EndOut.reveal). Games that show it on their own board read it; others ignore it. */
   reveal?: Record<string, unknown> | null;
-  onMove: (m: object) => Promise<MoveOut>;
+  /** Send a move; `life` makes it a life move (the server spends one of today's lives on it). */
+  onMove: (m: object, life?: boolean) => Promise<MoveOut>;
   onFirstInput: () => void;
+  /** The screen reports its life control to the card (null when it goes away). Optional. */
+  registerLife?: (control: LifeControl | null) => void;
 };

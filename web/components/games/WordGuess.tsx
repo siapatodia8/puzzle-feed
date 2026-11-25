@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Keypad, { keyStates } from "@/components/games/Keypad";
 import { Tile } from "@/components/tiles";
-import { StatusLine } from "@/components/ui";
+import { useLifeControl } from "@/components/games/useLifeControl";
+import { PillButton, StatusLine } from "@/components/ui";
+import { useLives } from "@/lib/lives";
 import type { GameProps, Mark } from "@/lib/types";
 
 type Guess = { word: string; marks: Mark[] };
@@ -16,11 +18,15 @@ function guessesOf(progress: Record<string, unknown>): Guess[] {
 
 /**
  * Word guess screen: type a word (keyboard or keypad), Enter to guess. The server scores every guess;
- * the keypad only shows those marks and blocks letters they rule out.
+ * the keypad only shows those marks and blocks letters they rule out. A life adds a row (+1 guess); out of
+ * guesses with a life left, the server waits and the controls offer "Use a life to keep going" or "End".
  */
-export default function WordGuess({ card, active, ended, onMove, onFirstInput }: GameProps) {
+export default function WordGuess({ card, active, ended, onMove, onFirstInput, registerLife }: GameProps) {
   const { length, max_guesses } = card.puzzle as Puzzle;
   const [guesses, setGuesses] = useState<Guess[]>(() => guessesOf(card.progress));
+  const [extra, setExtra] = useState(() => (card.progress.extra_guesses as number | undefined) ?? 0);
+  // The server holds the fail while the player decides (progress.out_of_guesses).
+  const [waiting, setWaiting] = useState(() => card.progress.out_of_guesses === true);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Guesses already scored when the card mounted don't animate; only new ones pop in.
@@ -32,7 +38,8 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput }:
   const [done, setDone] = useState(card.result !== null);
   const over = ended || done;
 
-  const playing = active && !over;
+  const playing = active && !over && !waiting;
+  const lives = useLives();
   const states = useMemo(() => keyStates(guesses), [guesses]);
   const [shake, setShake] = useState<{ letter: string; n: number } | null>(null);
 
@@ -41,18 +48,20 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput }:
     setTyped(next);
   };
 
-  const submit = async () => {
-    const guess = typedRef.current;
-    if (!guess || busy.current) return;
+  /** One move to the server; the screen takes the progress it returns, like for any move. */
+  const send = async (move: object, life = false) => {
+    if (busy.current) return;
     busy.current = true;
     try {
-      const out = await onMove({ guess });
+      const out = await (life ? onMove(move, true) : onMove(move));
       if (out.error) {
         setError(out.error);
       } else {
         setError(null);
         setGuesses(guessesOf(out.progress));
-        setTypedBoth("");
+        setExtra((out.progress.extra_guesses as number | undefined) ?? 0);
+        setWaiting(out.progress.out_of_guesses === true);
+        if (move && "guess" in move) setTypedBoth("");
         if (out.solved || out.failed) setDone(true);
       }
     } catch {
@@ -62,6 +71,22 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput }:
     }
   };
 
+  const submit = () => {
+    const guess = typedRef.current;
+    if (guess) void send({ guess });
+  };
+
+  // The card's +1 guess button, and the prompt's "Use a life to keep going": one life move adds a row.
+  const useLife = () => {
+    if (over) return;
+    if (!inputSeen.current) {
+      inputSeen.current = true;
+      onFirstInput();
+    }
+    void send({}, true);
+  };
+  useLifeControl(registerLife, over ? "This puzzle is over" : null, useLife);
+
   /** One key from either keyboard: a lowercase letter, "Enter" or "Backspace". */
   const press = (key: string) => {
     if (!inputSeen.current) {
@@ -70,7 +95,7 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput }:
     }
     if (busy.current) return;
     if (key === "Enter") {
-      void submit();
+      submit();
     } else if (key === "Backspace") {
       setTypedBoth(typedRef.current.slice(0, -1));
     } else if (states[key] === "gone") {
@@ -105,7 +130,7 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput }:
     return () => window.removeEventListener("keydown", onKey, true);
   }, [playing]);
 
-  const rows = Array.from({ length: max_guesses }, (_, r) => r);
+  const rows = Array.from({ length: max_guesses + extra }, (_, r) => r);
   const cols = Array.from({ length }, (_, c) => c);
 
   return (
@@ -114,7 +139,7 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput }:
         <div role="grid" aria-label="Guesses" className="flex flex-col gap-1.5">
           {rows.map((r) => {
             const guess = guesses[r];
-            const current = !guess && r === guesses.length && !over;
+            const current = !guess && r === guesses.length && !over && !waiting;
             return (
               <div role="row" key={r} className="flex gap-1.5">
                 {cols.map((c) => {
@@ -144,7 +169,19 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput }:
           })}
         </div>
       </div>
-      {!over && (
+      {!over && waiting && (
+        <div data-part="controls" className="flex w-full shrink-0 flex-col items-center gap-3">
+          <p className="text-base font-extrabold">Out of guesses</p>
+          <StatusLine error={error}>
+            {lives?.left === 0 ? "No lives left today" : "Spend a life for one more row, or end here"}
+          </StatusLine>
+          <div className="flex gap-2">
+            {lives?.left !== 0 && <PillButton onClick={useLife}>Use a life to keep going</PillButton>}
+            <PillButton onClick={() => void send({ decline: true })}>End</PillButton>
+          </div>
+        </div>
+      )}
+      {!over && !waiting && (
         <div data-part="controls" className="flex w-full shrink-0 flex-col items-center gap-3">
           <StatusLine error={error}>Type a word, press Enter</StatusLine>
           <Keypad states={states} onKey={onKeypad} shake={shake} />

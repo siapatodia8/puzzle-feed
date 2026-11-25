@@ -69,7 +69,8 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
 ### Shared components
 - `Tile` (components/tiles.tsx): letter tile, sizes lg/sm, looks hit, present, miss, typed, empty, start, error.
 - `StatusLine` (ui.tsx): the hint under a grid, or the server's error verbatim.
-- `LifePill` (ui.tsx): "1 undo left" heart pill for Word ladder's one undo; "No undos left" when spent.
+- `LivesHearts` (components/LivesHearts.tsx): the sidebar's "Lives" block, see Daily lives below.
+- `RoundButton` takes `hint`: the reason it is disabled, as its tooltip (`title`).
 - `Keypad` (games/Keypad.tsx): QWERTY keys; marks are optional.
 - `ScrollBox` (components/ScrollBox.tsx): an inner scroll area that wheel-scrolls inside the feed.
 - `Chip`, `PillButton`, `RoundButton`, `MessageCard` (ui.tsx): result chips, pill and round buttons, message card.
@@ -99,13 +100,26 @@ See them all at /kit (dev only).
 7. **Word ladder** (mint `wl` card). Playing: chips "Par N" (flag-triangle-right) and "Step N" (footprints); the
    ladder: start word (`start` look, drawn in the `miss` colors; only the typing row gets the bold ink border), each step with every letter that matches the target in the same spot in `present` (whichever step changed it), and the rest
    `miss`, the typing row (typed / dashed empty; `error` look after a rejected word), a dashed connector, then the
-   target in `hit`. The ladder is compact and packed at the top of the board: chips, start, steps, typing row, a short dashed connector, target. Each new step pushes the target down one row; the spare space sits below the target, above the controls. Only once the ladder reaches the board's full height (target just above the controls) do the steps scroll, with the newest step kept in view, up to the step cap. Inner scrolling uses `ScrollBox`, which takes the wheel only while it can scroll and hands it to the feed at its edges. Under it: the status line and
-   the undo "life" pill (`LifePill`: filled pink heart "1 undo left", then outline "No undos left"), then the
-   keypad without marks. Solved: the last row turns `hit`; chips add "N steps" and a par chip ("Par!" or
+   target in `hit`. The ladder is compact and packed at the top of the board: chips, start, steps, typing row, a short dashed connector, target. Each new step pushes the target down one row; the spare space sits below the target, above the controls. Only once the ladder reaches the board's full height (target just above the controls) do the steps scroll, with the newest step kept in view, up to the step cap. Inner scrolling uses `ScrollBox`, which takes the wheel only while it can scroll and hands it to the feed at its edges. Under it: the status line, then the
+   keypad without marks (undo is the card's Undo button, see Daily lives). Solved: the last row turns `hit`; chips add "N steps" and a par chip ("Par!" or
    "N under par" in `hit`, "+N" white); then "The shortest was N steps, and there were K ways." Gave up:
    the same line, then "From WORD you were N steps away:" with a 28px mini ladder (scrolls in a `ScrollBox` capped at 156px), or
    "WORD was a dead end: no path from there."; if you never moved, one shortest ladder from the start.
 8. **Stats tab** (Task 12): see "Stats tab" below.
+
+### Daily lives
+3 lives a day, shared by all games, reset at local midnight. The server owns the count (`GET /lives`, and every move returns `lives_left`).
+- **Sidebar hearts** (`LivesHearts`, above Today's progress): a muted 13px "Lives" label, then three 22px hearts. An unused life is a
+  filled pink `Heart` (`present`); a used one is a muted `HeartCrack`. Used hearts sit on the right. The row is named and titled
+  "N of 3 lives left · resets at midnight". Hidden until the first load. Refreshed on load, after every move (`lives_left`), at
+  local midnight and when the page is shown again.
+- **Card button**: a `HeartPulse` `RoundButton` in the action column, labelled by game (`GAME_LIFE`): "Undo" (Word ladder),
+  "Hint" (Mini sudoku), "+1 guess" (Word guess). Order: Like, life, Give up, Level, Less. One click spends a life at once.
+  Disabled (40% opacity, `aria-disabled`, the reason as tooltip) when: "No lives left today", "This puzzle is over", or the game
+  says no ("Nothing to undo yet" on the ladder's start word; "Select a cell first" in Mini sudoku).
+- **Word guess**: one extra row per life used. Out of guesses with a life left: the controls show "Out of guesses" (800, 16px), a muted
+  line, and two pills: "Use a life to keep going" and "End" (decline: the card fails). With no lives left only "End" shows.
+- **Mini sudoku hint**: the hinted cell is drawn like a revealed answer (`hit`, semibold), is not selectable and stays fixed.
 
 ### Stats tab (Task 12)
 Page `max-w-[1100px]`, heading "Stats", then in order:

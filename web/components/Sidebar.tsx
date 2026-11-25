@@ -5,9 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 
+import LivesHearts from "@/components/LivesHearts";
 import TodayProgress from "@/components/TodayProgress";
 import { flushLeave } from "@/lib/activeCard";
 import { games } from "@/lib/api";
+import { reloadLives, useLives } from "@/lib/lives";
 import { summarizeProgress, type ProgressSummary } from "@/lib/progress";
 import { PROGRESS_CHANGED } from "@/lib/progressEvents";
 
@@ -32,18 +34,11 @@ function untilMidnight(): number {
   return midnight.getTime() - now.getTime() + NEW_DAY_MS;
 }
 
-/** Today's progress from the games list: loaded on mount, after a solve, and when the local day turns over. */
-function useTodayProgress(): ProgressSummary {
-  const [progress, setProgress] = useState(NO_PROGRESS);
-  const reload = useCallback(() => {
-    games()
-      .then((list) => setProgress(summarizeProgress(list)))
-      .catch(() => {}); // keep what is shown
-  }, []);
-
+/** Run `reload` on mount, on `event` (if any), when the page is shown again and when the local day turns over. */
+function useRefresh(reload: () => void, event?: string) {
   useEffect(() => {
     reload();
-    window.addEventListener(PROGRESS_CHANGED, reload);
+    if (event) window.addEventListener(event, reload);
     // A laptop asleep over midnight misses the timer: reload when the page is shown again.
     const onVisible = () => {
       if (document.visibilityState === "visible") reload();
@@ -56,12 +51,22 @@ function useTodayProgress(): ProgressSummary {
     };
     timer = setTimeout(nextDay, untilMidnight());
     return () => {
-      window.removeEventListener(PROGRESS_CHANGED, reload);
+      if (event) window.removeEventListener(event, reload);
       document.removeEventListener("visibilitychange", onVisible);
       clearTimeout(timer);
     };
-  }, [reload]);
+  }, [reload, event]);
+}
 
+/** Today's progress from the games list: reloaded after a solve (PROGRESS_CHANGED) too. */
+function useTodayProgress(): ProgressSummary {
+  const [progress, setProgress] = useState(NO_PROGRESS);
+  const reload = useCallback(() => {
+    games()
+      .then((list) => setProgress(summarizeProgress(list)))
+      .catch(() => {}); // keep what is shown
+  }, []);
+  useRefresh(reload, PROGRESS_CHANGED);
   return progress;
 }
 
@@ -71,6 +76,9 @@ const inFeed = (pathname: string) => pathname === "/" || pathname.startsWith("/g
 export default function Sidebar() {
   const pathname = usePathname();
   const progress = useTodayProgress();
+  // The hearts also follow each move's lives_left (setLivesLeft), so no event is needed here.
+  useRefresh(reloadLives);
+  const lives = useLives();
 
   // Any route other than the feed means the feed was left (back/forward included): end its pending cards.
   // Next swaps the page before this runs; the cards stay registered for exactly this (lib/activeCard.ts).
@@ -109,7 +117,10 @@ export default function Sidebar() {
           })}
         </nav>
       </div>
-      <TodayProgress {...progress} />
+      <div className="flex flex-col gap-6">
+        {lives && <LivesHearts left={lives.left} max={lives.max} />}
+        <TodayProgress {...progress} />
+      </div>
     </aside>
   );
 }

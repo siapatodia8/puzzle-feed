@@ -10,23 +10,25 @@ import {
   Flame,
   Gauge,
   Heart,
+  HeartPulse,
   Info,
   List,
   Target,
 } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { GAME_RESULTS, GAME_SCREENS, type GameResult } from "@/components/games";
+import { GAME_LIFE, GAME_RESULTS, GAME_SCREENS, type GameResult } from "@/components/games";
 import HowToCard from "@/components/HowToCard";
 import { Chip, PillButton, RoundButton } from "@/components/ui";
 import { clearPendingLeave, setPendingLeave } from "@/lib/activeCard";
 import { endCard, like, move, passCard, showLess, undoShowLess, unlike } from "@/lib/api";
+import { setLivesLeft, useLives } from "@/lib/lives";
 import { announceProgress } from "@/lib/progressEvents";
 import { passBody, readWatch, runWatch, SEEN_MS, STOPPED } from "@/lib/feedLogic";
 import { formatTime } from "@/lib/format";
 import { GAME_INFO } from "@/lib/gameInfo";
 import { CARD_SIZE, GAME_THEME, MAX_LEVEL } from "@/lib/games";
-import type { CardView, EndIn, EndOut, EndReason, MoveOut } from "@/lib/types";
+import type { CardView, EndIn, EndOut, EndReason, LifeControl, MoveOut } from "@/lib/types";
 
 type EndBody = Omit<EndIn, "local_date">;
 type Outcome = { reason: EndReason; elapsed_ms: number; end: EndOut | null };
@@ -75,6 +77,9 @@ export default function CardFrame({ view, active, far = false, showHowTo = true,
   /** Like/Less calls go out one at a time, in click order; `confirmed` is what the server last accepted. */
   const reactions = useRef({ queue: Promise.resolve(), latest: 0, confirmed: { liked: false, less: false } });
   const [howTo, setHowTo] = useState(false);
+  /** The game screen's life control (components/games/useLifeControl.ts); null until it registers. */
+  const [lifeControl, setLifeControl] = useState<LifeControl | null>(null);
+  const lives = useLives();
 
   const send = useCallback(
     async (body: EndBody) => {
@@ -167,8 +172,8 @@ export default function CardFrame({ view, active, far = false, showHowTo = true,
   }, [far, active]);
 
   const handleMove = useCallback(
-    async (m: object) => {
-      const request = move(id, m);
+    async (m: object, life = false) => {
+      const request = life ? move(id, m, true) : move(id, m);
       pendingMove.current = request;
       let out: MoveOut;
       try {
@@ -176,6 +181,7 @@ export default function CardFrame({ view, active, far = false, showHowTo = true,
       } finally {
         if (pendingMove.current === request) pendingMove.current = null;
       }
+      if (typeof out.lives_left === "number") setLivesLeft(out.lives_left);
       if (!out.error) setProgress(out.progress);
       if (out.solved || out.failed) {
         finalResult.current = out.solved ? "solved" : "failed";
@@ -246,6 +252,15 @@ export default function CardFrame({ view, active, far = false, showHowTo = true,
     return () => window.removeEventListener("keydown", onKey, true);
   }, [howTo, active, toggleHowTo]);
 
+  // Why the life button is off, or null. The server still has the last word on every life move.
+  const lifeBlocked = ended
+    ? "This puzzle is over"
+    : lives?.left === 0
+      ? "No lives left today"
+      : lifeControl
+        ? lifeControl.blocked
+        : "Not ready yet";
+
   const endReveal = outcome?.end?.reveal ?? null;
 
   return (
@@ -292,6 +307,7 @@ export default function CardFrame({ view, active, far = false, showHowTo = true,
                 reveal={endReveal}
                 onMove={handleMove}
                 onFirstInput={handleFirstInput}
+                registerLife={setLifeControl}
               />
             </div>
             {outcome && (
@@ -321,6 +337,15 @@ export default function CardFrame({ view, active, far = false, showHowTo = true,
       </div>
       <div className="flex flex-col gap-4">
         <RoundButton icon={Heart} label="Like" pressed={liked} onClick={toggleLike} />
+        <RoundButton
+          icon={HeartPulse}
+          label={GAME_LIFE[view.game].label}
+          disabled={lifeBlocked !== null}
+          hint={lifeBlocked ?? undefined}
+          onClick={() => {
+            if (lifeBlocked === null) lifeControl?.use();
+          }}
+        />
         <RoundButton icon={Flag} label="Give up" disabled={ended} onClick={giveUp} />
         <LevelButton gameName={theme.name} level={view.level} />
         <RoundButton icon={EyeOff} label="Less" pressed={less} tone="ink" onClick={toggleLess} />
