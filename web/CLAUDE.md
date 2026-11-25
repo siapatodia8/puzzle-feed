@@ -44,6 +44,14 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
   across visits and the eventual `/end` carries the total. `/end` uses `keepalive` too.
 - `/end` always returns the answer. There is no Reveal answer, and no Skipped or Moved on chip.
 
+## Feeds
+- `Feed` takes its card loader as a prop (`load(count)`, default `nextCards`), plus `showHowTo` (default true: each card's i button)
+  and `paused` (a page-level How to play panel is open: no card is active, so no keys or play time).
+- The For you feed is `<Feed />`. The one-game feed (`components/GameFeed.tsx`, route `/games/[game]`) is
+  `<Feed load={...gamePuzzle(game)} showHowTo={false} />` under a header with "All games" and one How to play button.
+- `CardFrame` announces a solve once its `/end` lands (`lib/progressEvents.ts`); the Sidebar reloads Today's progress
+  from `GET /games` on that event, on mount and at local midnight (`summarizeProgress`, lib/progress.ts).
+
 ## Games on the client
 - `GameProps` (lib/types.ts): `{card, active, ended, reveal?, onMove(m) => Promise<MoveOut>, onFirstInput()}`;
   `reveal` is the `/end` reveal once the card has ended (Mini sudoku draws the answer on its board).

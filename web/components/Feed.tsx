@@ -26,7 +26,16 @@ function scrollBehavior(): ScrollBehavior {
  * Arrow keys, the nav arrows and one wheel or trackpad gesture each move exactly one card, counted from
  * where the feed is heading (`target`), so quick repeats move one card each.
  */
-export default function Feed() {
+type Props = {
+  /** Where cards come from: `count` of them. Defaults to the For you feed's `nextCards`. */
+  load?: (count: number) => Promise<Card[]>;
+  /** Show each card's i button (How to play on its back). The one-game page turns it off. */
+  showHowTo?: boolean;
+  /** The page shows its own How to play panel: no card takes keys or counts play time meanwhile. */
+  paused?: boolean;
+};
+
+export default function Feed({ load: loader = nextCards, showHowTo = true, paused = false }: Props) {
   const [views, setViews] = useState<CardView[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   /** Shown under the last card when a top-up failed or brought nothing new; the top-up waits for Try again. */
@@ -47,12 +56,16 @@ export default function Feed() {
   const observed = useRef(0);
   const known = useRef(new Set<number>());
   const list = useRef<HTMLDivElement>(null);
+  const loaderRef = useRef(loader);
+  useEffect(() => {
+    loaderRef.current = loader;
+  }, [loader]);
 
   // State changes happen in the promise callbacks, after the request returns.
   const load = useCallback((count: number) => {
     if (fetching.current) return;
     fetching.current = true;
-    nextCards(count)
+    loaderRef.current(count)
       .then((cards) => {
         const fresh = cards.filter((c) => !known.current.has(c.card_id));
         fresh.forEach((c) => known.current.add(c.card_id));
@@ -227,7 +240,8 @@ export default function Feed() {
           >
             <CardFrame
               view={view}
-              active={i === active}
+              active={i === active && !paused}
+              showHowTo={showHowTo}
               far={Math.abs(i - active) >= LEAVE_DISTANCE}
               onStart={markStarted}
               onEnded={markEnded}

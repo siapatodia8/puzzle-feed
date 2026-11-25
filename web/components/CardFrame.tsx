@@ -21,6 +21,7 @@ import HowToCard from "@/components/HowToCard";
 import { Chip, PillButton, RoundButton } from "@/components/ui";
 import { clearPendingLeave, setPendingLeave } from "@/lib/activeCard";
 import { endCard, like, move, passCard, showLess, undoShowLess, unlike } from "@/lib/api";
+import { announceProgress } from "@/lib/progressEvents";
 import { passBody, readWatch, runWatch, SEEN_MS, STOPPED } from "@/lib/feedLogic";
 import { formatTime } from "@/lib/format";
 import { GAME_INFO } from "@/lib/gameInfo";
@@ -35,6 +36,8 @@ type Props = {
   active: boolean;
   /** At least LEAVE_DISTANCE cards from the active one: a left card's pending pass goes out. */
   far?: boolean;
+  /** Show the i button and the How to play back. The one-game page shows How to play in its header instead. */
+  showHowTo?: boolean;
   /** The player's first key press on this card. */
   onStart?: (cardId: number) => void;
   /** The card just ended (its /end is on the way). */
@@ -48,12 +51,12 @@ type Props = {
  * Leaving is pending (web/CLAUDE.md, "Leaving a card"): a seen card that stops being active is passed
  * (once, never ended) when it is `far` or the feed is left; it stays playable.
  */
-export default function CardFrame({ view, active, far = false, onStart, onEnded }: Props) {
+export default function CardFrame({ view, active, far = false, showHowTo = true, onStart, onEnded }: Props) {
   const id = view.card_id;
   const theme = GAME_THEME[view.game];
   const Screen = GAME_SCREENS[view.game];
   const copy = GAME_RESULTS[view.game];
-  const info = GAME_INFO[view.game];
+  const info = showHowTo ? GAME_INFO[view.game] : undefined;
 
   const endSent = useRef(view.ended);
   const passSent = useRef(false);
@@ -79,6 +82,8 @@ export default function CardFrame({ view, active, far = false, onStart, onEnded 
       try {
         const end = await endCard(id, body);
         setOutcome({ reason: body.reason, elapsed_ms: body.elapsed_ms, end });
+        // A solve is recorded by /end: Today's progress reloads.
+        if (finalResult.current === "solved") announceProgress();
       } catch {
         setFailedBody(body);
       }

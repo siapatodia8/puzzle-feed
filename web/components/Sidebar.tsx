@@ -3,10 +3,13 @@
 import { ChartColumn, House, LayoutGrid, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type MouseEvent, useEffect } from "react";
+import { type MouseEvent, useCallback, useEffect, useState } from "react";
 
 import TodayProgress from "@/components/TodayProgress";
 import { flushLeave } from "@/lib/activeCard";
+import { games } from "@/lib/api";
+import { summarizeProgress, type ProgressSummary } from "@/lib/progress";
+import { PROGRESS_CHANGED } from "@/lib/progressEvents";
 
 const TABS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/", label: "For you", icon: House },
@@ -19,13 +22,54 @@ function leavesPage(e: MouseEvent): boolean {
   return !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 }
 
+const NO_PROGRESS: ProgressSummary = { counted: 0, keptToday: 0, solvedToday: 0, longestStreak: 0 };
+const NEW_DAY_MS = 1000;
+
+/** Milliseconds until the next local midnight (plus a beat, so the server's date has turned too). */
+function untilMidnight(): number {
+  const now = new Date();
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return midnight.getTime() - now.getTime() + NEW_DAY_MS;
+}
+
+/** Today's progress from the games list: loaded on mount, after a solve, and when the local day turns over. */
+function useTodayProgress(): ProgressSummary {
+  const [progress, setProgress] = useState(NO_PROGRESS);
+  const reload = useCallback(() => {
+    games()
+      .then((list) => setProgress(summarizeProgress(list)))
+      .catch(() => {}); // keep what is shown
+  }, []);
+
+  useEffect(() => {
+    reload();
+    window.addEventListener(PROGRESS_CHANGED, reload);
+    let timer: ReturnType<typeof setTimeout>;
+    const nextDay = () => {
+      reload();
+      timer = setTimeout(nextDay, untilMidnight());
+    };
+    timer = setTimeout(nextDay, untilMidnight());
+    return () => {
+      window.removeEventListener(PROGRESS_CHANGED, reload);
+      clearTimeout(timer);
+    };
+  }, [reload]);
+
+  return progress;
+}
+
+/** The feed pages: For you, and a game's one-game feed. */
+const inFeed = (pathname: string) => pathname === "/" || pathname.startsWith("/games/");
+
 export default function Sidebar() {
   const pathname = usePathname();
+  const progress = useTodayProgress();
 
   // Any route other than the feed means the feed was left (back/forward included): end its pending cards.
   // Next swaps the page before this runs; the cards stay registered for exactly this (lib/activeCard.ts).
   useEffect(() => {
-    if (pathname !== "/") flushLeave();
+    if (!inFeed(pathname)) flushLeave();
   }, [pathname]);
 
   return (
@@ -42,7 +86,7 @@ export default function Sidebar() {
                 aria-current={current ? "page" : undefined}
                 onClick={(e) => {
                   // Leaving the feed ends the card on screen and any pending ones.
-                  if (pathname === "/" && href !== "/" && leavesPage(e)) flushLeave();
+                  if (inFeed(pathname) && href !== pathname && leavesPage(e)) flushLeave();
                 }}
                 className={`flex items-center gap-2.5 rounded-full px-3 py-2 text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                   current ? "bg-ink font-semibold text-page" : "font-medium text-muted hover:text-ink"
@@ -55,8 +99,7 @@ export default function Sidebar() {
           })}
         </nav>
       </div>
-      {/* Task 11 wires real numbers. */}
-      <TodayProgress counted={0} keptToday={0} solvedToday={0} longestStreak={0} />
+      <TodayProgress {...progress} />
     </aside>
   );
 }
