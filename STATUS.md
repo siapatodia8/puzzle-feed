@@ -1,9 +1,9 @@
 # Status
 
-Last updated: 2026-11-25 · main chat, daily lives PR open (Task 12 merged)
+Last updated: 2026-11-25 07:27 · main chat, final-review fixes PR open (everything else merged)
 
 ## Next
-- Main chat: Sia merges daily lives. Core plan + lives done. Next: final review of deferred minors (ledger) or stretch.
+- Main chat: Sia merges the final-review fixes. Then pick from docs/backlog.md or a stretch game (Later).
 
 Finished tasks and how they work: docs/build-log.md.
 
@@ -11,7 +11,7 @@ Finished tasks and how they work: docs/build-log.md.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Daily lives · `feat/daily-lives` · reviews approved; PR open, waiting for CI and Sia.
+Final-review fixes · `fix/final-review` · re-review approved; PR open, waiting for CI and Sia.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -34,11 +34,11 @@ Daily lives · `feat/daily-lives` · reviews approved; PR open, waiting for CI a
 - Word guess error strings: "Use {length} letters", "Letters only", "{L} is ruled out", "Not in word list", "Game over".
   Check order: game over, letters only, length, ruled out (Task 5b), word list.
 - Word guess reuses answers when `exclude` covers the whole pool, rather than failing.
-- Moves are not events (move details live on `Card.progress`); only end, like and show-less are events.
+- Moves are not events (move details live on `Card.progress`); events: end signals, pass, like/unlike, show_less/undo.
 - End event type = the engine signal (solve, fail, gave_up); passes log `pass`. Added `Card.mistakes`.
 - Card routes: unknown card 404; move on an ended card 409; `/end` "completed" before solving 409;
   bad `local_date` 422. A move with an error returns 200 and does not mark the card started.
-- Like and show-less happen once per card each (repeat returns 200, writes nothing), allowed after end.
+- Like and Less: a repeat of the same state returns 200 and writes nothing; both undoable and exclusive; allowed after end.
 - Git rules (squash-merge, no Co-Authored-By): see docs/workflow.md
 - App name: Nybblets · see docs/design.md.
 - "Sticker" visual design, Gabarito, lucide-react icons, one motion moment · see docs/design.md.
@@ -50,7 +50,7 @@ Daily lives · `feat/daily-lives` · reviews approved; PR open, waiting for CI a
 - Client game registries (GAME_THEME, GAME_SCREENS, GAME_RESULTS) · see web/CLAUDE.md.
 - One `/end` per card from CardFrame; leaving the feed or closing the page ends the active card;
   one wheel gesture moves one card · see web/CLAUDE.md.
-- Word ladder rules (Tasks 6–7): steps are any allowed word one letter off (repeats ok, 40 max, one undo); rejected
+- Word ladder rules (Tasks 6–7): steps are any allowed word one letter off (repeats ok, 40 max; undo costs a life); rejected
   words only show a message. Par, start, target and the revealed path use the level's common words, so rarer words
   can beat par; the fallback is the closest distance (plan: farthest). answer_key is direction-independent.
   Reveal `{path, shortest_count, from_last}` via `reveal(solution, progress)` · see docs/word-ladder.md.
@@ -84,7 +84,7 @@ Daily lives · `feat/daily-lives` · reviews approved; PR open, waiting for CI a
 
 ## Notes for upcoming tasks
 - Games that use the Space key must preventDefault it while active (focus sits on the active card).
-- Deferred review minors for the final review: `.superpowers/sdd/2026-11-23-puzzle-feed/progress.md` (local ledger).
+- Small follow-ups from the final review: docs/backlog.md.
 
 ## Later (not scheduled)
 - Word guess board: trackpad scrolling inside the board doesn't work, dragging the scrollbar does (Sia; fix if time).
