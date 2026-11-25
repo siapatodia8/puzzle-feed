@@ -179,7 +179,8 @@ def test_failed_card_never_touches_streak(client, session):
     max_guesses = session.get(Puzzle, session.get(Card, card_id).puzzle_id).public["max_guesses"]
     for word in wrong_words(answer, max_guesses):
         body = _move(client, card_id, {"guess": word})
-    assert body["failed"]
+    assert body["progress"]["out_of_guesses"]  # lives left: the card waits for a life or a decline
+    assert _move(client, card_id, {"decline": True})["failed"]
     assert client.post(f"/cards/{card_id}/end", json={
         "reason": "completed", "started": True, "elapsed_ms": 5000, "local_date": TODAY}).json()["signal"] == "fail"
     state = _state(session, "word_guess")

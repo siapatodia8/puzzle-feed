@@ -131,7 +131,7 @@ def test_grids_not_shared():
     game = MiniSudoku()
     gen = game.generate(1, random.Random(1), set())
     progress = game.initial_progress(gen.public)
-    assert progress == {"entries": gen.public["grid"], "mistakes": 0, "conflicts": []}
+    assert progress == {"entries": gen.public["grid"], "mistakes": 0, "conflicts": [], "hinted": []}
     grids = [gen.public["grid"], gen.solution["grid"], progress["entries"]]
     rows = [id(row) for grid in grids for row in grid]
     assert len({id(g) for g in grids}) == 3
@@ -229,7 +229,7 @@ def test_no_fail_state():
 
 def test_move_does_not_mutate_input():
     game, public, solution, progress = hand_made()
-    before = {"entries": [row[:] for row in progress["entries"]], "mistakes": 0, "conflicts": []}
+    before = {"entries": [row[:] for row in progress["entries"]], "mistakes": 0, "conflicts": [], "hinted": []}
     play(game, public, solution, progress, (0, 1, 1))
     assert progress == before
     assert public["grid"] == PUZZLE and solution["grid"] == SOLUTION
@@ -317,6 +317,82 @@ def test_full_grid_with_conflicts_not_solved():
     assert all(all(row) for row in result.progress["entries"])
     assert result.solved is False
     assert result.progress["conflicts"]
+
+
+def hint(game, public, solution, progress, row, col):
+    return game.use_life(public, solution, progress, {"row": row, "col": col})
+
+
+def assert_rejected(result, progress, error):
+    assert result.error == error
+    assert result.progress == progress
+    assert result.feedback == {}
+    assert (result.solved, result.failed, result.mistake) == (False, False, False)
+
+
+def test_hint_fills_an_empty_cell_with_the_answer():
+    game, public, solution, progress = hand_made()
+    assert game.life_kind == "hint"
+    result = hint(game, public, solution, progress, 0, 1)
+    assert result.error is None
+    assert result.progress["entries"][0][1] == 2
+    assert result.progress["hinted"] == [[0, 1]]
+    assert result.progress["mistakes"] == 0 and result.progress["conflicts"] == []
+    assert result.feedback == {"conflicts": []}
+    assert (result.solved, result.failed, result.mistake) == (False, False, False)
+    assert progress["entries"][0][1] == 0 and progress["hinted"] == []  # input not mutated
+    assert game.awaiting_life(result.progress) is False
+
+
+def test_hint_fixes_a_wrong_cell_and_recomputes_conflicts():
+    game, public, solution, progress = hand_made()
+    wrong = play(game, public, solution, progress, (0, 1, 1)).progress  # clashes with the given 1
+    assert wrong["conflicts"] and wrong["mistakes"] == 1
+    result = hint(game, public, solution, wrong, 0, 1)
+    assert result.error is None
+    assert result.progress["entries"][0][1] == 2
+    assert result.progress["conflicts"] == []
+    assert result.progress["mistakes"] == 1  # a hint is not a mistake and erases none
+    assert result.mistake is False
+
+
+def test_hinted_cell_is_fixed_like_a_given():
+    game, public, solution, progress = hand_made()
+    hinted = hint(game, public, solution, progress, 0, 1).progress
+    for value in (3, 0):
+        result = game.apply_move(public, solution, hinted, {"row": 0, "col": 1, "value": value})
+        assert_rejected(result, hinted, "That number is fixed")
+    assert_rejected(hint(game, public, solution, hinted, 0, 1), hinted, "That number is fixed")
+    two = hint(game, public, solution, hinted, 1, 0).progress  # several hints on one card
+    assert two["hinted"] == [[0, 1], [1, 0]]
+
+
+def test_hint_errors():
+    game, public, solution, progress = hand_made()
+    for bad in (-1, 4, True, "0", 1.0, None):
+        assert_rejected(hint(game, public, solution, progress, bad, 1), progress, "Not a cell")
+        assert_rejected(hint(game, public, solution, progress, 1, bad), progress, "Not a cell")
+    assert_rejected(game.use_life(public, solution, progress, {}), progress, "Not a cell")
+    assert_rejected(game.use_life(public, solution, progress, {"row": 0}), progress, "Not a cell")
+    assert_rejected(hint(game, public, solution, progress, 0, 0), progress, "That number is fixed")  # a given
+    right = play(game, public, solution, progress, (0, 1, 2)).progress
+    assert_rejected(hint(game, public, solution, right, 0, 1), right, "Already right")
+
+
+def test_hint_can_solve_and_then_game_over():
+    game, public, solution, progress = hand_made()
+    *rest, (r, c, _) = solve_moves(public, solution)
+    almost = play(game, public, solution, progress, *rest).progress
+    result = hint(game, public, solution, almost, r, c)
+    assert result.error is None and result.solved is True
+    assert_rejected(hint(game, public, solution, result.progress, 0, 1), result.progress, "Game over")
+
+
+def test_old_progress_without_hinted_still_plays():
+    game, public, solution, progress = hand_made()
+    old = {k: v for k, v in progress.items() if k != "hinted"}  # a card from before lives
+    assert play(game, public, solution, old, (0, 1, 2)).progress["entries"][0][1] == 2
+    assert hint(game, public, solution, old, 1, 0).progress["hinted"] == [[1, 0]]
 
 
 def test_is_fast_solve_by_size():

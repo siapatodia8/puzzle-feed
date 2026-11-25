@@ -424,7 +424,7 @@ def test_ladder_card_hides_path(client, session):
     card = out.model_dump()
     puzzle = card["puzzle"]
     assert set(puzzle) == {"start", "target", "length", "par"}
-    assert card["progress"] == {"path": [puzzle["start"]], "undo_used": False}
+    assert card["progress"] == {"path": [puzzle["start"]]}
     middle = _ladder_solution(session, card["card_id"])["path"][1:-1]
     assert middle  # level 1 is 3 steps, so the path has words between start and target
     tokens = set(re.findall(r"\w+", text))
@@ -436,7 +436,8 @@ def test_ladder_flow(client, session):
     solution = _ladder_solution(session, card_id)
     path = solution["path"]
     assert _step(client, card_id, {"word": path[1]})["progress"]["path"] == path[:2]
-    assert _step(client, card_id, {"undo": True})["progress"] == {"path": path[:1], "undo_used": True}
+    undone = client.post(f"/cards/{card_id}/move", json={"move": {}, "life": True, "local_date": DATE}).json()
+    assert undone["progress"] == {"path": path[:1], "lives_used": 1}
     for word in path[1:]:
         body = _step(client, card_id, {"word": word})
     assert body["solved"] is True

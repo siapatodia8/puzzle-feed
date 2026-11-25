@@ -53,10 +53,28 @@ def ruled_out(progress: dict) -> set[str]:
     return missed - in_word
 
 
+def _limit(public: dict, progress: dict) -> int:
+    """Guesses allowed: the level's max plus one per life spent on this card."""
+    return public["max_guesses"] + progress.get("extra_guesses", 0)
+
+
+def _over(public: dict, solution: dict, progress: dict) -> bool:
+    """Solved, or failed: every guess used and not waiting for a life (a decline, or an old card)."""
+    guesses = progress["guesses"]
+    if guesses and guesses[-1]["word"] == solution["answer"]:
+        return True
+    return len(guesses) >= _limit(public, progress) and not progress.get("out_of_guesses")
+
+
+def _rejected(progress: dict, error: str) -> MoveResult:
+    return MoveResult(progress=progress, feedback={}, solved=False, failed=False, mistake=False, error=error)
+
+
 class WordGuess:
     id: GameId = "word_guess"
     name = "Word guess"
     description = "Find the hidden word. Each guess shows which letters are in place, in the word, or not in it."
+    life_kind = "extra_guess"
 
     def generate(self, level: int, rng: random.Random, exclude: set[str]) -> Generated:
         pool = answer_pool(level)
@@ -70,30 +88,55 @@ class WordGuess:
         )
 
     def initial_progress(self, public: dict) -> dict:
-        return {"guesses": []}
+        return {"guesses": [], "extra_guesses": 0, "out_of_guesses": False}
 
     def apply_move(self, public: dict, solution: dict, progress: dict, move: dict) -> MoveResult:
+        if move.get("decline") is True:
+            return self._decline(public, solution, progress)
         raw = move.get("guess")
         # A missing or non-string guess becomes "" so it fails the "Letters only" check.
         guess = raw.strip().lower() if isinstance(raw, str) else ""
         error = self._check(public, solution, progress, guess)
         if error:
-            return MoveResult(progress=progress, feedback={}, solved=False, failed=False,
-                              mistake=False, error=error)
+            return _rejected(progress, error)
         marks = score_guess(guess, solution["answer"])
         guesses = [*progress["guesses"], {"word": guess, "marks": marks}]
         solved = guess == solution["answer"]
         return MoveResult(
-            progress={"guesses": guesses},
+            # Running out doesn't fail here: the card waits for a life (one more row) or a decline.
+            progress={**progress, "guesses": guesses,
+                      "out_of_guesses": not solved and len(guesses) >= _limit(public, progress)},
             feedback={"marks": list(marks)},
             solved=solved,
-            failed=not solved and len(guesses) >= public["max_guesses"],
+            failed=False,
             mistake=False,  # a wrong word is normal play; guesses are counted in solve_stats
         )
 
+    def use_life(self, public: dict, solution: dict, progress: dict, move: dict) -> MoveResult:
+        """A life adds one guess row, while playing or when out of guesses (then the card plays on)."""
+        if _over(public, solution, progress):
+            return _rejected(progress, "Game over")
+        return MoveResult(
+            progress={**progress, "extra_guesses": progress.get("extra_guesses", 0) + 1, "out_of_guesses": False},
+            feedback={}, solved=False, failed=False, mistake=False,
+        )
+
+    def awaiting_life(self, progress: dict) -> bool:
+        return progress.get("out_of_guesses", False)
+
+    def _decline(self, public: dict, solution: dict, progress: dict) -> MoveResult:
+        """No life for one more row: the card fails."""
+        if _over(public, solution, progress):
+            return _rejected(progress, "Game over")
+        if not progress.get("out_of_guesses"):
+            return _rejected(progress, "Nothing to decline")
+        return MoveResult(progress={**progress, "out_of_guesses": False}, feedback={},
+                          solved=False, failed=True, mistake=False)
+
     def _check(self, public: dict, solution: dict, progress: dict, guess: str) -> str | None:
-        guesses = progress["guesses"]
-        if (guesses and guesses[-1]["word"] == solution["answer"]) or len(guesses) >= public["max_guesses"]:
+        if progress.get("out_of_guesses"):
+            return "Out of guesses"
+        if _over(public, solution, progress):
             return "Game over"
         if not guess.isascii() or not guess.isalpha():
             return "Letters only"

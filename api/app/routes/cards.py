@@ -13,7 +13,7 @@ router = APIRouter(prefix="/cards")
 @router.post("/{card_id}/move")
 def move(card_id: int, body: MoveIn, session: Session = Depends(get_session)) -> MoveOut:
     try:
-        return services.apply_move(session, card_id, body.move, body.local_date)
+        return services.apply_move(session, card_id, body.move, body.local_date, life=body.life)
     except services.CardNotFound:
         raise HTTPException(404, "Card not found")
     except services.CardEnded:

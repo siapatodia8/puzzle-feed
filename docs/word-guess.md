@@ -5,7 +5,8 @@ Game id `word_guess`. Part of Nybblets. General rules (points, interest, the pic
 
 ## 1. What it is
 You try to find a hidden word. After every guess the game colors each letter to say how close you are. There is no
-timer pressure on the rules, but there is a guess limit: run out and the card is failed.
+timer pressure on the rules, but there is a guess limit: run out and the card is failed, unless you spend a life
+on one more guess.
 
 ## 2. How to play
 1. Type a real word of the right length (4, 5 or 6 letters, depending on level) and press Enter.
@@ -28,7 +29,8 @@ The guess is trimmed and lowercased first (` Most ` counts as `most`). Checks ru
 failure wins. A rejected guess is not counted, is not a mistake, and does not use up a guess.
 | # | Check | Error message |
 |---|---|---|
-| 1 | The card is already solved, or all guesses are used | `Game over` |
+| 0 | Out of guesses, waiting for a life or a decline | `Out of guesses` |
+| 1 | The card is already solved, or failed (all guesses used and declined) | `Game over` |
 | 2 | Not only letters a-z | `Letters only` |
 | 3 | Wrong length | `Use {length} letters` (e.g. `Use 5 letters`) |
 | 4 | Uses a letter already ruled out | `{LETTER} is ruled out` (e.g. `A is ruled out`) |
@@ -42,12 +44,25 @@ failure wins. A rejected guess is not counted, is not a mistake, and does not us
   usually contain ruled-out letters anyway.
 - **Mistakes**: none. A wrong word is normal play, so `mistake` is always false.
 - **No undo**, no hints.
+- **Guess limit** = `max_guesses` + `progress.extra_guesses` (one per life spent on the card).
+
+**Lives** (3 a day, shared by all games; [engine.md](engine.md), Lives). A life move
+(`{"move": {}, "life": true}`, `use_life`) adds one guess row (`extra_guesses` + 1), while playing or when out of
+guesses. Errors: `No lives left today` (services, first), `Game over` (solved or failed). A rejected life spends nothing.
+
+**Out of guesses.** When the last allowed guess is wrong, the move is scored as usual but does not fail the card:
+`progress.out_of_guesses` becomes true and the card waits. Then only two moves work: a life move (clears
+`out_of_guesses`, adds a row, play goes on) or `{"decline": true}` (the card fails, `failed: true`). With no life left
+today the server declines at once, so the last guess fails the card in the same move, as before lives. A decline when
+not waiting says `Nothing to decline` (or `Game over` once the card is over). The answer stays secret while waiting.
+Progress: `{guesses, extra_guesses, out_of_guesses}` (old cards may have only `guesses`), plus `lives_used` once a
+life was spent.
 
 ## 4. How a card ends
 | Ending | What it is | Reveal |
 |---|---|---|
 | Solved | your guess equals the answer | answer shown when the card ends (`/end`) |
-| Failed | you used the last guess without solving | same |
+| Failed | you used the last guess without solving and declined a life (or had none left today) | same |
 | Gave up | you press Give up | same |
 | Scrolled past | you leave the card | nothing is revealed; the card stays playable if you come back |
 
@@ -60,6 +75,7 @@ Outcomes and points: see [engine.md section 1](engine.md).
 `FAST_MAX_GUESSES` (4). Time is the active time on the card across visits.
 - Fast: solved in 3 guesses after 40 s. Also fast: 4 guesses after 59 s.
 - Slow: solved in 3 guesses after 70 s (too slow). Slow: solved in 5 guesses after 20 s (too many guesses).
+- Never fast: any solve that used a life (an extra guess), whatever the time.
 
 Two fast solves in a row raise the level by one ([engine.md section 4](engine.md)).
 

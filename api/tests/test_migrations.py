@@ -13,7 +13,7 @@ from app import models
 from app.db import _alembic_config, init_db, make_engine, run_migrations
 from app.games import GAMES
 
-TABLES = {"puzzle", "card", "event", "gamestate", "alembic_version"}
+TABLES = {"puzzle", "card", "event", "gamestate", "lifeuse", "alembic_version"}
 
 needs_postgres = pytest.mark.skipif(
     "TEST_POSTGRES_URL" not in os.environ,
@@ -46,7 +46,7 @@ def test_migrations_create_the_tables():
     engine = make_engine("sqlite://")
     run_migrations(engine)
     assert set(inspect(engine).get_table_names()) == TABLES
-    assert version(engine) == "0002"
+    assert version(engine) == "0003"
 
 
 def test_card_has_passed_column():
@@ -60,6 +60,17 @@ def test_card_has_passed_column():
             " showed_less, mistakes) values (1, 'feed', '2026-12-01', '2026-12-01 00:00:00', '{}', 0, 0, 0, 0, 0)"
         ))
         assert conn.execute(text("select passed from card")).scalar_one() in (0, False)
+
+
+def test_lifeuse_table():
+    engine = make_engine("sqlite://")
+    run_migrations(engine)
+    columns = {c["name"]: c["nullable"] for c in inspect(engine).get_columns("lifeuse")}
+    assert columns == {"id": False, "local_date": False, "card_id": False, "game": False, "kind": False,
+                       "created_at": False}
+    assert [i["column_names"] for i in inspect(engine).get_indexes("lifeuse")] == [["card_id"]]
+    [fk] = inspect(engine).get_foreign_keys("lifeuse")
+    assert (fk["referred_table"], fk["constrained_columns"]) == ("card", ["card_id"])
 
 
 def test_models_match_migrations():
@@ -92,7 +103,7 @@ def test_unversioned_file_db_is_renamed_and_rebuilt(tmp_path, caplog):
         init_db(engine)
 
     assert len(list(tmp_path.glob("puzzle_feed.db.bak-*"))) == 1
-    assert version(engine) == "0002"
+    assert version(engine) == "0003"
     assert level(engine) == 1
     assert any(r.levelno == logging.WARNING and "puzzle_feed.db.bak-" in r.getMessage() for r in caplog.records)
     engine.dispose()
@@ -128,7 +139,7 @@ def pg_engine():
 
     def clean() -> None:
         with engine.begin() as conn:
-            for table in ("alembic_version", "event", "card", "puzzle", "gamestate"):
+            for table in ("alembic_version", "lifeuse", "event", "card", "puzzle", "gamestate"):
                 conn.execute(text(f"drop table if exists {table} cascade"))
 
     clean()
@@ -141,7 +152,7 @@ def pg_engine():
 def test_postgres_migrations_round_trip(pg_engine):
     run_migrations(pg_engine)
     assert set(inspect(pg_engine).get_table_names()) == TABLES
-    assert version(pg_engine) == "0002"
+    assert version(pg_engine) == "0003"
     assert drift(pg_engine) == []
     downgrade_to_base(pg_engine)
     assert set(inspect(pg_engine).get_table_names()) == {"alembic_version"}

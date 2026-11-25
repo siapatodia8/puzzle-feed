@@ -71,3 +71,14 @@ class GameState(SQLModel, table=True):
     best_streak: int = 0
     streak_last_date: str | None = None
     started: bool = False
+
+
+class LifeUse(SQLModel, table=True):
+    """One life spent: lives left on a day = MAX_LIVES - its rows with that local_date."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    local_date: str  # the player's local day the move was made on (the day that pays)
+    card_id: int = Field(foreign_key="card.id", index=True)
+    game: str
+    kind: str  # what the life bought: the game's life_kind ("undo" | "hint" | "extra_guess")
+    created_at: datetime = Field(default_factory=utcnow)

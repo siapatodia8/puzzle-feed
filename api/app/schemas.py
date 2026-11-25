@@ -42,7 +42,8 @@ class GameOut(BaseModel):
 
 class MoveIn(BaseModel):
     move: dict
-    local_date: LocalDate
+    life: bool = False  # spend a life on this card: the game's use_life, given `move` (e.g. a sudoku cell)
+    local_date: LocalDate  # also the day a life is spent from
 
 
 class MoveOut(BaseModel):
@@ -51,6 +52,13 @@ class MoveOut(BaseModel):
     solved: bool
     failed: bool
     error: str | None = None
+    lives_left: int  # lives left on the move's local_date, after this move
+
+
+class LivesOut(BaseModel):
+    max: int
+    used: int
+    left: int
 
 
 class EndIn(BaseModel):

@@ -6,6 +6,9 @@ from typing import Literal, Protocol
 
 GameId = Literal["word_guess", "word_ladder", "mini_sudoku"]
 
+# The move that turns down a "use a life to keep going?" offer (see Game.awaiting_life); the game then settles.
+DECLINE_MOVE = {"decline": True}
+
 
 @dataclass
 class Generated:
@@ -34,6 +37,21 @@ class Game(Protocol):
     def initial_progress(self, public: dict) -> dict: ...
 
     def apply_move(self, public: dict, solution: dict, progress: dict, move: dict) -> MoveResult: ...
+
+    life_kind: str  # what one life buys here, logged on LifeUse.kind ("undo", "hint", "extra_guess")
+
+    def use_life(self, public: dict, solution: dict, progress: dict, move: dict) -> MoveResult:
+        """Spend a life on this card (services already checked one is left and record it when error is None).
+
+        `move` holds whatever the life needs (e.g. a cell). An error means nothing was used and nothing is spent.
+        Progress keys the game doesn't own (e.g. services' "lives_used") must be kept.
+        """
+        ...
+
+    def awaiting_life(self, progress: dict) -> bool:
+        """True while the card is paused on "use a life to keep going?". It then takes only a life move or
+        DECLINE_MOVE; services apply DECLINE_MOVE at once when no life is left today."""
+        ...
 
     def solve_stats(self, public: dict, progress: dict) -> dict: ...
 

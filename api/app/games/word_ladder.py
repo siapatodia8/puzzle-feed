@@ -15,7 +15,7 @@ LEVELS: dict[int, tuple[int, int, int]] = {
     6: (4, 6, 2), 7: (5, 5, 1), 8: (5, 6, 1), 9: (5, 6, 2), 10: (5, 7, 2),
 }
 ATTEMPTS = 100  # random starts tried before settling for the closest distance seen
-MAX_PATH = 40  # a word move on a path this long is refused (undo still works)
+MAX_PATH = 40  # a word move on a path this long is refused (a life's undo still works)
 FAST_MS = 60_000  # a fast solve is under a minute
 FAST_EXTRA_STEPS = 1  # and at most this many steps over par (invalid words don't count)
 
@@ -161,10 +161,25 @@ def _path_on(word: str, target: str) -> list[str] | None:
         return None
 
 
+def _rejected(progress: dict, error: str) -> MoveResult:
+    return MoveResult(progress=progress, feedback={}, solved=False, failed=False, mistake=False, error=error)
+
+
+def _moved(public: dict, progress: dict, path: list[str]) -> MoveResult:
+    return MoveResult(
+        progress={**progress, "path": path},  # keeps keys other code owns (e.g. "lives_used")
+        feedback={},
+        solved=path[-1] == public["target"],
+        failed=False,  # no fail state: you can only give up
+        mistake=False,  # rejected words are never counted
+    )
+
+
 class WordLadder:
     id: GameId = "word_ladder"
     name = "Word ladder"
     description = "Change one letter at a time to turn the start word into the target."
+    life_kind = "undo"
 
     def generate(self, level: int, rng: random.Random, exclude: set[str]) -> Generated:
         if level not in LEVELS:
@@ -180,39 +195,29 @@ class WordLadder:
         )
 
     def initial_progress(self, public: dict) -> dict:
-        return {"path": [public["start"]], "undo_used": False}
+        return {"path": [public["start"]]}
 
     def apply_move(self, public: dict, solution: dict, progress: dict, move: dict) -> MoveResult:
         path = progress["path"]
-        undo = move.get("undo") is True
-        if undo:
-            error = self._check_undo(public, progress)
-            new_path = path[:-1]
-        else:
-            raw = move.get("word")
-            # A missing or non-string word becomes "" so it fails the "Letters only" check.
-            word = raw.strip().lower() if isinstance(raw, str) else ""
-            error = self._check_word(public, path, word)
-            new_path = [*path, word]
+        raw = move.get("word")
+        # A missing or non-string word becomes "" so it fails the "Letters only" check.
+        word = raw.strip().lower() if isinstance(raw, str) else ""
+        error = self._check_word(public, path, word)
         if error:
-            return MoveResult(progress=progress, feedback={}, solved=False, failed=False,
-                              mistake=False, error=error)
-        return MoveResult(
-            progress={"path": new_path, "undo_used": progress["undo_used"] or undo},
-            feedback={},
-            solved=new_path[-1] == public["target"],
-            failed=False,  # no fail state: you can only give up
-            mistake=False,  # rejected words are never counted
-        )
+            return _rejected(progress, error)
+        return _moved(public, progress, [*path, word])
 
-    def _check_undo(self, public: dict, progress: dict) -> str | None:
-        if progress["path"][-1] == public["target"]:
-            return "Game over"
-        if progress["undo_used"]:
-            return "You already used your undo"
-        if len(progress["path"]) < 2:
-            return "Nothing to undo"
-        return None
+    def use_life(self, public: dict, solution: dict, progress: dict, move: dict) -> MoveResult:
+        """A life undoes the last word. Old progress may carry "undo_used" (the free undo before lives): ignored."""
+        path = progress["path"]
+        if path[-1] == public["target"]:
+            return _rejected(progress, "Game over")
+        if len(path) < 2:
+            return _rejected(progress, "Nothing to undo")
+        return _moved(public, progress, path[:-1])
+
+    def awaiting_life(self, progress: dict) -> bool:
+        return False  # never paused: there is no fail state to hold
 
     def _check_word(self, public: dict, path: list[str], word: str) -> str | None:
         if path[-1] == public["target"]:

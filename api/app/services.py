@@ -4,20 +4,23 @@ import random
 from datetime import date, timedelta
 from typing import Literal
 
-from sqlalchemy import func, update
+from sqlalchemy import func, insert, literal, update
 from sqlmodel import Session, select
 
 from app.engine.difficulty import LevelState, level_outcome, next_level
 from app.engine.interest import WINDOW, recency_scores
+from app.engine.lives import MAX_LIVES, lives_left
 from app.engine.picker import pick_next_game
 from app.engine.signals import card_outcome, card_points, classify_end
 from app.engine.streaks import display_streak, record_solve, streak_candidates, streak_slot, streaks_by_day
 from app.games import GAMES
-from app.games.base import GameId
-from app.models import Card, Event, GameState, Puzzle
+from app.games.base import DECLINE_MOVE, Game, GameId, MoveResult
+from app.models import Card, Event, GameState, LifeUse, Puzzle, utcnow
 from app.schemas import (
-    CardOut, EndIn, EndOut, GameOut, MoveOut, PassIn, StatsDay, StatsDayGame, StatsGameOut, StatsOut,
+    CardOut, EndIn, EndOut, GameOut, LivesOut, MoveOut, PassIn, StatsDay, StatsDayGame, StatsGameOut, StatsOut,
 )
+
+NO_LIVES = "No lives left today"
 
 
 class CardNotFound(Exception):
@@ -222,29 +225,91 @@ def _record_solve(state: GameState, solved_date: str) -> None:
     state.best_streak = max(state.best_streak, state.streak_days)
 
 
-def apply_move(session: Session, card_id: int, move: dict, local_date: str) -> MoveOut:
+def _lives_used(session: Session, local_date: str) -> int:
+    return session.exec(select(func.count()).select_from(LifeUse).where(LifeUse.local_date == local_date)).one()
+
+
+def get_lives(session: Session, local_date: str) -> LivesOut:
+    used = min(_lives_used(session, local_date), MAX_LIVES)
+    return LivesOut(max=MAX_LIVES, used=used, left=lives_left(used))
+
+
+def _spend_life(session: Session, card: Card, game: str, kind: str, local_date: str) -> bool:
+    """Log one life on local_date, only if one is left. Does not commit; False = none left (nothing written).
+
+    The count and the insert are one statement, so on SQLite (one writer at a time) two requests can't both
+    spend the last life. Postgres at READ COMMITTED could still let two truly simultaneous ones through."""
+    used = (select(func.count()).select_from(LifeUse).where(LifeUse.local_date == local_date)
+            .scalar_subquery())
+    columns = LifeUse.__table__.c
+    spent = session.execute(
+        insert(LifeUse).from_select(
+            ["local_date", "card_id", "game", "kind", "created_at"],
+            select(literal(local_date), literal(card.id), literal(game), literal(kind),
+                   literal(utcnow(), columns.created_at.type)).where(used < MAX_LIVES),
+        )
+    )
+    return spent.rowcount == 1
+
+
+def _settle_if_no_lives(impl: Game, puzzle: Puzzle, result: MoveResult, left: int) -> MoveResult:
+    """A game paused on "use a life to keep going?" with no life left today declines at once.
+    The move's own feedback (e.g. the last guess's marks) is kept."""
+    if left > 0 or not impl.awaiting_life(result.progress):
+        return result
+    declined = impl.apply_move(puzzle.public, puzzle.solution, result.progress, DECLINE_MOVE)
+    if declined.error:  # a game that pauses must take the decline; if not, leave the card waiting
+        return result
+    return MoveResult(progress=declined.progress, feedback={**result.feedback, **declined.feedback},
+                      solved=declined.solved, failed=declined.failed,
+                      mistake=result.mistake or declined.mistake)
+
+
+def apply_move(session: Session, card_id: int, move: dict, local_date: str, life: bool = False) -> MoveOut:
+    """A game move, or with `life` the game's use_life, paid with one of local_date's lives."""
     card = _card(session, card_id)
     if card.ended:
         raise CardEnded(card_id)
     puzzle = session.get(Puzzle, card.puzzle_id)
-    result = GAMES[puzzle.game].apply_move(puzzle.public, puzzle.solution, card.progress, move)
-    if not result.error:
-        card.progress = result.progress  # a new object, so SQLAlchemy sees the change
-        card.started = True
-        card.mistakes += int(result.mistake)
-        state = _state(session, puzzle.game)
-        if result.solved:
-            if card.result != "solved":  # a streak counts the card's own local date, once per day
-                _record_solve(state, card.local_date)
-            card.result = "solved"
-        elif result.failed:
-            card.result = "failed"
-        state.started = True
-        if card.result is not None:  # a recorded result is the card's outcome even if /end never arrives
-            interest_scores(session)
-        session.commit()
-    return MoveOut(progress=card.progress, feedback=result.feedback, solved=result.solved,
-                   failed=result.failed, error=result.error)
+    impl = GAMES[puzzle.game]
+    left = lives_left(_lives_used(session, local_date))
+
+    def out(result: MoveResult, left: int) -> MoveOut:
+        return MoveOut(progress=card.progress, feedback=result.feedback, solved=result.solved,
+                       failed=result.failed, error=result.error, lives_left=left)
+
+    no_lives = MoveResult(progress=card.progress, feedback={}, solved=False, failed=False, mistake=False,
+                          error=NO_LIVES)
+    if life and left == 0:
+        return out(no_lives, 0)
+    play = impl.use_life if life else impl.apply_move
+    result = play(puzzle.public, puzzle.solution, card.progress, move)
+    if result.error:
+        return out(result, left)
+    lives_used = card.progress.get("lives_used", 0)  # services own this key; games keep it, this makes sure
+    if life:
+        if not _spend_life(session, card, puzzle.game, impl.life_kind, local_date):
+            session.rollback()  # another request spent the last life first
+            return out(no_lives, 0)
+        lives_used, left = lives_used + 1, left - 1
+    if lives_used:
+        result.progress = {**result.progress, "lives_used": lives_used}
+    result = _settle_if_no_lives(impl, puzzle, result, left)
+    card.progress = result.progress  # a new object, so SQLAlchemy sees the change
+    card.started = True
+    card.mistakes += int(result.mistake)
+    state = _state(session, puzzle.game)
+    if result.solved:
+        if card.result != "solved":  # a streak counts the card's own local date, once per day
+            _record_solve(state, card.local_date)
+        card.result = "solved"
+    elif result.failed:
+        card.result = "failed"
+    state.started = True
+    if card.result is not None:  # a recorded result is the card's outcome even if /end never arrives
+        interest_scores(session)
+    session.commit()
+    return out(result, left)
 
 
 def _end_out(card: Card, puzzle: Puzzle) -> EndOut:
@@ -261,7 +326,8 @@ def end_card(session: Session, card_id: int, body: EndIn) -> EndOut:
         raise CardNotFinished(card_id)
     signal = classify_end(card.result, body.reason)
     impl = GAMES[puzzle.game]
-    fast = signal == "solve" and impl.is_fast_solve(body.elapsed_ms, impl.solve_stats(puzzle.public, card.progress))
+    fast = (signal == "solve" and not card.progress.get("lives_used")  # a solve that used a life is never fast
+            and impl.is_fast_solve(body.elapsed_ms, impl.solve_stats(puzzle.public, card.progress)))
     state = _state(session, puzzle.game)
     before = LevelState(state.level, state.fast_in_a_row)
     after = next_level(before, level_outcome(signal, fast, started=card.started or body.started))

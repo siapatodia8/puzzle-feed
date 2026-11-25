@@ -21,7 +21,7 @@ Every card ends up with at most one outcome. A later, stronger outcome replaces 
 | Outcome | When | Points |
 |---|---|---|
 | solve | you solved it | +1 |
-| fail | you ran out of tries (Word guess) | 0 |
+| fail | you ran out of guesses and didn't keep going with a life (Word guess) | 0 |
 | gave up | you pressed Give up | 0 |
 | skip | you scrolled past without making a valid move | −1 |
 | weak skip | you scrolled past after making at least one valid move | −0.5 |
@@ -107,7 +107,7 @@ Give up), never on a scroll past.
 | Word ladder | under 60 s and steps ≤ par + 1 |
 | Mini sudoku | 4×4: under 45 s; 6×6: under 150 s; and at most 1 mistake |
 
-Time is the total active time on the card, across visits.
+Time is the total active time on the card, across visits. A solve that used a life is never fast (see Lives).
 
 **Example.** Word guess at level 3: fast solve (count 1) → fast solve → **level 4** (count 0) → slow solve
 (count 0) → Give up after two guesses → **level 3**.
@@ -128,6 +128,27 @@ Time is the total active time on the card, across visits.
 Word tiers: 1 = everyday words … 3 = less common (SCOWL sizes, see `api/data/words/README`).
 Word ladder start and target differ in every letter, so its par is never below the word length.
 
+### Lives
+- **3 lives a day** (`MAX_LIVES` in `api/app/engine/lives.py`), shared by all games. They come back at local
+  midnight: a life is spent from the move's `local_date`, and lives left = 3 − that day's `LifeUse` rows.
+- A life is spent on a card by a **life move** (`{"move": {...}, "life": true}`), never from the sidebar. Each game
+  decides what it buys (`use_life` in its module, logged as `life_kind`):
+  | Game | One life buys | Errors (nothing spent) |
+  |---|---|---|
+  | Word ladder | undo the last word (no free undo any more; every undo costs a life) | `Game over`, `Nothing to undo` |
+  | Mini sudoku | the answer in the chosen cell (`{"row", "col"}`); the cell is then fixed like a given | `Game over`, `Not a cell`, `That number is fixed`, `Already right` |
+  | Word guess | one more guess row, while playing or when out of guesses | `Game over` |
+- Several lives may go on one card. With none left today a life move says `No lives left today` (checked first).
+  A life move whose game rejects it spends nothing.
+- **Word guess out of guesses:** the last wrong guess doesn't fail the card. With a life left the card waits:
+  a life adds a row and play goes on; `{"decline": true}` fails it as usual. With no life left today it fails at
+  once, as before lives. The answer stays secret while it waits (the card isn't over).
+- **Engine:** a solve that used any life (`progress.lives_used` > 0) still counts as a solve for streaks, interest
+  and Stats, but is **never fast**: for levels it is a slow solve (the fast count resets).
+
+**Example.** Ladder at level 1, one fast solve so far (count 1). Next card: you step, spend a life to undo, then
+solve at par in 40 s. It counts as a solve (streak +1), but not fast: count back to 0, level stays 1. Lives left: 2.
+
 ## 5. Where it lives in code
 | Rule | File |
 |---|---|
@@ -139,6 +160,7 @@ Word ladder start and target differ in every letter, so its par is never below t
 | streaks and streak slots | `api/app/engine/streaks.py` |
 | wiring (end, pass, serve) | `api/app/services.py` |
 | level tables | `LEVELS` in each `api/app/games/<game>.py` |
+| lives a day; what a life buys | `api/app/engine/lives.py`; `use_life` in each game; spending in `services.apply_move` |
 
 ## 6. Known gaps and ideas to explore
 - **Fixed knobs.** 30 cards, ×0.9, 20% random, +3/−3 for Like/Less were picked by judgement, not data.
@@ -154,6 +176,10 @@ Word ladder start and target differ in every letter, so its par is never below t
 - **A proper bandit.** Thompson sampling (each game has an "engage" probability; sample and pick the best)
   explores when unsure and exploits when confident, without a fixed 20%. Harder to explain.
 - **Two cards of one game ending at the same instant** can lose one level update (rare with one player).
+- **Lives on Postgres:** the "one left?" check and the insert are one statement, which is safe on SQLite; two truly
+  simultaneous life moves at Postgres READ COMMITTED could both spend the last life (rare with one player).
+- **A Word guess card waiting for a life** that you scroll past counts as a weak skip, not a fail, until you
+  decline or Give up.
 
 ## 7. How to test and tune it
 **Today's tests** (`api/tests/test_signals.py`, `test_difficulty.py`, `test_picker.py`, `test_interest.py`,
