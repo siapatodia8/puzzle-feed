@@ -1,9 +1,9 @@
 # Status
 
-Last updated: 2026-11-25 07:27 · main chat, final-review fixes PR open (everything else merged)
+Last updated: 2026-11-25 · main chat, demo seed + runbook on `feat/demo-seed`
 
 ## Next
-- Main chat: Sia merges the final-review fixes. Then pick from docs/backlog.md or a stretch game (Later).
+- Demo Monday 2026-11-30 from the laptop (not hosted: no accounts = one shared player): `npm run demo`, docs/demo.md.
 
 Finished tasks and how they work: docs/build-log.md.
 
@@ -11,7 +11,7 @@ Finished tasks and how they work: docs/build-log.md.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Final-review fixes · `fix/final-review` · re-review approved; PR open, waiting for CI and Sia.
+Demo seed and runbook · `feat/demo-seed` · PR open, waiting for Sia.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.

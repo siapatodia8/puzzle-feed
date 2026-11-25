@@ -28,6 +28,7 @@ FastAPI + SQLModel + SQLite backend in `api/`.
 | docs/superpowers/specs/2026-11-24-fixed-card-size-design.md, plans/2026-11-24-fixed-card-size.md | card layout questions | fixed 380x600 card: spec and plan |
 | docs/superpowers/specs/2026-11-24-pass-not-end-design.md, plans/2026-11-24-pass-not-end.md | leaving-a-card questions | scrolling past passes, never ends: spec and plan |
 | docs/backlog.md | anyone with a spare moment | small follow-ups from the final review, by area |
+| docs/demo.md | presenting | demo runbook: `npm run demo`, pre-flight, script, recovery |
 
 Agreed changes to the plan live under Decisions in STATUS.md and override the plan. When an engine or game rule
 changes, update docs/engine.md or that game's doc in the same PR.
@@ -45,6 +46,7 @@ changes, update docs/engine.md or that game's doc in the same PR.
 
 ## Commands
 - Dev (both apps): `npm run dev` -> http://localhost:3000
+- Demo (fresh seeded `api/demo.db`): `npm run demo` (reseeds every start; docs/demo.md)
 - API tests: `cd api && uv run pytest -v`
 - Web tests: `npm --prefix web test`
 - Install: `npm install` (repo root, for `npm run dev`), `cd api && uv sync`, `npm --prefix web ci`
