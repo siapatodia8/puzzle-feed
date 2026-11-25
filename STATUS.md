@@ -1,10 +1,9 @@
 # Status
 
-Last updated: 2026-11-24 · main chat, Task 7b PR open (Tasks 8 and 10 merged)
+Last updated: 2026-11-25 · main chat, Task 11 PR open (all earlier PRs merged)
 
 ## Next
-- Main chat: Sia merges the Task 7b PR (ladder pink + start words); then Task 11 (streaks and Games tab): grill-me
-  first. After Task 11, daily lives (see Later) fits next.
+- Main chat: Sia merges the Task 11 PR; then Task 12 (Stats tab, grill-me first) or daily lives (see Later).
 
 Finished tasks and how they work: docs/build-log.md.
 
@@ -12,7 +11,7 @@ Finished tasks and how they work: docs/build-log.md.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Task 7b: Word ladder pink + start words · `fix/ladder-pink-and-start` · review approved; PR open, waiting for Sia.
+Task 11: Streaks and Games tab · `feat/streaks-games-tab` · reviews approved; PR open, waiting for CI and Sia.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -43,8 +42,9 @@ Task 7b: Word ladder pink + start words · `fix/ladder-pink-and-start` · review
 - Git rules (squash-merge, no Co-Authored-By): see docs/workflow.md
 - App name: Nybblets · see docs/design.md.
 - "Sticker" visual design, Gabarito, lucide-react icons, one motion moment · see docs/design.md.
-- Sidebar shows Today's progress (games with a 3+ day streak solved today), not a streak list; Task 11
-  wires the data · see docs/design.md.
+- Streaks (Task 11, Sia): one solve per local day; the day's first 3 feed cards are the longest unsolved streaks, then
+  one every 2 cards; no game-level "started" flag · docs/engine.md. Games tab = tile grid; Play opens a one-game
+  feed (/games/[game], header How to play, no i on cards); sidebar Today's progress is live · docs/design.md.
 - Stats tab gets a GitHub/LeetCode-style activity calendar in Task 12; /stats gains per-day solve counts.
 - The plan's "Stats" card button is labelled Level and opens a level popover · see docs/design.md.
 - Client game registries (GAME_THEME, GAME_SCREENS, GAME_RESULTS) · see web/CLAUDE.md.
