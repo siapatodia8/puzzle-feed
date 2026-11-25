@@ -75,3 +75,33 @@ class PassIn(BaseModel):
 
 class ReactIn(BaseModel):
     local_date: LocalDate
+
+
+class StatsGameOut(BaseModel):
+    game: GameId
+    name: str
+    level: int
+    streak: int  # the live streak on local_date
+    best_streak: int
+    easy: int  # puzzles solved at levels 1-3
+    medium: int  # levels 4-7
+    hard: int  # levels 8-10
+
+
+class StatsDayGame(BaseModel):
+    game: GameId
+    solved: int  # puzzles of this game solved that day
+    streak: int  # this game's streak as of that day
+
+
+class StatsDay(BaseModel):
+    date: str
+    games: list[StatsDayGame]  # only games solved that day, in GAMES order
+
+
+class StatsOut(BaseModel):
+    solved: int
+    win_rate: float  # solves / (solves + fails + gave-ups) over ended cards; 0 when none
+    best_streak: int
+    per_game: list[StatsGameOut]
+    days: list[StatsDay]  # days with a solve in the last 371 days up to local_date, oldest first

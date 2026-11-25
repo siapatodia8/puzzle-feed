@@ -1,5 +1,5 @@
 from app.engine.streaks import (
-    STREAK_SPREAD_EVERY, display_streak, record_solve, streak_candidates, streak_slot,
+    STREAK_SPREAD_EVERY, display_streak, record_solve, streak_candidates, streak_slot, streaks_by_day,
 )
 
 
@@ -87,3 +87,18 @@ def test_candidates_never_make_three_in_a_row():
         "word_guess", "mini_sudoku"]
     assert streak_candidates(STREAKS, "2026-12-02", set(), set(), recent=["word_guess", "word_ladder"]) == [
         "word_ladder", "word_guess", "mini_sudoku"]
+
+
+def test_streaks_by_day_across_a_gap():
+    days = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-05", "2026-12-06"]
+    assert streaks_by_day(days) == {
+        "2026-12-01": 1, "2026-12-02": 2, "2026-12-03": 3, "2026-12-05": 1, "2026-12-06": 2,
+    }
+
+
+def test_streaks_by_day_ignores_duplicates_and_order_and_spans_months():
+    assert streaks_by_day(["2027-01-01", "2026-12-31", "2026-12-31"]) == {"2026-12-31": 1, "2027-01-01": 2}
+
+
+def test_streaks_by_day_empty():
+    assert streaks_by_day([]) == {}
