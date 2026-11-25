@@ -127,3 +127,10 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   one-game feed: the same Feed with a different card loader (`gamePuzzle`), one How to play button in the header,
   no i on the cards. The sidebar's Today's progress reloads after each solve, at local midnight and on wake.
   Every local_date the API accepts must be a real calendar date (422 otherwise).
+
+- [x] Task 12: Stats tab · `feat/stats-tab` · tests: 264 api + 2 Postgres-only, 319 web
+  How it works: `GET /stats` returns the totals (solved, win rate over ended cards, best streak), each game's level,
+  streak and solves by difficulty (levels 1–3 / 4–7 / 8–10), and every solve day of the last 53 weeks with each
+  game's solves and its streak as of that day (`streaks_by_day`, pure). The page shows a one-line summary, a per-game
+  table with a stacked Easy/Medium/Hard bar and the streak, and a GitHub-style calendar: 6 months or a full year, All
+  or one game, darker = more games (or puzzles) solved that day; each square reads its date and per-game breakdown.

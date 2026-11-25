@@ -1,9 +1,9 @@
 # Status
 
-Last updated: 2026-11-25 · main chat, Task 11 PR open (all earlier PRs merged)
+Last updated: 2026-11-25 · main chat, Task 12 PR open (all earlier PRs merged)
 
 ## Next
-- Main chat: Sia merges the Task 11 PR; then Task 12 (Stats tab, grill-me first) or daily lives (see Later).
+- Main chat: Sia merges Task 12; core plan done (cut line). Next: daily lives (Later) or a final review of deferred minors.
 
 Finished tasks and how they work: docs/build-log.md.
 
@@ -11,7 +11,7 @@ Finished tasks and how they work: docs/build-log.md.
 - Only one dev server can run at a time (ports 3000/8000). Never run `next build` while one is running.
 
 ## In progress
-Task 11: Streaks and Games tab · `feat/streaks-games-tab` · reviews approved; PR open, waiting for CI and Sia.
+Task 12: Stats tab · `feat/stats-tab` · review approved; PR open, waiting for CI and Sia.
 
 ## Decisions made during the build (not in the plan)
 - Tailwind for web styling · the plan left styling open; Sia chose Tailwind.
@@ -45,7 +45,7 @@ Task 11: Streaks and Games tab · `feat/streaks-games-tab` · reviews approved; 
 - Streaks (Task 11, Sia): one solve per local day; the day's first 3 feed cards are the longest unsolved streaks, then
   one every 2 cards; no game-level "started" flag · docs/engine.md. Games tab = tile grid; Play opens a one-game
   feed (/games/[game], header How to play, no i on cards); sidebar Today's progress is live · docs/design.md.
-- Stats tab gets a GitHub/LeetCode-style activity calendar in Task 12; /stats gains per-day solve counts.
+- Stats (Task 12, Sia): summary line, per-game table (level, difficulty bar, streak), calendar (6 mo | year) · design.md
 - The plan's "Stats" card button is labelled Level and opens a level popover · see docs/design.md.
 - Client game registries (GAME_THEME, GAME_SCREENS, GAME_RESULTS) · see web/CLAUDE.md.
 - One `/end` per card from CardFrame; leaving the feed or closing the page ends the active card;
