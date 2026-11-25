@@ -68,7 +68,7 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
 
 ### Shared components
 - `Tile` (components/tiles.tsx): letter tile, sizes lg/sm, looks hit, present, miss, typed, empty, start, error.
-- `StatusLine` (ui.tsx): the hint under a grid, or the server's error verbatim.
+- `StatusLine` (ui.tsx): the hint under a grid (or a move's note, e.g. Mini sudoku's), or the server's error verbatim.
 - `LivesHearts` (components/LivesHearts.tsx): the sidebar's hearts and count in words, see Daily lives below.
 - `RoundButton` takes `hint`: the reason it is disabled, as its tooltip (`title`).
 - `Keypad` (games/Keypad.tsx): QWERTY keys; marks are optional.
@@ -119,7 +119,9 @@ See them all at /kit (dev only).
   says no ("Nothing to undo yet" on the ladder's start word; "Select a cell first" in Mini sudoku).
 - **Word guess**: one extra row per life used. Out of guesses with a life left: the controls show "Out of guesses" (800, 16px), a muted
   line, and two pills: "Use a life to keep going" and "End" (decline: the card fails). With no lives left only "End" shows.
-- **Mini sudoku hint**: the hinted cell is drawn like a revealed answer (`hit`, semibold), is not selectable and stays fixed.
+- **Mini sudoku hint**: works on any selected cell that isn't a given or already hinted (empty, wrong or right) and always costs a
+  life. The hinted cell is drawn like a revealed answer (`hit`, semibold), is not selectable and stays fixed. If it already held
+  the answer, the status line shows the server's note "Your instincts were right on that one." in its muted style.
 
 ### Stats tab (Task 12)
 Page `max-w-[1100px]`, heading "Stats", then in order:

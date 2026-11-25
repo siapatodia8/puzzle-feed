@@ -138,8 +138,10 @@ Word ladder start and target differ in every letter, so its par is never below t
   | Game | One life buys | Errors (nothing spent) |
   |---|---|---|
   | Word ladder | undo the last word (no free undo any more; every undo costs a life) | `Game over`, `Nothing to undo` |
-  | Mini sudoku | the answer in the chosen cell (`{"row", "col"}`); the cell is then fixed like a given | `Game over`, `Not a cell`, `That number is fixed`, `Already right` |
+  | Mini sudoku | the answer in the chosen cell (`{"row", "col"}`: empty, wrong or already right); the cell is then fixed like a given | `Game over`, `Not a cell`, `That number is fixed` |
   | Word guess | one more guess row, while playing or when out of guesses | `Game over` |
+- A Mini sudoku hint on a cell that already held the answer still costs the life (the cell becomes hinted); the
+  move's feedback carries `note`: "Your instincts were right on that one.", which the status line shows muted.
 - Several lives may go on one card. With none left today a life move says `No lives left today` (checked first).
   A life move whose game rejects it spends nothing.
 - **Word guess out of guesses:** the last wrong guess doesn't fail the card. With a life left the card waits:

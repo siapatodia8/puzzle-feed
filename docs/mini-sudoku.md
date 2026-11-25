@@ -44,16 +44,18 @@ Checks run in this order; the first failure wins. A rejected move does nothing a
 - **Solved** = every cell filled and no conflicts. Because the puzzle has one solution, this equals the answer.
 - No undo or notes. Mistakes never end the game.
 - **Hint = a life** (`{"move": {"row": r, "col": c}, "life": true}`, `use_life`): the answer goes into that cell
-  (empty or wrong), conflicts are recomputed, and the cell is listed in `progress.hinted` (`[[r, c], ...]`) and
-  fixed from then on like a given (a move on it says `That number is fixed`). A hint is never a mistake and can
-  finish the puzzle. Checks in order (a rejected hint spends no life):
+  (empty, wrong or already right), conflicts are recomputed, and the cell is listed in `progress.hinted`
+  (`[[r, c], ...]`) and fixed from then on like a given (a move on it says `That number is fixed`). A hint always
+  costs the life. If the cell already held the answer, the feedback also carries
+  `"note": "Your instincts were right on that one."` (`RIGHT_ALL_ALONG`), which the screen's status line shows in
+  its muted style, not as an error. A hint is never a mistake and can finish the puzzle. The Hint button is on
+  whenever a changeable cell is selected. Checks in order (a rejected hint spends no life):
   | # | Check | Error message |
   |---|---|---|
   | 0 | No lives left today (services) | `No lives left today` |
   | 1 | The grid is already solved | `Game over` |
   | 2 | `row`/`col` missing or not a cell | `Not a cell` |
   | 3 | A given or an already hinted cell | `That number is fixed` |
-  | 4 | The cell already holds the answer | `Already right` |
 
 ## 4. How a card ends
 | Ending | What it is | Reveal |
@@ -64,7 +66,8 @@ Checks run in this order; the first failure wins. A rejected move does nothing a
 | Scrolled past | you leave the card | nothing revealed; the card stays playable |
 
 At `/end` the server returns `{grid: <answer>}`. After Give up the screen fills blanks and wrong cells with the answer,
-and still shows the "N mistakes" chip (`tallyWhenGaveUp`). The answer never leaves the server before that.
+and still shows the "N mistakes" chip (`tallyWhenGaveUp`). Before that, only the cells you buy with a hint leave
+the server, one at a time; the rest of the answer stays there.
 
 ## 5. Fast solve
 `is_fast_solve` in `api/app/games/mini_sudoku.py`: time under `FAST_MS_4X4` (45,000 ms) for a 4x4 or `FAST_MS_LARGER`

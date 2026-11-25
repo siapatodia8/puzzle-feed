@@ -150,6 +150,19 @@ def test_three_lives_a_day_shared_by_all_games_then_reset(client, session):
     assert [u.kind for u in _uses(session)] == ["undo", "hint", "hint", "hint"]
 
 
+def test_a_hint_on_a_cell_already_right_costs_a_life_and_shows_a_note(client, session):
+    card_id = _serve(session, "mini_sudoku")
+    puzzle = _puzzle(session, card_id)
+    r, c = next((r, c) for r, row in enumerate(puzzle.public["grid"]) for c, v in enumerate(row) if v == 0)
+    _ok(client, card_id, {"row": r, "col": c, "value": puzzle.solution["grid"][r][c]})
+    out = _life(client, card_id, {"row": r, "col": c})
+    assert out["error"] is None
+    assert out["feedback"]["note"] == "Your instincts were right on that one."
+    assert out["lives_left"] == MAX_LIVES - 1
+    assert out["progress"]["hinted"] == [[r, c]] and out["progress"]["lives_used"] == 1
+    assert [u.kind for u in _uses(session)] == ["hint"]
+
+
 def test_no_lives_left_wins_over_the_games_own_errors(client, session):
     for _ in range(MAX_LIVES):
         _life(client, _ladder_with_step(client, session))

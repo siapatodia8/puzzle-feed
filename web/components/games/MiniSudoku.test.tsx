@@ -437,11 +437,55 @@ test("a hint fills the cell as hinted and moves the selection on", async () => {
 });
 
 test("a hint error shows in the status line and leaves the grid alone", async () => {
-  onMove.mockResolvedValue({ ...ok(SUDOKU_6.grid), error: "Already right" });
+  onMove.mockResolvedValue({ ...ok(SUDOKU_6.grid), error: "No lives left today" });
   setup({ registerLife });
   await act(async () => lifeControl().use());
-  expect(await screen.findByText("Already right")).toBeInTheDocument();
+  expect(await screen.findByText("No lives left today")).toBeInTheDocument();
   expect(cell(0, 1)).not.toHaveAttribute("data-hinted");
+});
+
+test("the life control opens on a selected cell that is already filled (right or wrong)", async () => {
+  setup({ registerLife, card: makeSudokuView({ progress: { entries: SUDOKU_6_SOLUTION, mistakes: 0, conflicts: [], hinted: [] } }) });
+  expect(lifeControl().blocked).toBe("Select a cell first");
+  await userEvent.click(cell(0, 1));
+  expect(lifeControl().blocked).toBeNull();
+  await act(async () => lifeControl().use());
+  expect(onMove).toHaveBeenCalledWith({ row: 0, col: 1 }, true);
+});
+
+const RIGHT_NOTE = "Your instincts were right on that one.";
+
+test("a hint on a cell that was already right shows the server's note, muted, not as an error", async () => {
+  const entries = SUDOKU_6.grid.map((r) => [...r]);
+  entries[0][1] = 2;
+  onMove.mockResolvedValue({
+    ...ok(entries),
+    progress: { entries, mistakes: 0, conflicts: [], hinted: [[0, 1]] },
+    feedback: { conflicts: [], note: RIGHT_NOTE },
+  });
+  setup({ registerLife });
+  await act(async () => lifeControl().use());
+  const note = await screen.findByText(RIGHT_NOTE);
+  expect(note).toHaveClass("text-muted");
+  expect(note).not.toHaveClass("text-error");
+  expect(cell(0, 1)).toHaveAttribute("data-hinted");
+});
+
+test("the note goes away on the next move", async () => {
+  const entries = SUDOKU_6.grid.map((r) => [...r]);
+  entries[0][1] = 2;
+  onMove.mockResolvedValueOnce({
+    ...ok(entries),
+    progress: { entries, mistakes: 0, conflicts: [], hinted: [[0, 1]] },
+    feedback: { conflicts: [], note: RIGHT_NOTE },
+  });
+  onMove.mockResolvedValueOnce({ ...ok(entries), progress: { entries, mistakes: 0, conflicts: [], hinted: [[0, 1]] } });
+  setup({ registerLife });
+  await act(async () => lifeControl().use());
+  expect(await screen.findByText(RIGHT_NOTE)).toBeInTheDocument();
+  await userEvent.keyboard("3");
+  expect(onMove).toHaveBeenLastCalledWith({ row: 0, col: 2, value: 3 });
+  expect(screen.queryByText(RIGHT_NOTE)).not.toBeInTheDocument();
 });
 
 test("a hinted cell stays a hint after the card ends (it is already right)", () => {

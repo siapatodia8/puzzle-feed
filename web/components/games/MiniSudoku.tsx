@@ -32,6 +32,8 @@ export default function MiniSudoku({ card, active, ended, reveal, onMove, onFirs
   const [hinted, setHinted] = useState(() => hintedOf(card.progress));
   const [picked, setPicked] = useState<Pos | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A light word from the server about the last move (e.g. a hint on a cell that was already right).
+  const [note, setNote] = useState<string | null>(null);
   const busy = useRef(false);
   const inputSeen = useRef(false);
   // The server says when the puzzle is over; we never work it out here.
@@ -63,16 +65,19 @@ export default function MiniSudoku({ card, active, ended, reveal, onMove, onFirs
     busy.current = true;
     try {
       const out = await (life ? onMove(move, true) : onMove(move));
+      setNote(null);
       if (out.error) {
         setError(out.error);
       } else {
         setError(null);
+        if (typeof out.feedback.note === "string") setNote(out.feedback.note);
         setEntries(entriesOf(out.progress, puzzle));
         setConflicts(conflictsOf(out.progress));
         setHinted(hintedOf(out.progress));
         if (out.solved || out.failed) setDone(true);
       }
     } catch {
+      setNote(null);
       setError("Couldn't reach the puzzle server");
     } finally {
       busy.current = false;
@@ -177,7 +182,7 @@ export default function MiniSudoku({ card, active, ended, reveal, onMove, onFirs
       </div>
       {!over && (
         <div data-part="controls" className="flex w-full shrink-0 flex-col items-center gap-3">
-          {error && <StatusLine error={error}>{null}</StatusLine>}
+          {(error || note) && <StatusLine error={error}>{note}</StatusLine>}
           <div role="group" aria-label="Digits" className="flex w-full max-w-[320px] items-center justify-between px-2">
             {Array.from({ length: size }, (_, i) => i + 1).map((d) => (
               <PadKey key={d} faded={counts(d) >= size} onPress={() => playing && enter(d)}>
