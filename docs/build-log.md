@@ -149,3 +149,11 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   hints can't check answers for free; a Give up keeps the level unless the server accepted a move (`started` left
   EndIn/PassIn); Stats counts solves and fails from the card's result; feed tests wait on React turns, not the
   clock. docs/backlog.md collects the small follow-ups; the doc map lists the engine and game docs.
+
+- [x] Demo seed and runbook (not in the plan) · `feat/demo-seed` · tests: 320 api + 2 Postgres-only
+  How it works: `npm run demo` runs `api/scripts/seed_demo.py`, which deletes `api/demo.db` and plays 150 days of
+  history through the real services (serve, move with the stored solution, end, pass, Like/Less) on past local dates,
+  then starts the app with `DATABASE_URL=sqlite:///./demo.db`. Fixed solve-day sets make the streaks (ladder 21 live,
+  sudoku 7 live / best 15, word guess best 12, broken); each game steers toward a target level with fast solves (up)
+  and tried give-ups (down); the last sudoku solve is fast so one more fast 4×4 levels it up live. Runbook:
+  docs/demo.md.
