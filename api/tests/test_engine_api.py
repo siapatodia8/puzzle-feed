@@ -26,16 +26,15 @@ def _move(client, card_id, move):
     return body
 
 
-def _end(client, card_id, reason, elapsed_ms=5000, started=True):
+def _end(client, card_id, reason, elapsed_ms=5000):
     response = client.post(f"/cards/{card_id}/end", json={
-        "reason": reason, "started": started, "elapsed_ms": elapsed_ms, "local_date": DATE})
+        "reason": reason, "elapsed_ms": elapsed_ms, "local_date": DATE})
     assert response.status_code == 200
     return response.json()
 
 
-def _pass(client, card_id, started=False):
-    response = client.post(f"/cards/{card_id}/pass",
-                            json={"started": started, "elapsed_ms": 2000, "local_date": DATE})
+def _pass(client, card_id):
+    response = client.post(f"/cards/{card_id}/pass", json={"elapsed_ms": 2000, "local_date": DATE})
     assert response.status_code == 200
 
 
@@ -105,12 +104,14 @@ def test_gave_up_lowers_level_and_clamps(client, session):
     _set_level(session, "word_guess", 3)
     card_id = _serve(session, "word_guess")
     _wrong_guess(client, session, card_id)
-    out = _end(client, card_id, "gave_up", started=False)  # the server's started flag counts
+    out = _end(client, card_id, "gave_up")
     assert (out["signal"], out["level_before"], out["level_after"]) == ("gave_up", 3, 2)
     session.expire_all()
     assert [e.type for e in session.exec(select(Event).where(Event.card_id == card_id)).all()] == ["gave_up"]
     _set_level(session, "word_guess", 1)
-    out = _end(client, _serve(session, "word_guess", seed=2), "gave_up")
+    card_id = _serve(session, "word_guess", seed=2)
+    _wrong_guess(client, session, card_id)
+    out = _end(client, card_id, "gave_up")
     assert (out["level_before"], out["level_after"]) == (1, 1)
     assert _state(session, "word_guess").level == 1
 
@@ -138,7 +139,7 @@ def test_pass_not_started_counts_skip(client, session):
 def test_passed_started_never_ended_counts_weak_skip(client, session):
     card_id = _serve(session, "word_guess")
     _wrong_guess(client, session, card_id)
-    _pass(client, card_id, started=True)
+    _pass(client, card_id)
     assert _state(session, "word_guess").interest == -0.5
 
 
@@ -235,14 +236,29 @@ def test_untouched_give_up_keeps_level(client, session):
     state.fast_in_a_row = 1
     session.commit()
     card_id = _serve(session, "word_guess")
-    out = _end(client, card_id, "gave_up", started=False)
+    out = _end(client, card_id, "gave_up")
     assert (out["signal"], out["level_before"], out["level_after"]) == ("gave_up", 3, 3)
     assert out["reveal"]["answer"] == _solution(session, card_id)["answer"]
     state = _state(session, "word_guess")
     assert (state.level, state.fast_in_a_row, state.interest) == (3, 1, 0)
 
 
-def test_give_up_started_by_the_client_lowers_level(client, session):
+def test_give_up_after_only_rejected_moves_keeps_level(client, session):
+    """Typing and clicking that the server never accepted is not a valid move: the server's card.started decides."""
     _set_level(session, "word_guess", 3)
-    out = _end(client, _serve(session, "word_guess"), "gave_up", started=True)
-    assert (out["level_before"], out["level_after"]) == (3, 2)
+    card_id = _serve(session, "word_guess")
+    rejected = client.post(f"/cards/{card_id}/move", json={"move": {"guess": "zz"}, "local_date": DATE}).json()
+    assert rejected["error"] is not None
+    response = client.post(f"/cards/{card_id}/end", json={  # an old client still sending started: ignored
+        "reason": "gave_up", "started": True, "elapsed_ms": 5000, "local_date": DATE})
+    assert response.status_code == 200
+    out = response.json()
+    assert (out["signal"], out["level_before"], out["level_after"]) == ("gave_up", 3, 3)
+
+
+def test_give_up_after_an_accepted_move_lowers_level(client, session):
+    _set_level(session, "word_guess", 3)
+    card_id = _serve(session, "word_guess")
+    _wrong_guess(client, session, card_id)
+    out = _end(client, card_id, "gave_up")
+    assert (out["signal"], out["level_before"], out["level_after"]) == ("gave_up", 3, 2)

@@ -358,7 +358,7 @@ def end_card(session: Session, card_id: int, body: EndIn) -> EndOut:
             and impl.is_fast_solve(body.elapsed_ms, impl.solve_stats(puzzle.public, card.progress)))
     state = _state(session, puzzle.game)
     before = LevelState(state.level, state.fast_in_a_row)
-    after = next_level(before, level_outcome(signal, fast, started=card.started or body.started))
+    after = next_level(before, level_outcome(signal, fast, started=card.started))
     # Claim the end atomically: only one of several in-flight requests can flip ended False -> True.
     claimed = session.execute(
         update(Card).where(Card.id == card_id, Card.ended.is_(False))

@@ -26,9 +26,9 @@ def test_bodies_reject_unreal_dates(client, session, bad):
     card_id = _card(session)
     assert client.post(f"/cards/{card_id}/move", json={"move": {"guess": "tree"}, "local_date": bad}).status_code == 422
     assert client.post(f"/cards/{card_id}/pass",
-                       json={"started": False, "elapsed_ms": 1, "local_date": bad}).status_code == 422
+                       json={"elapsed_ms": 1, "local_date": bad}).status_code == 422
     assert client.post(f"/cards/{card_id}/end", json={
-        "reason": "gave_up", "started": False, "elapsed_ms": 1, "local_date": bad}).status_code == 422
+        "reason": "gave_up", "elapsed_ms": 1, "local_date": bad}).status_code == 422
     assert client.post(f"/cards/{card_id}/like", json={"local_date": bad}).status_code == 422
     assert client.request("DELETE", f"/cards/{card_id}/show-less", json={"local_date": bad}).status_code == 422
 

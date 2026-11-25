@@ -85,16 +85,15 @@ export type LifeControl = {
 
 export type EndReason = "completed" | "gave_up";
 
+/** No `started`: the server knows whether the card had a valid (accepted) move. */
 export type EndIn = {
   reason: EndReason;
-  started: boolean;
   elapsed_ms: number;
   local_date: string;
 };
 
 /** Leaving a card without finishing it: a skip signal; the card stays open. */
 export type PassIn = {
-  started: boolean;
   elapsed_ms: number;
   local_date: string;
 };

@@ -24,26 +24,26 @@ test("nextCards asks the feed for a count on the local date", async () => {
 
 test("posts add local_date to the body", async () => {
   await move(7, { guess: "crane" });
-  await endCard(7, { reason: "gave_up", started: true, elapsed_ms: 12 });
+  await endCard(7, { reason: "gave_up", elapsed_ms: 12 });
   await like(7);
   const bodies = fetchMock.mock.calls.map(([url, init]) => [url, JSON.parse(init.body)]);
   expect(bodies).toEqual([
     ["/api/cards/7/move", { move: { guess: "crane" }, local_date: "2026-11-23" }],
-    ["/api/cards/7/end", { reason: "gave_up", started: true, elapsed_ms: 12, local_date: "2026-11-23" }],
+    ["/api/cards/7/end", { reason: "gave_up", elapsed_ms: 12, local_date: "2026-11-23" }],
     ["/api/cards/7/like", { local_date: "2026-11-23" }],
   ]);
 });
 
 test("endCard survives the page closing (keepalive)", async () => {
-  await endCard(7, { reason: "gave_up", started: false, elapsed_ms: 0 });
+  await endCard(7, { reason: "gave_up", elapsed_ms: 0 });
   expect(fetchMock.mock.calls[0][1]).toMatchObject({ keepalive: true });
 });
 
 test("passCard posts the pass with a local date and survives the page closing (keepalive)", async () => {
-  await passCard(7, { started: false, elapsed_ms: 0 });
+  await passCard(7, { elapsed_ms: 0 });
   expect(fetchMock.mock.calls[0][0]).toBe("/api/cards/7/pass");
   expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", keepalive: true });
-  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ started: false, elapsed_ms: 0, local_date: "2026-11-23" });
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ elapsed_ms: 0, local_date: "2026-11-23" });
 });
 
 test("a failed response throws", async () => {

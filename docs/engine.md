@@ -100,6 +100,10 @@ Give up), never on a scroll past.
 | Give up before any valid move | none (you didn't try; it still counts as "gave up" for interest) |
 | scrolled past | none |
 
+A **valid move** is one the server accepted (a word in the list, a number in a changeable cell, a life move that
+went through). Typing, clicking or a rejected move doesn't count. The server decides from its own record of the
+card (`Card.started`); the browser never says.
+
 **What counts as fast** (each game owns its own rule, `is_fast_solve` in its module):
 | Game | Fast solve |
 |---|---|

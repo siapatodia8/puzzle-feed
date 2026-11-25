@@ -147,7 +147,7 @@ test("a seen card is passed once, not ended, when the feed is two cards past it"
   advance(500);
   showCard(2);
   await waitFor(() => expect(api.passCard).toHaveBeenCalledTimes(1));
-  expect(api.passCard).toHaveBeenCalledWith(1, { started: false, elapsed_ms: 2000 });
+  expect(api.passCard).toHaveBeenCalledWith(1, { elapsed_ms: 2000 });
   expect(api.endCard).not.toHaveBeenCalled();
 });
 

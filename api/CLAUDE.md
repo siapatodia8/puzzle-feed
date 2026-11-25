@@ -69,8 +69,9 @@ non-SQLite database in that state raises instead.
   the card is over. Like/Less undo (`DELETE`) appends `unlike` /
   `undo_show_less` events (the log is append-only), and Like and Less exclude each other.
 - Engine v1: an end event's `type` is its signal (`solve` | `fail` | `gave_up`). Levels move only on `/end`;
-  a give up with no valid move (`card.started or body.started` False) leaves the level alone. Each game owns its
-  fast-solve rule (`Game.is_fast_solve(elapsed_ms, stats)`, stats = its `solve_stats`).
+  a give up with no valid move (`card.started` False) leaves the level alone; `/end` and `/pass` take no
+  `started` (the server knows). Each game owns its fast-solve rule (`Game.is_fast_solve(elapsed_ms, stats)`,
+  stats = its `solve_stats`).
   Interest is recomputed from the newest 30 card rows (`services.interest_scores`) on every write that changes an
   outcome or reaction and before each feed pick; `GameState.interest` is only a cache of it.
 - Streaks (Task 11a): the solving move (`apply_move`) records the solve on the card's `local_date`

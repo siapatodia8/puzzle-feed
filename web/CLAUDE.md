@@ -34,7 +34,8 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
 ## Leaving a card
 - `CardFrame` sends the card's one `/end`, only when the card is over: solved, out of guesses, Give up
   (`completed | gave_up`). An end waits for a move in flight, so a solve that lands counts as completed.
-- Seen: active and visible for `SEEN_MS` (1.5s) in total, or started. Never-seen cards send nothing.
+- Seen: active and visible for `SEEN_MS` (1.5s) in total, or touched (first input). Never-seen cards send nothing.
+  `/end` and `/pass` never say whether the card was started: the server knows which moves it accepted.
 - Leaving never ends a card. A seen card that stops being active is passed once per mount
   (`POST /cards/{id}/pass`, `keepalive`; `passBody`, `passCard`) when the active card is `LEAVE_DISTANCE` (2) cards away (`far`), or on leaving the
   feed: a plain sidebar click (not modifier or new-tab clicks), back/forward off or between feed pages, "/" or /games/* (Sidebar's pathname

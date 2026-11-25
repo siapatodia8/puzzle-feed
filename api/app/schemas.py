@@ -62,8 +62,9 @@ class LivesOut(BaseModel):
 
 
 class EndIn(BaseModel):
+    """No `started`: the server knows whether the card had a valid move (Card.started)."""
+
     reason: Literal["completed", "gave_up"]
-    started: bool
     elapsed_ms: int = Field(ge=0)
     local_date: LocalDate
 
@@ -76,7 +77,6 @@ class EndOut(BaseModel):
 
 
 class PassIn(BaseModel):
-    started: bool
     elapsed_ms: int = Field(ge=0)
     local_date: LocalDate
 

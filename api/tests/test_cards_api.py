@@ -29,10 +29,10 @@ def _answer(session, card_id):
     return session.get(Puzzle, card.puzzle_id).answer_key
 
 
-def _end(client, card_id, reason="gave_up", started=True, elapsed_ms=1000):
+def _end(client, card_id, reason="gave_up", elapsed_ms=1000):
     return client.post(
         f"/cards/{card_id}/end",
-        json={"reason": reason, "started": started, "elapsed_ms": elapsed_ms, "local_date": DATE},
+        json={"reason": reason, "elapsed_ms": elapsed_ms, "local_date": DATE},
     )
 
 
@@ -110,9 +110,9 @@ def test_end_reveals_answer_when_solved(client, session):
     assert _end(client, card_id, "completed").json()["reveal"]["answer"] == answer
 
 
-def _pass(client, card_id, elapsed_ms=2000, started=False):
+def _pass(client, card_id, elapsed_ms=2000):
     return client.post(
-        f"/cards/{card_id}/pass", json={"started": started, "elapsed_ms": elapsed_ms, "local_date": DATE}
+        f"/cards/{card_id}/pass", json={"elapsed_ms": elapsed_ms, "local_date": DATE}
     )
 
 
@@ -157,9 +157,9 @@ def test_pass_ignored_when_over(client, session):
 
 def test_pass_loses_race_with_end(tmp_path, client):
     engine, a, b, card_id, _loaded = _two_sessions(tmp_path, client)
-    services.end_card(b, card_id, EndIn(reason="gave_up", started=True, elapsed_ms=10, local_date=DATE))
+    services.end_card(b, card_id, EndIn(reason="gave_up", elapsed_ms=10, local_date=DATE))
     # a still sees the card in play, so only the UPDATE's guard stops the pass
-    services.pass_card(a, card_id, PassIn(started=True, elapsed_ms=5, local_date=DATE))
+    services.pass_card(a, card_id, PassIn(elapsed_ms=5, local_date=DATE))
     with Session(engine) as check:
         assert check.get(Card, card_id).passed is False
         assert [e.type for e in check.exec(select(Event).where(Event.card_id == card_id)).all()] == ["gave_up"]
@@ -173,7 +173,7 @@ def test_pass_unknown_card_404(client):
 def test_pass_validates_body(client, session):
     card_id = _guess(session)
     assert _pass(client, card_id, elapsed_ms=-1).status_code == 422
-    bad = {"started": False, "elapsed_ms": 1, "local_date": "nope"}
+    bad = {"elapsed_ms": 1, "local_date": "nope"}
     assert client.post(f"/cards/{card_id}/pass", json=bad).status_code == 422
 
 
@@ -317,7 +317,7 @@ def test_bad_local_date_422(client):
     card_id = _feed(client, 1)[0]["card_id"]
     bad = {"move": {"guess": "tree"}, "local_date": "nope"}
     assert client.post(f"/cards/{card_id}/move", json=bad).status_code == 422
-    end = {"reason": "gave_up", "started": True, "elapsed_ms": 1, "local_date": "nope"}
+    end = {"reason": "gave_up", "elapsed_ms": 1, "local_date": "nope"}
     assert client.post(f"/cards/{card_id}/end", json=end).status_code == 422
     assert client.post(f"/cards/{card_id}/like", json={"local_date": "nope"}).status_code == 422
     assert client.post(f"/cards/{card_id}/show-less", json={"local_date": "nope"}).status_code == 422
@@ -365,7 +365,7 @@ def _two_sessions(tmp_path, client):
 
 def test_concurrent_end_counts_once(tmp_path, client):
     engine, a, b, card_id, _loaded = _two_sessions(tmp_path, client)
-    body = EndIn(reason="gave_up", started=True, elapsed_ms=10, local_date=DATE)
+    body = EndIn(reason="gave_up", elapsed_ms=10, local_date=DATE)
     first = services.end_card(a, card_id, body)
     second = services.end_card(b, card_id, body)
     assert first == second

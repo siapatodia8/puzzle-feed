@@ -78,7 +78,9 @@ test("Give up ends the card with reason gave_up", async () => {
   renderCard();
   await userEvent.click(screen.getByRole("button", { name: "Give up" }));
   expect(api.endCard).toHaveBeenCalledTimes(1);
-  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "gave_up", started: false }));
+  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "gave_up" }));
+  // The server decides whether the card had a valid move; the client never says.
+  expect(vi.mocked(api.endCard).mock.calls[0][1]).not.toHaveProperty("started");
 });
 
 test("the revealed answer shows after giving up", async () => {
@@ -118,7 +120,8 @@ test("solving ends the card as completed and shows Level up", async () => {
   expect(await screen.findByText("Level up")).toBeInTheDocument();
   expect(screen.getByText("Solved")).toBeInTheDocument();
   expect(screen.getByText("1 guess")).toBeInTheDocument();
-  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "completed", started: true }));
+  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "completed" }));
+  expect(vi.mocked(api.endCard).mock.calls[0][1]).not.toHaveProperty("started");
   expect(screen.queryByText("The word was")).not.toBeInTheDocument();
 });
 
@@ -189,7 +192,7 @@ test("an end waits for a move in flight, so a solve that lands is recorded as co
     }),
   );
   expect(api.endCard).toHaveBeenCalledTimes(1);
-  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "completed", started: true }));
+  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ reason: "completed" }));
   expect(await screen.findByText("Solved")).toBeInTheDocument();
 });
 
@@ -322,7 +325,7 @@ test("passes a seen card when far, and keeps it playable", async () => {
   await moveTo({ active: false, far: false });
   await moveTo({ active: false, far: true });
   expect(api.passCard).toHaveBeenCalledTimes(1);
-  expect(api.passCard).toHaveBeenCalledWith(1, { started: false, elapsed_ms: 2000 });
+  expect(api.passCard).toHaveBeenCalledWith(1, { elapsed_ms: 2000 });
   expect(api.endCard).not.toHaveBeenCalled();
   expect(screen.queryByRole("region", { name: "Result" })).not.toBeInTheDocument();
   await moveTo({ active: true });
@@ -366,7 +369,7 @@ test("time adds up across a pass: the later end carries the total", async () => 
   const { moveTo } = renderCard();
   advance(2000);
   await moveTo({ active: false, far: true });
-  expect(api.passCard).toHaveBeenCalledWith(1, { started: false, elapsed_ms: 2000 });
+  expect(api.passCard).toHaveBeenCalledWith(1, { elapsed_ms: 2000 });
   await moveTo({ active: true });
   advance(1000);
   await userEvent.click(screen.getByRole("button", { name: "Give up" }));
@@ -380,7 +383,7 @@ test("leaving the feed passes a pending card once", async () => {
   act(() => flushLeave());
   act(() => flushLeave());
   expect(api.passCard).toHaveBeenCalledTimes(1);
-  expect(api.passCard).toHaveBeenCalledWith(1, { started: false, elapsed_ms: 2000 });
+  expect(api.passCard).toHaveBeenCalledWith(1, { elapsed_ms: 2000 });
   expect(api.endCard).not.toHaveBeenCalled();
 });
 

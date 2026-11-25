@@ -7,7 +7,6 @@ import {
   TRACKPAD_SESSION,
   TRACKPAD_SESSION_MOVES,
 } from "@/test/fixtures/wheelTrace";
-import { makeView } from "@/test/fixtures/cards";
 
 describe("cardsToFetch", () => {
   test("keeps two cards ahead of the active one", () => {
@@ -22,9 +21,9 @@ describe("cardsToFetch", () => {
 });
 
 describe("passBody", () => {
-  test("is the started flag and the time played", () => {
-    expect(passBody(makeView({ started: true }), 5000)).toEqual({ started: true, elapsed_ms: 5000 });
-    expect(passBody(makeView({ started: false }), 0)).toEqual({ started: false, elapsed_ms: 0 });
+  test("is only the time played: the server knows whether the card was started", () => {
+    expect(passBody(5000)).toEqual({ elapsed_ms: 5000 });
+    expect(passBody(0)).toEqual({ elapsed_ms: 0 });
   });
 });
 

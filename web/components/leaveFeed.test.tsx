@@ -78,7 +78,7 @@ test("clicking Games while a seen card is active passes it once and sends no end
   await userEvent.click(screen.getByRole("link", { name: /Games/ }));
   await userEvent.click(screen.getByRole("link", { name: /Stats/ }));
   expect(api.passCard).toHaveBeenCalledTimes(1);
-  expect(api.passCard).toHaveBeenCalledWith(1, { started: false, elapsed_ms: 2000 });
+  expect(api.passCard).toHaveBeenCalledWith(1, { elapsed_ms: 2000 });
   expect(api.endCard).not.toHaveBeenCalled();
 });
 

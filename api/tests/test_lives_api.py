@@ -62,7 +62,7 @@ def _ladder_with_step(client, session, seed=1):
 
 def _end(client, card_id, reason="completed", elapsed_ms=5000, date=DATE):
     response = client.post(f"/cards/{card_id}/end", json={
-        "reason": reason, "started": True, "elapsed_ms": elapsed_ms, "local_date": date})
+        "reason": reason, "elapsed_ms": elapsed_ms, "local_date": date})
     assert response.status_code == 200
     return response.json()
 
@@ -280,7 +280,7 @@ def test_out_of_guesses_waits_for_a_life_and_hides_the_answer(client, session):
     assert card.result is None and card.ended is False
     assert answer not in str(body)
     assert client.post(f"/cards/{card_id}/end", json={  # not finished, so no reveal by "completed"
-        "reason": "completed", "started": True, "elapsed_ms": 10, "local_date": DATE}).status_code == 409
+        "reason": "completed", "elapsed_ms": 10, "local_date": DATE}).status_code == 409
 
 
 def test_out_of_guesses_life_keeps_going(client, session):
