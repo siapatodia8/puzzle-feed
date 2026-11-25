@@ -1,4 +1,4 @@
-"""Build a lived-in demo database: about 5 months of play, through the real services.
+"""Build a lived-in demo database: about 6 months of play, through the real services.
 
 Run from api/: `uv run python -m scripts.seed_demo` (writes ./demo.db, deleting any old one first).
 Every card is served, played and ended by app.services, so levels, streaks, events, interest and the Stats
@@ -23,7 +23,7 @@ from app.models import Card, GameState, Puzzle
 from app.schemas import EndIn, PassIn
 from app.words import allowed_words
 
-HISTORY_DAYS = 150
+HISTORY_DAYS = 185  # a little over 26 weeks: fills the Stats 6-month calendar
 FAST_MS, SLOW_MS = 20_000, 200_000
 RECENT_DAYS = 10  # the last days shape interest: ladder Liked, word guess skipped
 

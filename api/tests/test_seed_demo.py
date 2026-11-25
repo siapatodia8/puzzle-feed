@@ -61,10 +61,10 @@ def test_nothing_played_today(seeded):
 def test_history_shape(seeded):
     dates = seeded.exec(select(Card.local_date)).all()
     solve_days = set(seeded.exec(select(Card.local_date).where(Card.result == "solved")).all())
-    span = {_day(n) for n in range(1, 151)}
+    span = {_day(n) for n in range(1, 186)}
 
-    assert min(dates) >= _day(150)
-    assert len(solve_days) >= 100
+    assert _day(185) <= min(dates) <= _day(182)  # the 6-month calendar (26 weeks) is filled from its first week
+    assert len(solve_days) >= 120
     assert len(span - solve_days) >= 5
 
 

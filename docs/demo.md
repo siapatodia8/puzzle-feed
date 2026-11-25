@@ -1,6 +1,6 @@
 # Demo runbook (Monday, from the laptop)
 
-About 5 minutes, live, on a seeded database. `npm run demo` wipes and rebuilds `api/demo.db` with about 5 months
+About 5 minutes, live, on a seeded database. `npm run demo` wipes and rebuilds `api/demo.db` with about 6 months
 of history (through the real engine) and starts the app on it. Your own `api/puzzle_feed.db` is never touched.
 Seed: `api/scripts/seed_demo.py`; design: docs/superpowers/specs/2026-11-25-demo-seed-design.md.
 
@@ -12,19 +12,28 @@ Seed: `api/scripts/seed_demo.py`; design: docs/superpowers/specs/2026-11-25-demo
 | Word guess | 0 (best 12, last solve 3 days ago) | 4 | **Level down**: one guess + Give up |
 
 Nothing is played today: 3 hearts, "0 of 2 streaks kept", and the feed opens with Word ladder then Mini sudoku.
-Stats: about 235 solved, ~82% win rate, a 6-month calendar with a few empty days.
+Stats: about 285 solved, ~82% win rate, a full 6-month calendar with a few empty days.
+
+## The night before
+1. Run `npm run demo` and do the whole script once. Rehearse the 4×4 sudoku until it is under 45 seconds with at
+   most 1 mistake: tap a cell, then a digit, and wait for the digit to show before the next tap (a tap during a
+   save is dropped).
+2. Record a 2-minute run-through as a backup (macOS: Cmd-Shift-5).
+3. Ctrl-C. Rehearsing used up today's demo moments (sudoku is now level 4 and solved today), so never present on a
+   rehearsed database: the day's `npm run demo` rebuilds it.
 
 ## Pre-flight (on the day, 10 minutes before)
 1. Close any other dev server (ports 3000 and 8000 must be free). `npm run dev` from another chat counts.
 2. Run `npm run demo` **on the day**. The history is relative to the day the seed runs, so a database
    seeded the night before shows every streak as broken.
-3. Open http://localhost:3000 **once**, then don't refresh. Each page load serves the next feed cards, and a
-   streak game counts as "served" even if you never scrolled to it, so after a refresh the feed no longer opens
-   with ladder then sudoku. Refreshed by accident? Ctrl-C, then `npm run demo` again (about 10 seconds).
+3. Open http://localhost:3000 **once**, then don't refresh and don't leave For you until the demo starts. Each
+   time the For you page loads (a refresh, or coming back from Games or Stats) it serves the next feed cards, and a
+   streak game counts as "served" even if you never scrolled to it, so the feed no longer opens with ladder then
+   sudoku. Want Games and Stats warm (the first visit compiles for a few seconds)? Open
+   http://localhost:3000/games and /stats in a **second** browser tab, then close it. Slipped? Ctrl-C, then
+   `npm run demo` again (about 10 seconds).
 4. Browser full screen, zoom 100%, notifications off (macOS Focus). Close other tabs.
-5. Backup: record a 2-minute run-through the night before (macOS: Cmd-Shift-5), then rerun `npm run demo`.
-6. Rehearse the 4×4 sudoku once: it must be under 45 seconds with at most 1 mistake. Tap a cell, then a digit,
-   and wait for the digit to show before the next tap (a tap during a save is dropped).
+5. Don't play anything before the demo: no practice solves on this database.
 
 ## The script
 **0. One line (before touching anything).** "Nybblets is a TikTok-style feed of small puzzles. You scroll one at a
