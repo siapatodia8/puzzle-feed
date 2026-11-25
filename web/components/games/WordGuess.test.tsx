@@ -199,7 +199,51 @@ test("the board centres safely and scrolls as a last resort", () => {
   const { container } = render(
     <WordGuess card={makeView()} active ended={false} onMove={vi.fn()} onFirstInput={vi.fn()} />,
   );
-  expect(container.querySelector('[data-part="board"]')).toHaveClass("items-[safe_center]", "overflow-y-auto");
+  const board = container.querySelector('[data-part="board"]') as HTMLElement;
+  const scroll = screen.getByTestId("guess-board");
+  expect(board).toContainElement(scroll);
+  expect(scroll).toHaveClass("items-[safe_center]", "overflow-y-auto");
+  expect(scroll).toContainElement(screen.getByRole("grid"));
+});
+
+/** Fake an overflowing board: 300px of rows in a 100px box. */
+function overflow(scroll: HTMLElement, height = 300) {
+  Object.defineProperty(scroll, "scrollHeight", { configurable: true, value: height });
+  Object.defineProperty(scroll, "clientHeight", { configurable: true, value: 100 });
+}
+
+test("the wheel scrolls a tall board instead of moving the feed", () => {
+  const feed = vi.fn();
+  render(
+    <div ref={(el) => el?.addEventListener("wheel", feed)}>
+      <WordGuess card={makeView()} active ended={false} onMove={onMove} onFirstInput={onFirstInput} />
+    </div>,
+  );
+  const scroll = screen.getByTestId("guess-board");
+  overflow(scroll);
+  scroll.scrollTop = 0;
+  scroll.dispatchEvent(new WheelEvent("wheel", { deltaY: 40, bubbles: true, cancelable: true }));
+  expect(feed).not.toHaveBeenCalled();
+});
+
+test("a new guess keeps the board pinned to its newest row", async () => {
+  setup();
+  const scroll = screen.getByTestId("guess-board");
+  overflow(scroll);
+  scroll.scrollTop = 0;
+  await userEvent.keyboard("crane{Enter}");
+  await vi.waitFor(() => expect(scroll.scrollTop).toBe(300));
+});
+
+test("a life's extra row scrolls into view", async () => {
+  onMove.mockResolvedValue({ ...ok([]), progress: { guesses: [], extra_guesses: 1, out_of_guesses: false } });
+  setup({ registerLife });
+  const scroll = screen.getByTestId("guess-board");
+  overflow(scroll, 400);
+  scroll.scrollTop = 0;
+  await act(async () => lifeControl().use());
+  expect(rowCount()).toBe(7);
+  expect(scroll.scrollTop).toBe(400);
 });
 
 const full = (n: number) =>

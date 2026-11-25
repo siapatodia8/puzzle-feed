@@ -72,7 +72,8 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
 - `LivesHearts` (components/LivesHearts.tsx): the sidebar's hearts and count in words, see Daily lives below.
 - `RoundButton` takes `hint`: the reason it is disabled, as its tooltip (`title`).
 - `Keypad` (games/Keypad.tsx): QWERTY keys; marks are optional.
-- `ScrollBox` (components/ScrollBox.tsx): an inner scroll area that wheel-scrolls inside the feed.
+- `ScrollBox` (components/ScrollBox.tsx): an inner scroll area that wheel-scrolls inside the feed. Used by the Word ladder steps and
+  the Word guess board (once lives add rows it can outgrow the card: it scrolls, pinned to the newest row after a guess or a life).
 - `Chip`, `PillButton`, `RoundButton`, `MessageCard` (ui.tsx): result chips, pill and round buttons, message card.
 
 See them all at /kit (dev only).
