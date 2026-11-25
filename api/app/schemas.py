@@ -109,7 +109,7 @@ class StatsDay(BaseModel):
 
 class StatsOut(BaseModel):
     solved: int
-    win_rate: float  # solves / (solves + fails + gave-ups) over ended cards; 0 when none
+    win_rate: float  # solves / (solves + fails + gave-ups); solve/fail by card result, gave up by /end; 0 when none
     best_streak: int
     per_game: list[StatsGameOut]
     days: list[StatsDay]  # days with a solve in the last 371 days up to local_date, oldest first

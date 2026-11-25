@@ -87,6 +87,14 @@ Word guess today. Today's feed starts Word ladder, Mini sudoku, then the picker 
 **Example.** Solve Word guess on Dec 1 (streak 1), twice on Dec 2 (2), skip Dec 3 (shows 0), solve on Dec 4 (1).
 Best streak: 2.
 
+### Stats tab
+- **Puzzles solved** and **win rate** count the same way: solves and fails come from the card's recorded result
+  (so a solve whose `/end` never landed still counts in both), and a give up from its `/end`.
+  Win rate = solves ÷ (solves + fails + give-ups); 0 when none.
+- The calendar's per-day streak is worked out from every solve date, while the game's streak (above) ignores an
+  older card solved after a newer day's solve. So in that rare case the calendar can show a longer streak on a day
+  than the game's streak had. Both agree whenever cards are solved on the day they were served.
+
 ## 4. Levels: how hard
 Every game starts at level 1 and moves between 1 and 10. Levels change **only when a card ends** (solve, fail,
 Give up), never on a scroll past.

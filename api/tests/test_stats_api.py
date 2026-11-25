@@ -8,12 +8,13 @@ TODAY = "2026-12-10"
 
 
 def _play(session, game, level, date, result="solved", signal=None):
-    """One finished card. Solved cards default to signal "solve", failed to "fail"."""
+    """One finished card. Solved cards default to signal "solve", failed to "fail"; signal=False: no /end yet."""
     puzzle = Puzzle(game=game, level=level)
     session.add(puzzle)
     session.flush()
     if signal is None and result is not None:
         signal = "solve" if result == "solved" else "fail"
+    signal = signal or None
     card = Card(puzzle_id=puzzle.id, source="games_tab", local_date=date, result=result,
                 ended=signal is not None, signal=signal)
     session.add(card)
@@ -65,6 +66,18 @@ def test_win_rate_counts_fails_and_skips_unended_cards(client, session):
     _play(session, "word_guess", 1, TODAY, result="failed")
     _play(session, "word_guess", 1, TODAY, result=None, signal=None)  # passed, never ended
     assert _stats(client)["win_rate"] == 0.5
+
+
+def test_solves_and_fails_count_by_result_even_without_an_end(client, session):
+    """A solve or fail whose /end never landed counts in both solved and win_rate; gave up needs its /end."""
+    _play(session, "word_guess", 1, TODAY)  # solved and ended
+    for _ in range(2):
+        _play(session, "word_guess", 1, TODAY, signal=False)  # solved, the page closed before /end
+    _play(session, "word_guess", 1, TODAY, result="failed", signal=False)  # failed, no /end
+    _play(session, "word_guess", 1, TODAY, result=None, signal="gave_up")
+    body = _stats(client)
+    assert body["solved"] == 3
+    assert body["win_rate"] == 0.6  # 3 solves / (3 solves + 1 fail + 1 gave up)
 
 
 def test_per_game_streak_level_and_best(client, session):
