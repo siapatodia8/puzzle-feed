@@ -55,9 +55,13 @@ in a while drifts back toward 0, so it gets another chance.
 
 ## 3. The picker: which game next
 1. Streak slots come first. The first 3 feed cards of a day go to your longest live streaks that you haven't
-   solved or seen in the feed today. If more streak games are left, one more comes every
-   `STREAK_SPREAD_EVERY` = 2 feed cards after that (the 5th card, the 7th, the 9th …) until each has been shown
+   solved or been **served** in the feed today. If more streak games are left, one more comes every
+   `STREAK_SPREAD_EVERY` = 2 feed cards after that (the 5th card, the 7th, the 9th …) until each has been served
    once that day. A streak game that would be a third in a row waits for the next card.
+   "Served" means the server made the feed card, not that you saw it: the feed loads 2 cards ahead, so a
+   prefetched card you never scrolled to still counts: for slots, in the interest window (it takes one of the
+   last 30 places, with 0 points) and for the three-in-a-row rule.
+   (Fix later: docs/backlog.md.)
 2. Never the same game three times in a row in the feed.
 3. 20% of the time: pick at random from the games left (exploration).
 4. Otherwise pick at random, weighted by `max(interest, 0) + 1`.
@@ -87,6 +91,14 @@ Word guess today. Today's feed starts Word ladder, Mini sudoku, then the picker 
 **Example.** Solve Word guess on Dec 1 (streak 1), twice on Dec 2 (2), skip Dec 3 (shows 0), solve on Dec 4 (1).
 Best streak: 2.
 
+### Stats tab
+- **Puzzles solved** and **win rate** count the same way: solves and fails come from the card's recorded result
+  (so a solve whose `/end` never landed still counts in both), and a give up from its `/end`.
+  Win rate = solves ÷ (solves + fails + give-ups); 0 when none.
+- The calendar's per-day streak is worked out from every solve date, while the game's streak (above) ignores an
+  older card solved after a newer day's solve. So in that rare case the calendar can show a longer streak on a day
+  than the game's streak had. Both agree whenever cards are solved on the day they were served.
+
 ## 4. Levels: how hard
 Every game starts at level 1 and moves between 1 and 10. Levels change **only when a card ends** (solve, fail,
 Give up), never on a scroll past.
@@ -99,6 +111,10 @@ Give up), never on a scroll past.
 | fail, or Give up after at least one valid move | −1, count resets |
 | Give up before any valid move | none (you didn't try; it still counts as "gave up" for interest) |
 | scrolled past | none |
+
+A **valid move** is one the server accepted (a word in the list, a number in a changeable cell, a life move that
+went through). Typing, clicking or a rejected move doesn't count. The server decides from its own record of the
+card (`Card.started`); the browser never says.
 
 **What counts as fast** (each game owns its own rule, `is_fast_solve` in its module):
 | Game | Fast solve |
@@ -138,8 +154,10 @@ Word ladder start and target differ in every letter, so its par is never below t
   | Game | One life buys | Errors (nothing spent) |
   |---|---|---|
   | Word ladder | undo the last word (no free undo any more; every undo costs a life) | `Game over`, `Nothing to undo` |
-  | Mini sudoku | the answer in the chosen cell (`{"row", "col"}`); the cell is then fixed like a given | `Game over`, `Not a cell`, `That number is fixed`, `Already right` |
+  | Mini sudoku | the answer in the chosen cell (`{"row", "col"}`: empty, wrong or already right); the cell is then fixed like a given | `Game over`, `Not a cell`, `That number is fixed` |
   | Word guess | one more guess row, while playing or when out of guesses | `Game over` |
+- A Mini sudoku hint on a cell that already held the answer still costs the life (the cell becomes hinted); the
+  move's feedback carries `note`: "Your instincts were right on that one.", which the status line shows muted.
 - Several lives may go on one card. With none left today a life move says `No lives left today` (checked first).
   A life move whose game rejects it spends nothing.
 - **Word guess out of guesses:** the last wrong guess doesn't fail the card. With a life left the card waits:

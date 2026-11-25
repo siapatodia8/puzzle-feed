@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import CardFrame from "@/components/CardFrame";
 import { GAME_LIFE } from "@/components/games";
 import * as api from "@/lib/api";
-import { resetLeaves } from "@/lib/activeCard";
+import { flushLeave, resetLeaves } from "@/lib/activeCard";
 import { resetLives, setLivesLeft, useLives } from "@/lib/lives";
 import { makeLadderView, makeSudokuView, makeView } from "@/test/fixtures/cards";
 import type { CardView, MoveOut } from "@/lib/types";
@@ -82,10 +82,11 @@ test("one click sends one life move, updates the screen and the hearts", async (
 test("the heart button counts as the card's first input", async () => {
   vi.mocked(api.move).mockResolvedValue(out({ path: ["cold"] }));
   renderCard(ladder());
+  vi.mocked(api.passCard).mockReset().mockResolvedValue(undefined);
   await userEvent.click(button("Undo"));
-  // A started card sends /end (completed) on Give up
-  await userEvent.click(button("Give up"));
-  expect(api.endCard).toHaveBeenCalledWith(1, expect.objectContaining({ started: true }));
+  // A started card counts as seen at once: leaving the feed passes it, long before SEEN_MS.
+  act(() => flushLeave());
+  expect(api.passCard).toHaveBeenCalledTimes(1);
 });
 
 test("with no lives left it is disabled, says why and sends nothing", async () => {

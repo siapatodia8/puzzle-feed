@@ -62,8 +62,9 @@ class LivesOut(BaseModel):
 
 
 class EndIn(BaseModel):
+    """No `started`: the server knows whether the card had a valid move (Card.started)."""
+
     reason: Literal["completed", "gave_up"]
-    started: bool
     elapsed_ms: int = Field(ge=0)
     local_date: LocalDate
 
@@ -76,7 +77,6 @@ class EndOut(BaseModel):
 
 
 class PassIn(BaseModel):
-    started: bool
     elapsed_ms: int = Field(ge=0)
     local_date: LocalDate
 
@@ -109,7 +109,7 @@ class StatsDay(BaseModel):
 
 class StatsOut(BaseModel):
     solved: int
-    win_rate: float  # solves / (solves + fails + gave-ups) over ended cards; 0 when none
+    win_rate: float  # solves / (solves + fails + gave-ups); solve/fail by card result, gave up by /end; 0 when none
     best_streak: int
     per_game: list[StatsGameOut]
     days: list[StatsDay]  # days with a solve in the last 371 days up to local_date, oldest first

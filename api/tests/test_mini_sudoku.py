@@ -4,7 +4,15 @@ import time
 import pytest
 
 from app.games import GAMES
-from app.games.mini_sudoku import LEVELS, MiniSudoku, box_shape, count_solutions, full_grid, make_puzzle
+from app.games.mini_sudoku import (
+    LEVELS,
+    RIGHT_ALL_ALONG,
+    MiniSudoku,
+    box_shape,
+    count_solutions,
+    full_grid,
+    make_puzzle,
+)
 
 # A hand-made, uniquely solvable 4x4 puzzle so move tests are deterministic.
 # Givens: (0,0)=1, (0,3)=4, (1,1)=4, (2,2)=4, (2,3)=3, (3,0)=4, (3,3)=1.
@@ -375,8 +383,25 @@ def test_hint_errors():
     assert_rejected(game.use_life(public, solution, progress, {}), progress, "Not a cell")
     assert_rejected(game.use_life(public, solution, progress, {"row": 0}), progress, "Not a cell")
     assert_rejected(hint(game, public, solution, progress, 0, 0), progress, "That number is fixed")  # a given
+
+
+def test_hint_on_a_cell_already_right_still_works_and_says_so():
+    game, public, solution, progress = hand_made()
     right = play(game, public, solution, progress, (0, 1, 2)).progress
-    assert_rejected(hint(game, public, solution, right, 0, 1), right, "Already right")
+    result = hint(game, public, solution, right, 0, 1)
+    assert result.error is None
+    assert result.progress["entries"][0][1] == 2
+    assert result.progress["hinted"] == [[0, 1]]
+    assert result.feedback == {"conflicts": [], "note": RIGHT_ALL_ALONG}
+    assert RIGHT_ALL_ALONG == "Your instincts were right on that one."
+    assert result.mistake is False
+
+
+def test_hint_on_an_empty_or_wrong_cell_has_no_note():
+    game, public, solution, progress = hand_made()
+    assert "note" not in hint(game, public, solution, progress, 0, 1).feedback
+    wrong = play(game, public, solution, progress, (0, 1, 3)).progress
+    assert "note" not in hint(game, public, solution, wrong, 0, 1).feedback
 
 
 def test_hint_can_solve_and_then_game_over():

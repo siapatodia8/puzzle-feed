@@ -56,7 +56,7 @@ def _move(client, card_id, move, date=TODAY):
 def _solve_guess(client, session, card_id, date=TODAY):
     assert _move(client, card_id, {"guess": _solution(session, card_id)["answer"]}, date)["solved"]
     response = client.post(f"/cards/{card_id}/end", json={
-        "reason": "completed", "started": True, "elapsed_ms": 5000, "local_date": date})
+        "reason": "completed", "elapsed_ms": 5000, "local_date": date})
     assert response.status_code == 200
 
 
@@ -166,7 +166,7 @@ def test_give_up_never_touches_streak(client, session):
     card_id = _tab(client, "word_guess")["card_id"]
     _move(client, card_id, {"guess": "tree" if _solution(session, card_id)["answer"] != "tree" else "bees"})
     client.post(f"/cards/{card_id}/end", json={
-        "reason": "gave_up", "started": True, "elapsed_ms": 5000, "local_date": TODAY})
+        "reason": "gave_up", "elapsed_ms": 5000, "local_date": TODAY})
     state = _state(session, "word_guess")
     assert (state.streak_days, state.streak_last_date) == (2, YESTERDAY)
 
@@ -182,7 +182,7 @@ def test_failed_card_never_touches_streak(client, session):
     assert body["progress"]["out_of_guesses"]  # lives left: the card waits for a life or a decline
     assert _move(client, card_id, {"decline": True})["failed"]
     assert client.post(f"/cards/{card_id}/end", json={
-        "reason": "completed", "started": True, "elapsed_ms": 5000, "local_date": TODAY}).json()["signal"] == "fail"
+        "reason": "completed", "elapsed_ms": 5000, "local_date": TODAY}).json()["signal"] == "fail"
     state = _state(session, "word_guess")
     assert (state.streak_days, state.streak_last_date, state.best_streak) == (2, YESTERDAY, 2)
 

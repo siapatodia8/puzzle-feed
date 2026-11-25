@@ -34,8 +34,12 @@ Implementers don't need this file. They work from their task brief.
 
 ## CI
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`. Two parallel jobs:
-`api` (`uv sync`, `uv run pytest -v`) and `web` (`npm ci`, `npm test`). Tests only: no deploy,
-lint or coverage. See results on the PR's Checks tab or the repo's Actions tab.
+- `api`: `uv sync --locked` (fails if `uv.lock` is out of date), then `uv run pytest -v`. A Postgres 17 service
+  runs beside it and `TEST_POSTGRES_URL` points at it, so the migration tests also run on Postgres (locally they
+  skip). The other API tests use in-memory SQLite.
+- `web`: `npm ci`, `npm test`.
+
+Tests only: no deploy, lint or coverage. See results on the PR's Checks tab or the repo's Actions tab.
 
 ## Handoff
 Never on your own. Near ~70% context (check `/context`), say so in one line ("Context is at about

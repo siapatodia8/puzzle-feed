@@ -1,4 +1,4 @@
-import type { CardView, PassIn } from "@/lib/types";
+import type { PassIn } from "@/lib/types";
 
 /** Cards to keep loaded past the active one. */
 export const CARDS_AHEAD = 2;
@@ -15,9 +15,9 @@ export function cardsToFetch(activeIndex: number, total: number): number {
   return Math.max(0, CARDS_AHEAD - ahead);
 }
 
-/** The /pass body for leaving a card: whether it was started, and the time played. */
-export function passBody(card: Pick<CardView, "started">, elapsedMs: number): Omit<PassIn, "local_date"> {
-  return { started: card.started, elapsed_ms: elapsedMs };
+/** The /pass body for leaving a card: the time played (the server knows whether it was started). */
+export function passBody(elapsedMs: number): Omit<PassIn, "local_date"> {
+  return { elapsed_ms: elapsedMs };
 }
 
 /** Time that adds up only while running. `since` is when the current run started. */

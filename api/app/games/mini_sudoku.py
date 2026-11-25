@@ -15,6 +15,7 @@ FAST_MS_4X4 = 45_000  # a fast 4x4 solve is under 45 s
 FAST_MS_LARGER = 150_000  # a fast 6x6 solve is under 2.5 min
 FAST_MAX_MISTAKES = 1
 BOX_SHAPES: dict[int, tuple[int, int]] = {4: (2, 2), 6: (2, 3)}  # size: (box rows, box cols)
+RIGHT_ALL_ALONG = "Your instincts were right on that one."  # a hint's note when the cell already held the answer
 
 Grid = list[list[int]]
 
@@ -238,16 +239,25 @@ class MiniSudoku:
         return _placed(public, progress, entries, judged=(row, col) if value else None)
 
     def use_life(self, public: dict, solution: dict, progress: dict, move: dict) -> MoveResult:
-        """A hint: the answer goes into the chosen cell, which is then fixed like a given. Never a mistake."""
-        error = self._check_hint(public, solution, progress, move)
+        """A hint: the answer goes into the chosen cell, which is then fixed like a given. Never a mistake.
+
+        Any changeable cell takes a hint, even one already right: it still costs the life, and the feedback
+        carries a note saying the player had it right.
+        """
+        error = self._check_hint(public, progress, move)
         if error:
             return MoveResult(progress=progress, feedback={}, solved=False, failed=False,
                               mistake=False, error=error)
         row, col = move["row"], move["col"]
+        answer = solution["grid"][row][col]
+        was_right = progress["entries"][row][col] == answer
         entries = [r[:] for r in progress["entries"]]
-        entries[row][col] = solution["grid"][row][col]
+        entries[row][col] = answer
         hinted = [*progress.get("hinted", []), [row, col]]  # old progress has no "hinted"
-        return _placed(public, {**progress, "hinted": hinted}, entries, judged=None)
+        result = _placed(public, {**progress, "hinted": hinted}, entries, judged=None)
+        if was_right:
+            result.feedback = {**result.feedback, "note": RIGHT_ALL_ALONG}
+        return result
 
     def awaiting_life(self, progress: dict) -> bool:
         return False  # never paused: there is no fail state to hold
@@ -265,7 +275,7 @@ class MiniSudoku:
             return "That number is fixed"
         return None
 
-    def _check_hint(self, public: dict, solution: dict, progress: dict, move: dict) -> str | None:
+    def _check_hint(self, public: dict, progress: dict, move: dict) -> str | None:
         if _is_solved(progress):
             return "Game over"
         row, col = move.get("row"), move.get("col")
@@ -273,8 +283,6 @@ class MiniSudoku:
             return "Not a cell"
         if _is_fixed(public, progress, row, col):
             return "That number is fixed"
-        if progress["entries"][row][col] == solution["grid"][row][col]:
-            return "Already right"
         return None
 
     def solve_stats(self, public: dict, progress: dict) -> dict:

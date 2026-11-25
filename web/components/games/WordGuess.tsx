@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Keypad, { keyStates } from "@/components/games/Keypad";
+import ScrollBox from "@/components/ScrollBox";
 import { Tile } from "@/components/tiles";
 import { PUZZLE_OVER, useLifeControl } from "@/components/games/useLifeControl";
 import { PillButton, StatusLine } from "@/components/ui";
@@ -135,39 +136,46 @@ export default function WordGuess({ card, active, ended, onMove, onFirstInput, r
 
   return (
     <div className="flex h-full flex-col items-center gap-3">
-      <div data-part="board" className="flex min-h-0 flex-1 items-[safe_center] overflow-y-auto">
-        <div role="grid" aria-label="Guesses" className="flex flex-col gap-1.5">
-          {rows.map((r) => {
-            const guess = guesses[r];
-            const current = !guess && r === guesses.length && !over && !waiting;
-            return (
-              <div role="row" key={r} className="flex gap-1.5">
-                {cols.map((c) => {
-                  if (guess) {
-                    const mark = guess.marks[c];
-                    const fresh = r >= firstFresh;
-                    return (
-                      <Tile
-                        role="gridcell"
-                        key={c}
-                        look={mark}
-                        letter={guess.word[c]}
-                        className={fresh ? "motion-safe:animate-pop" : undefined}
-                        style={fresh ? { animationDelay: `${c * 60}ms` } : undefined}
-                      />
+      <div data-part="board" className="flex min-h-0 flex-1 flex-col">
+        {/* Wheel-scrolls inside the feed once lives add rows; pinned to the newest row after a guess or a life. */}
+        <ScrollBox
+          testId="guess-board"
+          bottomKey={`${guesses.length}/${rows.length}`}
+          className="flex min-h-0 flex-1 items-[safe_center]"
+        >
+          <div role="grid" aria-label="Guesses" className="flex flex-col gap-1.5">
+            {rows.map((r) => {
+              const guess = guesses[r];
+              const current = !guess && r === guesses.length && !over && !waiting;
+              return (
+                <div role="row" key={r} className="flex gap-1.5">
+                  {cols.map((c) => {
+                    if (guess) {
+                      const mark = guess.marks[c];
+                      const fresh = r >= firstFresh;
+                      return (
+                        <Tile
+                          role="gridcell"
+                          key={c}
+                          look={mark}
+                          letter={guess.word[c]}
+                          className={fresh ? "motion-safe:animate-pop" : undefined}
+                          style={fresh ? { animationDelay: `${c * 60}ms` } : undefined}
+                        />
+                      );
+                    }
+                    const letter = current ? typed[c] : undefined;
+                    return letter ? (
+                      <Tile role="gridcell" key={c} look="typed" letter={letter} />
+                    ) : (
+                      <Tile role="gridcell" key={c} look="empty" />
                     );
-                  }
-                  const letter = current ? typed[c] : undefined;
-                  return letter ? (
-                    <Tile role="gridcell" key={c} look="typed" letter={letter} />
-                  ) : (
-                    <Tile role="gridcell" key={c} look="empty" />
-                  );
-                })}
-              </div>
-            );
-          })}
-        </div>
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </ScrollBox>
       </div>
       {!over && waiting && (
         <div data-part="controls" className="flex w-full shrink-0 flex-col items-center gap-3">

@@ -63,6 +63,7 @@ export default function CardFrame({ view, active, far = false, showHowTo = true,
 
   const endSent = useRef(view.ended);
   const passSent = useRef(false);
+  /** The player has touched this card (first input): it counts as seen. Levels use the server's own flag. */
   const started = useRef(view.started);
   const pendingMove = useRef<Promise<MoveOut> | null>(null);
   const finalResult = useRef<"solved" | "failed" | null>(view.result);
@@ -120,7 +121,7 @@ export default function CardFrame({ view, active, far = false, showHowTo = true,
       }
       void inFlight
         .catch(() => null)
-        .then(() => start(finalResult.current ? { ...body, reason: "completed", started: true } : body));
+        .then(() => start(finalResult.current ? { ...body, reason: "completed" } : body));
     },
     [id, onEnded, start],
   );
@@ -132,7 +133,7 @@ export default function CardFrame({ view, active, far = false, showHowTo = true,
   const leave = () => {
     if (endSent.current || passSent.current || !seen()) return;
     passSent.current = true;
-    passCard(id, passBody({ started: started.current }, playedMs())).catch(() => {});
+    passCard(id, passBody(playedMs())).catch(() => {});
   };
   const leaveRef = useRef(leave);
   useEffect(() => {
@@ -187,7 +188,7 @@ export default function CardFrame({ view, active, far = false, showHowTo = true,
       if (out.solved || out.failed) {
         finalResult.current = out.solved ? "solved" : "failed";
         setResult(finalResult.current);
-        finish({ reason: "completed", started: true, elapsed_ms: playedMs() });
+        finish({ reason: "completed", elapsed_ms: playedMs() });
       }
       return out;
     },
@@ -199,7 +200,7 @@ export default function CardFrame({ view, active, far = false, showHowTo = true,
     onStart?.(id);
   }, [id, onStart]);
 
-  const giveUp = () => finish({ reason: "gave_up", started: started.current, elapsed_ms: playedMs() });
+  const giveUp = () => finish({ reason: "gave_up", elapsed_ms: playedMs() });
 
   /**
    * Optimistic Like/Less; the server keeps them exclusive too. Each call waits for the previous one, so

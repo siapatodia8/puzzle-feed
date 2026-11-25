@@ -62,7 +62,7 @@ def _ladder_with_step(client, session, seed=1):
 
 def _end(client, card_id, reason="completed", elapsed_ms=5000, date=DATE):
     response = client.post(f"/cards/{card_id}/end", json={
-        "reason": reason, "started": True, "elapsed_ms": elapsed_ms, "local_date": date})
+        "reason": reason, "elapsed_ms": elapsed_ms, "local_date": date})
     assert response.status_code == 200
     return response.json()
 
@@ -148,6 +148,19 @@ def test_three_lives_a_day_shared_by_all_games_then_reset(client, session):
     assert later["error"] is None and later["lives_left"] == 2
     assert [u.local_date for u in _uses(session)] == [DATE, DATE, DATE, NEXT_DAY]
     assert [u.kind for u in _uses(session)] == ["undo", "hint", "hint", "hint"]
+
+
+def test_a_hint_on_a_cell_already_right_costs_a_life_and_shows_a_note(client, session):
+    card_id = _serve(session, "mini_sudoku")
+    puzzle = _puzzle(session, card_id)
+    r, c = next((r, c) for r, row in enumerate(puzzle.public["grid"]) for c, v in enumerate(row) if v == 0)
+    _ok(client, card_id, {"row": r, "col": c, "value": puzzle.solution["grid"][r][c]})
+    out = _life(client, card_id, {"row": r, "col": c})
+    assert out["error"] is None
+    assert out["feedback"]["note"] == "Your instincts were right on that one."
+    assert out["lives_left"] == MAX_LIVES - 1
+    assert out["progress"]["hinted"] == [[r, c]] and out["progress"]["lives_used"] == 1
+    assert [u.kind for u in _uses(session)] == ["hint"]
 
 
 def test_no_lives_left_wins_over_the_games_own_errors(client, session):
@@ -267,7 +280,7 @@ def test_out_of_guesses_waits_for_a_life_and_hides_the_answer(client, session):
     assert card.result is None and card.ended is False
     assert answer not in str(body)
     assert client.post(f"/cards/{card_id}/end", json={  # not finished, so no reveal by "completed"
-        "reason": "completed", "started": True, "elapsed_ms": 10, "local_date": DATE}).status_code == 409
+        "reason": "completed", "elapsed_ms": 10, "local_date": DATE}).status_code == 409
 
 
 def test_out_of_guesses_life_keeps_going(client, session):

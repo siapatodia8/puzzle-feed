@@ -180,7 +180,6 @@ def list_games(session: Session, local_date: str) -> list[GameOut]:
 
 
 CALENDAR_DAYS = 371  # 53 weeks, ending on the request's local date
-ENDED_SIGNALS = ("solve", "fail", "gave_up")
 
 
 def _difficulty(level: int) -> str:
@@ -193,8 +192,12 @@ def get_stats(session: Session, local_date: str) -> StatsOut:
         select(Puzzle.game, Puzzle.level, Card.local_date).join(Card, Card.puzzle_id == Puzzle.id)
         .where(Card.result == "solved")
     ).all()
-    ended = session.exec(select(func.count()).select_from(Card).where(Card.signal.in_(ENDED_SIGNALS))).one()
-    won = session.exec(select(func.count()).select_from(Card).where(Card.signal == "solve")).one()
+    # Solves and fails come from the card's recorded result (so one whose /end never landed still counts);
+    # only a give up needs its /end. Solved cards are `solves`, so `solved` and `win_rate` agree.
+    fails = session.exec(select(func.count()).select_from(Card).where(Card.result == "failed")).one()
+    gave_up = session.exec(
+        select(func.count()).select_from(Card).where(Card.signal == "gave_up", Card.result.is_(None))
+    ).one()
 
     buckets: dict[str, dict[str, int]] = {g: {"easy": 0, "medium": 0, "hard": 0} for g in GAMES}
     per_day: dict[str, dict[str, int]] = {g: {} for g in GAMES}  # game -> date -> puzzles solved
@@ -217,7 +220,8 @@ def get_stats(session: Session, local_date: str) -> StatsOut:
             StatsDayGame(game=g, solved=per_day[g][day], streak=streaks[g][day]) for g in GAMES if day in per_day[g]])
         for day in sorted({d for g in GAMES for d in per_day[g]}) if first <= day <= local_date
     ]
-    return StatsOut(solved=len(solves), win_rate=won / ended if ended else 0, best_streak=best,
+    ended = len(solves) + fails + gave_up
+    return StatsOut(solved=len(solves), win_rate=len(solves) / ended if ended else 0, best_streak=best,
                     per_game=per_game, days=days)
 
 
@@ -358,7 +362,7 @@ def end_card(session: Session, card_id: int, body: EndIn) -> EndOut:
             and impl.is_fast_solve(body.elapsed_ms, impl.solve_stats(puzzle.public, card.progress)))
     state = _state(session, puzzle.game)
     before = LevelState(state.level, state.fast_in_a_row)
-    after = next_level(before, level_outcome(signal, fast, started=card.started or body.started))
+    after = next_level(before, level_outcome(signal, fast, started=card.started))
     # Claim the end atomically: only one of several in-flight requests can flip ended False -> True.
     claimed = session.execute(
         update(Card).where(Card.id == card_id, Card.ended.is_(False))

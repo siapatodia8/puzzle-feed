@@ -142,3 +142,10 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   row) and record the use in one transaction. Word guess holds a card that runs out of guesses (`out_of_guesses`)
   so the player can keep going or end it; with no lives left it fails at once. A solve that used a life is never
   fast. In the app the card's action column has a heart button named by game, and the sidebar shows the hearts.
+
+- [x] Final review (all tasks + daily lives) · `fix/final-review` · tests: 311 api + 2 Postgres-only, 379 web
+  What changed: the Word guess board scrolls (ScrollBox) so extra life rows stay reachable; a Sudoku hint works on
+  any changeable cell and always costs a life ("Your instincts were right on that one." when it was right), so
+  hints can't check answers for free; a Give up keeps the level unless the server accepted a move (`started` left
+  EndIn/PassIn); Stats counts solves and fails from the card's result; feed tests wait on React turns, not the
+  clock. docs/backlog.md collects the small follow-ups; the doc map lists the engine and game docs.

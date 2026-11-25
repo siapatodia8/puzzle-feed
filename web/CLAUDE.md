@@ -15,6 +15,7 @@ Next.js 16 differs from older versions: check `node_modules/next/dist/docs/` bef
 - Tailwind for styling. Visual design: docs/design.md — use the theme tokens, never raw hex in components.
 - Tests: Vitest + React Testing Library, next to the code (`*.test.ts(x)`), TDD every task.
   Pure feed rules live in `lib/feedLogic.ts` so they test without a DOM. Shared fixtures: `test/fixtures/`.
+  Wait for mocked loads with `settle` (test/settle.ts: React turns, not ms), not `waitFor`, so a slow run can't flake.
 
 ## Laptop layout
 Left sidebar, game card in the center, button column beside it, up/down arrows at the far right.
@@ -34,7 +35,8 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
 ## Leaving a card
 - `CardFrame` sends the card's one `/end`, only when the card is over: solved, out of guesses, Give up
   (`completed | gave_up`). An end waits for a move in flight, so a solve that lands counts as completed.
-- Seen: active and visible for `SEEN_MS` (1.5s) in total, or started. Never-seen cards send nothing.
+- Seen: active and visible for `SEEN_MS` (1.5s) in total, or touched (first input). Never-seen cards send nothing.
+  `/end` and `/pass` never say whether the card was started: the server knows which moves it accepted.
 - Leaving never ends a card. A seen card that stops being active is passed once per mount
   (`POST /cards/{id}/pass`, `keepalive`; `passBody`, `passCard`) when the active card is `LEAVE_DISTANCE` (2) cards away (`far`), or on leaving the
   feed: a plain sidebar click (not modifier or new-tab clicks), back/forward off or between feed pages, "/" or /games/* (Sidebar's pathname
@@ -62,8 +64,13 @@ No visible timer. Pieces, button order and screen states: docs/design.md.
   it can't use a life now (or null), `use` sends one life move with `onMove(move, true)` and applies the result like any move. The frame
   also disables the button when the card is over or no lives are left, and sends `lives_left` from every move to `lib/lives.ts`
   (`setLivesLeft`), the store the sidebar hearts and the frame read (`useLives`; `reloadLives` does `GET /lives`).
-- A new game adds one entry each to `GAME_THEME` (lib/games.ts: name, pastel class), `GAME_SCREENS`,
-  `GAME_LIFE` and `GAME_RESULTS` (components/games/index.ts: screen, result-panel copy; optional `badge`, `Section`, and `tallyWhenGaveUp` to
-  show the tally chip after Give up too). No feed or frame edits.
+- A new game, client side (no feed or frame edits):
+  - its id in the `GameId` union (lib/types.ts), matching the server's `GameId` Literal (api/app/games/base.py);
+  - a pastel token: a short `--color-..` in app/globals.css `@theme` (like `--color-wg`), and its row in
+    docs/design.md's token table;
+  - one entry each in `GAME_THEME` (lib/games.ts: name, pastel class), `GAME_SCREENS` and `GAME_RESULTS`
+    (components/games/index.ts: screen, result-panel copy; optional `badge`, `Section`, and `tallyWhenGaveUp` to
+    show the tally chip after Give up too);
+  - optionally `GAME_LIFE` (components/games/index.ts: the heart button's label; no entry, no life button).
 - How to play: one `GAME_INFO` entry (lib/gameInfo.ts: `rules` string + `Body` component with the game's key and example, e.g. `WordGuessHowTo`) inside HowToCard's fixed frame; no entry, no i button.
 - Reuse the shared pieces (`components/tiles.tsx`, `components/ui.tsx`, `Keypad`) and add any new shared piece to the dev-only `/kit` page (`app/kit/page.tsx`).
