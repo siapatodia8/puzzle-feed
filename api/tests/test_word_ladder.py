@@ -263,7 +263,7 @@ def test_generate_rejects_bad_level():
 
 def test_initial_progress():
     game, gen, progress = make()
-    assert progress == {"path": [gen.public["start"]], "undo_used": False}
+    assert progress == {"path": [gen.public["start"]]}
 
 
 def test_valid_step_extends_path():
@@ -271,7 +271,7 @@ def test_valid_step_extends_path():
     step = gen.solution["path"][1]
     result = game.apply_move(gen.public, gen.solution, progress, {"word": f"  {step.upper()} "})
     assert result.error is None
-    assert result.progress == {"path": [gen.public["start"], step], "undo_used": False}
+    assert result.progress == {"path": [gen.public["start"], step]}
     assert result.feedback == {}
     assert (result.solved, result.failed, result.mistake) == (False, False, False)
 
@@ -299,13 +299,14 @@ def test_path_cap():
     game, gen, progress = make()
     start, step = gen.solution["path"][:2]
     assert MAX_PATH == 40
-    almost = {"path": [start, step] * 19 + [start], "undo_used": False}  # 39 words
+    almost = {"path": [start, step] * 19 + [start]}  # 39 words
     full = play(game, gen, almost, {"word": step}).progress
     assert len(full["path"]) == 40
     for move in ({"word": start}, {"word": 42}):  # checked before the format checks
         assert_rejected(game.apply_move(gen.public, gen.solution, full, move), full, "Too many steps")
-    undone = play(game, gen, full, {"undo": True}).progress  # undo still works at the cap
-    assert len(undone["path"]) == 39
+    undone = game.use_life(gen.public, gen.solution, full, {})  # a life's undo still works at the cap
+    assert undone.error is None
+    assert len(undone.progress["path"]) == 39
 
 
 def test_repeated_word_accepted():
@@ -320,26 +321,43 @@ def test_game_over_after_solve():
     game, gen, progress = make()
     solved = play(game, gen, progress, *({"word": w} for w in gen.solution["path"][1:]))
     after = solved.progress
-    for move in ({"word": gen.solution["path"][-2]}, {"undo": True}):
-        assert_rejected(game.apply_move(gen.public, gen.solution, after, move), after, "Game over")
+    assert_rejected(game.apply_move(gen.public, gen.solution, after, {"word": gen.solution["path"][-2]}),
+                    after, "Game over")
+    assert_rejected(game.use_life(gen.public, gen.solution, after, {}), after, "Game over")
 
 
-def test_undo():
+def test_free_undo_is_gone():
     game, gen, progress = make()
+    stepped = play(game, gen, progress, {"word": gen.solution["path"][1]}).progress
+    # {"undo": true} is no longer a move: it has no word, so it fails the word checks.
+    assert_rejected(game.apply_move(gen.public, gen.solution, stepped, {"undo": True}), stepped, "Letters only")
+
+
+def test_life_undoes_the_last_word_every_time():
+    game, gen, progress = make()
+    assert game.life_kind == "undo"
     start, step = gen.solution["path"][:2]
-    assert_rejected(game.apply_move(gen.public, gen.solution, progress, {"undo": True}),
-                    progress, "Nothing to undo")
-    stepped = play(game, gen, progress, {"word": step}).progress
-    undone = game.apply_move(gen.public, gen.solution, stepped, {"undo": True})
-    assert undone.error is None
-    assert undone.progress == {"path": [start], "undo_used": True}
-    assert (undone.solved, undone.failed, undone.mistake) == (False, False, False)
-    # Undo is spent: both a second undo and an undo on [start] say so.
-    assert_rejected(game.apply_move(gen.public, gen.solution, undone.progress, {"undo": True}),
-                    undone.progress, "You already used your undo")
-    again = play(game, gen, undone.progress, {"word": step}).progress
-    assert_rejected(game.apply_move(gen.public, gen.solution, again, {"undo": True}),
-                    again, "You already used your undo")
+    assert_rejected(game.use_life(gen.public, gen.solution, progress, {}), progress, "Nothing to undo")
+    stepped = play(game, gen, progress, {"word": step}, {"word": start}, {"word": step}).progress
+    path = stepped["path"]
+    for left in (3, 2, 1):  # several lives on one card: each undoes one more word
+        undone = game.use_life(gen.public, gen.solution, stepped, {})
+        assert undone.error is None
+        assert undone.progress == {"path": path[:left]}
+        assert undone.feedback == {}
+        assert (undone.solved, undone.failed, undone.mistake) == (False, False, False)
+        stepped = undone.progress
+    assert_rejected(game.use_life(gen.public, gen.solution, stepped, {}), stepped, "Nothing to undo")
+    assert game.awaiting_life(stepped) is False
+
+
+def test_old_progress_with_undo_used_still_plays():
+    game, gen, _ = make()
+    start, step = gen.solution["path"][:2]
+    old = {"path": [start, step], "undo_used": True}  # a card from before lives
+    undone = game.use_life(gen.public, gen.solution, old, {})
+    assert undone.error is None and undone.progress["path"] == [start]
+    assert play(game, gen, undone.progress, {"word": step}).progress["path"] == [start, step]
 
 
 def test_solve():
@@ -375,9 +393,9 @@ def test_reveal_without_moves_has_no_from_last():
     expected = {"path": gen.solution["path"], "shortest_count": gen.solution["shortest_count"]}
     assert game.reveal(gen.solution, progress) == expected
     assert game.reveal(gen.solution, {}) == expected  # missing progress counts as the start
-    assert game.reveal(gen.solution, {"path": [], "undo_used": False}) == expected
+    assert game.reveal(gen.solution, {"path": []}) == expected
     stepped = play(game, gen, progress, {"word": gen.solution["path"][1]}).progress
-    undone = play(game, gen, stepped, {"undo": True}).progress
+    undone = game.use_life(gen.public, gen.solution, stepped, {}).progress
     assert game.reveal(gen.solution, undone) == expected  # undid back to the start
 
 
@@ -403,11 +421,11 @@ def test_reveal_dead_end(monkeypatch):
     # cat-cot can't reach dog-dig.
     monkeypatch.setattr(word_ladder, "full_graph", lambda length: build_graph(["cat", "cot", "dog", "dig"]))
     solution = {"path": ["cat", "dog", "dig"], "shortest_count": 1}
-    progress = {"path": ["cat", "cot"], "undo_used": False}
+    progress = {"path": ["cat", "cot"]}
     reveal = WordLadder().reveal(solution, progress)
     assert reveal == {**solution, "from_last": {"word": "cot", "path": None}}
     # A last word missing from the graph (shouldn't happen) is a dead end too.
-    missing = WordLadder().reveal(solution, {"path": ["cat", "zzz"], "undo_used": False})
+    missing = WordLadder().reveal(solution, {"path": ["cat", "zzz"]})
     assert missing["from_last"] == {"word": "zzz", "path": None}
 
 

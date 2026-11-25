@@ -91,7 +91,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const longLadder = () => makeLadderView({ card_id: 12, progress: { path: longPath(40), undo_used: false } });
+const longLadder = () => makeLadderView({ card_id: 12, progress: { path: longPath(40) } });
 const steps = () => within(ladderCard()).getByTestId("ladder-steps");
 const gesture = () => act(() => vi.advanceTimersByTime(1000));
 

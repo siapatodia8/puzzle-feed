@@ -45,11 +45,11 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
 
 ## Pieces
 - Round action button: 42px `press` circle, lucide icon 19px, label below 11px/500.
-  Order in the column: Like, Give up, Level, Less. Give up on an ended card looks disabled (40%).
+  Order in the column: Like, life (Daily lives, below), Give up, Level, Less. Give up on an ended card looks disabled (40%).
   Like and Less are toggles (`aria-pressed`): click again to undo; turning one on turns the other off.
 - Nav arrows (far right of the feed): 36px `press` circles, chevron up and down.
 - Sidebar: wordmark "Nybblets" 20px/800, tight tracking. Nav: active = black pill, white text, 600;
-  inactive = muted text. Today's progress at the bottom.
+  inactive = muted text. The lives and Today's progress sit at the bottom, 28px apart, with 56px clear under them (room for the dev indicator). Neither has a section label.
 - Tiles: 44px squares, 12px radius, letter 600 weight, shown uppercase.
   Scored tiles carry `data-mark` (hit, present, miss); typed and empty ones carry `data-state`.
 - Pastel per game: set in the game registries (see web/CLAUDE.md, "Games on the client").
@@ -69,7 +69,8 @@ never raw hex. The default Tailwind palette is switched off (`--color-*: initial
 ### Shared components
 - `Tile` (components/tiles.tsx): letter tile, sizes lg/sm, looks hit, present, miss, typed, empty, start, error.
 - `StatusLine` (ui.tsx): the hint under a grid, or the server's error verbatim.
-- `LifePill` (ui.tsx): "1 undo left" heart pill for Word ladder's one undo; "No undos left" when spent.
+- `LivesHearts` (components/LivesHearts.tsx): the sidebar's hearts and count in words, see Daily lives below.
+- `RoundButton` takes `hint`: the reason it is disabled, as its tooltip (`title`).
 - `Keypad` (games/Keypad.tsx): QWERTY keys; marks are optional.
 - `ScrollBox` (components/ScrollBox.tsx): an inner scroll area that wheel-scrolls inside the feed.
 - `Chip`, `PillButton`, `RoundButton`, `MessageCard` (ui.tsx): result chips, pill and round buttons, message card.
@@ -78,7 +79,7 @@ See them all at /kit (dev only).
 
 ## Screen states
 1. **Playing.** Sticker card, header "Word guess" (800, 18px); on the right the flame and streak number
-   (only when streak > 0), then the `info-button` with lucide `Info` (aria-label "How to play"). Grid = max_guesses rows by length tiles: past guesses colored by mark, the
+   (only when streak > 0), then the `info-button` with lucide `Info` (aria-label "How to play"). Grid = max_guesses + extra_guesses rows by length tiles: past guesses colored by mark, the
    current row shows typed letters (white, 2.5px ink border), empty slots dashed. In the controls under the grid:
    "Type a word, press Enter" (muted, 13px) or the server's error verbatim in `error`, then the keypad.
 2. **Solved.** Grid read-only. Below a 2px ink divider, centered chips: "Solved" (check), time m:ss
@@ -99,13 +100,26 @@ See them all at /kit (dev only).
 7. **Word ladder** (mint `wl` card). Playing: chips "Par N" (flag-triangle-right) and "Step N" (footprints); the
    ladder: start word (`start` look, drawn in the `miss` colors; only the typing row gets the bold ink border), each step with every letter that matches the target in the same spot in `present` (whichever step changed it), and the rest
    `miss`, the typing row (typed / dashed empty; `error` look after a rejected word), a dashed connector, then the
-   target in `hit`. The ladder is compact and packed at the top of the board: chips, start, steps, typing row, a short dashed connector, target. Each new step pushes the target down one row; the spare space sits below the target, above the controls. Only once the ladder reaches the board's full height (target just above the controls) do the steps scroll, with the newest step kept in view, up to the step cap. Inner scrolling uses `ScrollBox`, which takes the wheel only while it can scroll and hands it to the feed at its edges. Under it: the status line and
-   the undo "life" pill (`LifePill`: filled pink heart "1 undo left", then outline "No undos left"), then the
-   keypad without marks. Solved: the last row turns `hit`; chips add "N steps" and a par chip ("Par!" or
+   target in `hit`. The ladder is compact and packed at the top of the board: chips, start, steps, typing row, a short dashed connector, target. Each new step pushes the target down one row; the spare space sits below the target, above the controls. Only once the ladder reaches the board's full height (target just above the controls) do the steps scroll, with the newest step kept in view, up to the step cap. Inner scrolling uses `ScrollBox`, which takes the wheel only while it can scroll and hands it to the feed at its edges. Under it: the status line, then the
+   keypad without marks (undo is the card's Undo button, see Daily lives). Solved: the last row turns `hit`; chips add "N steps" and a par chip ("Par!" or
    "N under par" in `hit`, "+N" white); then "The shortest was N steps, and there were K ways." Gave up:
    the same line, then "From WORD you were N steps away:" with a 28px mini ladder (scrolls in a `ScrollBox` capped at 156px), or
    "WORD was a dead end: no path from there."; if you never moved, one shortest ladder from the start.
 8. **Stats tab** (Task 12): see "Stats tab" below.
+
+### Daily lives
+3 lives a day, shared by all games, reset at local midnight. The server owns the count (`GET /lives`, and every move returns `lives_left`).
+- **Sidebar hearts** (`LivesHearts`, above Today's progress, no label): one line, a 12px gap between three 22px hearts and the count in words
+  (14px/600): "2 lives left", "1 life left", or "Back tomorrow" at 0. An unused life is a pink-filled `Heart` with an ink outline (2.5 stroke); a
+  used one is a `HeartCrack` in `empty-line`. Used hearts sit on the right. The row is named and titled "N of 3 lives left · resets at
+  midnight". Hidden until the first load. Refreshed on load, after every move (`lives_left`), at local midnight and when the page is shown again.
+- **Card button**: a `HeartPulse` `RoundButton` in the action column, labelled by game (`GAME_LIFE`): "Undo" (Word ladder),
+  "Hint" (Mini sudoku), "+1 guess" (Word guess). Order: Like, life, Give up, Level, Less. One click spends a life at once.
+  Disabled (40% opacity, `aria-disabled`, the reason as tooltip) when: "No lives left today", "This puzzle is over", or the game
+  says no ("Nothing to undo yet" on the ladder's start word; "Select a cell first" in Mini sudoku).
+- **Word guess**: one extra row per life used. Out of guesses with a life left: the controls show "Out of guesses" (800, 16px), a muted
+  line, and two pills: "Use a life to keep going" and "End" (decline: the card fails). With no lives left only "End" shows.
+- **Mini sudoku hint**: the hinted cell is drawn like a revealed answer (`hit`, semibold), is not selectable and stays fixed.
 
 ### Stats tab (Task 12)
 Page `max-w-[1100px]`, heading "Stats", then in order:
@@ -146,6 +160,7 @@ Page `max-w-[1100px]`, heading "Stats", then in order:
   only (Gave up / Solved, time, "N mistakes", or a "No mistakes" badge when solved clean).
 
 ## Today's progress (sidebar)
+No visible heading (the section keeps the accessible name "Today's progress"). The ring is 48px, 14px from the text.
 - Goal = games with a streak of at least `STREAK_GOAL_MIN` (3) days, in `web/lib/progress.ts`.
 - `TodayProgress {counted, keptToday, solvedToday, longestStreak}`:
   - counted > 0, not all kept: ring (`wg` track, `hit` arc) + "{kept} of {counted}" (800, 20px) + "streaks kept".

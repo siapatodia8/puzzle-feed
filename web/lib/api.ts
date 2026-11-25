@@ -1,6 +1,6 @@
 /** Browser calls to FastAPI through the /api rewrite. Every call carries the player's local date. */
 import { today } from "@/lib/localDate";
-import type { Card, EndIn, EndOut, GameId, GameOut, MoveOut, PassIn, StatsOut } from "@/lib/types";
+import type { Card, EndIn, EndOut, GameId, GameOut, LivesOut, MoveOut, PassIn, StatsOut } from "@/lib/types";
 
 export class ApiError extends Error {
   constructor(public status: number, path: string) {
@@ -46,8 +46,14 @@ export function gamePuzzle(game: GameId): Promise<Card> {
   return request<Card>(`/games/${game}/puzzle?local_date=${today()}`);
 }
 
-export function move(cardId: number, move: object): Promise<MoveOut> {
-  return post<MoveOut>(`/cards/${cardId}/move`, { move });
+/** One move; `life` marks it as a life move (the body carries `life: true` only then). */
+export function move(cardId: number, move: object, life = false): Promise<MoveOut> {
+  return post<MoveOut>(`/cards/${cardId}/move`, life ? { move, life: true } : { move });
+}
+
+/** Today's lives: max 3, shared by all games. */
+export function lives(): Promise<LivesOut> {
+  return request<LivesOut>(`/lives?local_date=${today()}`);
 }
 
 export function endCard(cardId: number, body: Omit<EndIn, "local_date">): Promise<EndOut> {

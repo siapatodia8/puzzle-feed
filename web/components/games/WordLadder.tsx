@@ -7,7 +7,8 @@ import Keypad from "@/components/games/Keypad";
 import LadderRow, { wordKinds } from "@/components/games/LadderRow";
 import ScrollBox from "@/components/ScrollBox";
 import { Tile } from "@/components/tiles";
-import { Chip, LifePill, StatusLine } from "@/components/ui";
+import { PUZZLE_OVER, useLifeControl } from "@/components/games/useLifeControl";
+import { Chip, StatusLine } from "@/components/ui";
 import type { GameProps } from "@/lib/types";
 
 type Puzzle = { start: string; target: string; length: number; par: number };
@@ -18,12 +19,11 @@ function pathOf(progress: Record<string, unknown>): string[] {
 
 /**
  * Word ladder screen: type a word one letter away from your last one (keyboard or keypad), Enter to send.
- * The server checks every move and says when the target is reached; undo is one pill, also the server's call.
+ * The server checks every move and says when the target is reached; undo is the card's life button (a life move), also the server's call.
  */
-export default function WordLadder({ card, active, ended, onMove, onFirstInput }: GameProps) {
+export default function WordLadder({ card, active, ended, onMove, onFirstInput, registerLife }: GameProps) {
   const { start, target, length, par } = card.puzzle as Puzzle;
   const [path, setPath] = useState<string[]>(() => pathOf(card.progress));
-  const [undoUsed, setUndoUsed] = useState(() => card.progress.undo_used === true);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Only an error from sending a word turns the typed letters red; an undo error stays in the status line.
@@ -43,18 +43,17 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
     setTyped(next);
   };
 
-  const send = async (move: object) => {
+  const send = async (move: object, life = false) => {
     if (busy.current) return;
     busy.current = true;
     try {
-      const out = await onMove(move);
+      const out = await (life ? onMove(move, true) : onMove(move));
       if (out.error) {
         setError(out.error);
         setErrorFromWord("word" in move);
       } else {
         setError(null);
         setPath(pathOf(out.progress));
-        setUndoUsed(out.progress.undo_used === true);
         setTypedBoth("");
         if (out.solved) setSolvedByServer(true);
         if (out.solved || out.failed) setDone(true);
@@ -101,11 +100,13 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
     [playing],
   );
 
+  // The card's Undo button: a life move that drops the last word (only the start word: nothing to undo).
   const undo = () => {
-    if (!playing) return;
+    if (over) return;
     seen();
-    void send({ undo: true });
+    void send({}, true);
   };
+  useLifeControl(registerLife, over ? PUZZLE_OVER : path.length <= 1 ? "Nothing to undo yet" : null, undo);
 
   useEffect(() => {
     if (!playing) return;
@@ -165,10 +166,7 @@ export default function WordLadder({ card, active, ended, onMove, onFirstInput }
       </div>
       {!over && (
         <div data-part="controls" className="flex w-full shrink-0 flex-col items-center gap-3">
-          <div className="flex items-center gap-3">
-            <StatusLine error={error}>Type a word, press Enter</StatusLine>
-            <LifePill left={undoUsed ? 0 : 1} disabled={path.length === 1} onUse={undo} />
-          </div>
+          <StatusLine error={error}>Type a word, press Enter</StatusLine>
           <Keypad onKey={onKeypad} />
         </div>
       )}

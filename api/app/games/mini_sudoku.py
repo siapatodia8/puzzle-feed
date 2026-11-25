@@ -173,10 +173,37 @@ def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _is_cell(row: object, col: object, size: int) -> bool:
+    return _is_int(row) and _is_int(col) and 0 <= row < size and 0 <= col < size
+
+
+def _is_fixed(public: dict, progress: dict, row: int, col: int) -> bool:
+    """Givens and hinted cells can't change."""
+    return bool(public["grid"][row][col]) or [row, col] in progress.get("hinted", [])
+
+
+def _placed(public: dict, progress: dict, entries: Grid, judged: tuple[int, int] | None) -> MoveResult:
+    """The result of a changed grid: conflicts recomputed, other progress keys kept (e.g. "lives_used").
+
+    `judged` is the cell the player just filled: a mistake if it clashes now. None for a clear or a hint.
+    """
+    conflicts = find_conflicts(entries, public["size"])
+    mistake = judged is not None and list(judged) in conflicts
+    new = {**progress, "entries": entries, "mistakes": progress["mistakes"] + mistake, "conflicts": conflicts}
+    return MoveResult(
+        progress=new,
+        feedback={"conflicts": [p[:] for p in conflicts]},
+        solved=_is_solved(new),
+        failed=False,  # no fail state: mistakes never end the game
+        mistake=mistake,
+    )
+
+
 class MiniSudoku:
     id: GameId = "mini_sudoku"
     name = "Mini sudoku"
     description = "Fill the grid so every row, column and box has each number once."
+    life_kind = "hint"
 
     def generate(self, level: int, rng: random.Random, exclude: set[str]) -> Generated:
         if level not in LEVELS:
@@ -195,7 +222,7 @@ class MiniSudoku:
         )
 
     def initial_progress(self, public: dict) -> dict:
-        return {"entries": [row[:] for row in public["grid"]], "mistakes": 0, "conflicts": []}
+        return {"entries": [row[:] for row in public["grid"]], "mistakes": 0, "conflicts": [], "hinted": []}
 
     def apply_move(self, public: dict, solution: dict, progress: dict, move: dict) -> MoveResult:
         error = self._check(public, progress, move)
@@ -208,28 +235,46 @@ class MiniSudoku:
                               solved=False, failed=False, mistake=False)
         entries = [r[:] for r in progress["entries"]]
         entries[row][col] = value
-        conflicts = find_conflicts(entries, public["size"])
-        mistake = value != 0 and [row, col] in conflicts
-        new = {"entries": entries, "mistakes": progress["mistakes"] + mistake, "conflicts": conflicts}
-        return MoveResult(
-            progress=new,
-            feedback={"conflicts": [p[:] for p in conflicts]},
-            solved=_is_solved(new),
-            failed=False,  # no fail state: mistakes never end the game
-            mistake=mistake,
-        )
+        return _placed(public, progress, entries, judged=(row, col) if value else None)
+
+    def use_life(self, public: dict, solution: dict, progress: dict, move: dict) -> MoveResult:
+        """A hint: the answer goes into the chosen cell, which is then fixed like a given. Never a mistake."""
+        error = self._check_hint(public, solution, progress, move)
+        if error:
+            return MoveResult(progress=progress, feedback={}, solved=False, failed=False,
+                              mistake=False, error=error)
+        row, col = move["row"], move["col"]
+        entries = [r[:] for r in progress["entries"]]
+        entries[row][col] = solution["grid"][row][col]
+        hinted = [*progress.get("hinted", []), [row, col]]  # old progress has no "hinted"
+        return _placed(public, {**progress, "hinted": hinted}, entries, judged=None)
+
+    def awaiting_life(self, progress: dict) -> bool:
+        return False  # never paused: there is no fail state to hold
 
     def _check(self, public: dict, progress: dict, move: dict) -> str | None:
         size = public["size"]
         if _is_solved(progress):
             return "Game over"
         row, col, value = move.get("row"), move.get("col"), move.get("value")
-        if not (_is_int(row) and _is_int(col) and 0 <= row < size and 0 <= col < size):
+        if not _is_cell(row, col, size):
             return "Not a cell"
         if not (_is_int(value) and 0 <= value <= size):
             return f"Use 1 to {size}"
-        if public["grid"][row][col]:
+        if _is_fixed(public, progress, row, col):
             return "That number is fixed"
+        return None
+
+    def _check_hint(self, public: dict, solution: dict, progress: dict, move: dict) -> str | None:
+        if _is_solved(progress):
+            return "Game over"
+        row, col = move.get("row"), move.get("col")
+        if not _is_cell(row, col, public["size"]):
+            return "Not a cell"
+        if _is_fixed(public, progress, row, col):
+            return "That number is fixed"
+        if progress["entries"][row][col] == solution["grid"][row][col]:
+            return "Already right"
         return None
 
     def solve_stats(self, public: dict, progress: dict) -> dict:

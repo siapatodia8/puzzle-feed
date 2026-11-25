@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Column
+from sqlalchemy import Column, UniqueConstraint
 from sqlalchemy.types import JSON
 from sqlmodel import Field, SQLModel
 
@@ -71,3 +71,18 @@ class GameState(SQLModel, table=True):
     best_streak: int = 0
     streak_last_date: str | None = None
     started: bool = False
+
+
+class LifeUse(SQLModel, table=True):
+    """One life spent: lives left on a day = MAX_LIVES - its rows with that local_date."""
+
+    # A day's lives fill slots 1..MAX_LIVES; two requests racing for the same slot can't both be stored.
+    __table_args__ = (UniqueConstraint("local_date", "slot", name="uq_lifeuse_local_date_slot"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    local_date: str = Field(index=True)  # the player's local day the move was made on (the day that pays)
+    slot: int  # 1..MAX_LIVES: this life's place in its day
+    card_id: int = Field(foreign_key="card.id", index=True)
+    game: str
+    kind: str  # what the life bought: the game's life_kind ("undo" | "hint" | "extra_guess")
+    created_at: datetime = Field(default_factory=utcnow)

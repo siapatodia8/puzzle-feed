@@ -17,7 +17,7 @@ const CIRCUMFERENCE = 2 * Math.PI * R;
 function Ring({ fraction }: { fraction: number }) {
   const f = Math.min(1, Math.max(0, fraction));
   return (
-    <svg data-testid="streak-ring" viewBox="0 0 56 56" className="size-14 shrink-0 -rotate-90" aria-hidden>
+    <svg data-testid="streak-ring" viewBox="0 0 56 56" className="size-12 shrink-0 -rotate-90" aria-hidden>
       <circle cx="28" cy="28" r={R} fill="none" strokeWidth="7" className="stroke-wg" />
       <circle
         cx="28"
@@ -38,24 +38,23 @@ function Ring({ fraction }: { fraction: number }) {
 export default function TodayProgress({ counted, keptToday, solvedToday, longestStreak }: Props) {
   return (
     <section aria-label="Today's progress" className="flex flex-col gap-3">
-      <h2 className="text-[13px] font-semibold text-muted">Today&apos;s progress</h2>
       {counted > 0 ? (
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3.5">
           <Ring fraction={keptToday / counted} />
           {keptToday >= counted ? (
             <p className="text-base font-extrabold leading-tight">All streaks kept</p>
           ) : (
-            <div>
-              <p className="text-xl font-extrabold leading-tight">
+            <div className="flex flex-col gap-0.5">
+              <p className="text-xl font-extrabold leading-none">
                 {keptToday} of {counted}
               </p>
-              <p className="text-[13px] text-muted">streaks kept</p>
+              <p className="text-[13px] leading-tight text-muted">streaks kept</p>
             </div>
           )}
         </div>
       ) : (
         <div className="flex flex-col gap-1">
-          <p className="text-base font-extrabold">Solved today: {solvedToday}</p>
+          <p className="text-base font-extrabold leading-tight">Solved today: {solvedToday}</p>
           <p className="text-[13px] leading-snug text-muted">
             Play a game {STREAK_GOAL_MIN} days in a row to add it here
           </p>

@@ -68,7 +68,7 @@ def test_generate_rejects_bad_level():
 
 def test_invalid_guess_rejected():
     game, gen, progress = make()
-    before = {"guesses": [dict(g) for g in progress["guesses"]]}
+    before = {**progress, "guesses": [dict(g) for g in progress["guesses"]]}
     for guess in ("zzzzz", "cran", "cr4ne"):
         result = game.apply_move(gen.public, gen.solution, progress, {"guess": guess})
         assert result.error
@@ -85,7 +85,7 @@ def test_non_string_guess_rejected():
     for move in ({"guess": None}, {"guess": True}, {"guess": 12345}, {}):
         result = game.apply_move(gen.public, gen.solution, progress, move)
         assert result.error == "Letters only", move
-        assert result.progress == {"guesses": []}
+        assert result.progress == {"guesses": [], "extra_guesses": 0, "out_of_guesses": False}
         assert result.mistake is False
         assert result.feedback == {}
 
@@ -120,17 +120,104 @@ def test_solve_and_fail():
     assert game.reveal(gen.solution, {}) == {"answer": answer}  # progress is ignored
 
     progress = game.initial_progress(gen.public)
+    assert progress == {"guesses": [], "extra_guesses": 0, "out_of_guesses": False}
     max_guesses = gen.public["max_guesses"]
     for i, guess in enumerate(wrong_words(answer, max_guesses)):
         result = game.apply_move(gen.public, gen.solution, progress, {"guess": guess})
         assert result.error is None
         assert result.solved is False
-        assert result.failed is (i == max_guesses - 1)
+        assert result.failed is False  # running out waits for the player's choice: a life or decline
+        assert result.feedback == {"marks": result.progress["guesses"][-1]["marks"]}
+        assert result.progress["out_of_guesses"] is (i == max_guesses - 1)
+        assert game.awaiting_life(result.progress) is (i == max_guesses - 1)
         progress = result.progress
     assert game.solve_stats(gen.public, progress) == {"guesses": max_guesses}
     # Progress holds only the player's words and marks, never the answer.
-    assert set(progress) == {"guesses"}
+    assert set(progress) == {"guesses", "extra_guesses", "out_of_guesses"}
+    assert answer not in str(progress)
     assert all(set(g) == {"word", "marks"} and g["word"] != answer for g in progress["guesses"])
+    declined = game.apply_move(gen.public, gen.solution, progress, {"decline": True})
+    assert declined.error is None
+    assert (declined.solved, declined.failed, declined.mistake) == (False, True, False)
+    assert declined.feedback == {}
+    assert declined.progress["out_of_guesses"] is False
+    assert declined.progress["guesses"] == progress["guesses"]
+    assert game.awaiting_life(declined.progress) is False
+
+
+def out_of_guesses(game, gen):
+    """Progress after using every guess wrongly, waiting for a life or a decline; plus one spare wrong word."""
+    progress = game.initial_progress(gen.public)
+    *used, spare = wrong_words(gen.solution["answer"], gen.public["max_guesses"] + 1)
+    for guess in used:
+        progress = game.apply_move(gen.public, gen.solution, progress, {"guess": guess}).progress
+    return progress, spare
+
+
+def assert_rejected(result, progress, error):
+    assert result.error == error
+    assert result.progress == progress
+    assert result.feedback == {}
+    assert (result.solved, result.failed, result.mistake) == (False, False, False)
+
+
+def test_life_adds_a_guess_while_playing():
+    game, gen, progress = make()
+    assert game.life_kind == "extra_guess"
+    result = game.use_life(gen.public, gen.solution, progress, {})
+    assert result.error is None
+    assert result.progress == {"guesses": [], "extra_guesses": 1, "out_of_guesses": False}
+    assert result.feedback == {}
+    assert (result.solved, result.failed, result.mistake) == (False, False, False)
+    progress = result.progress
+    max_guesses = gen.public["max_guesses"]
+    for guess in wrong_words(gen.solution["answer"], max_guesses + 1):
+        result = game.apply_move(gen.public, gen.solution, progress, {"guess": guess})
+        assert result.error is None
+        progress = result.progress
+        assert progress["out_of_guesses"] is (len(progress["guesses"]) == max_guesses + 1)
+
+
+def test_waiting_for_a_life_takes_only_a_life_or_decline():
+    game, gen, _ = make()
+    waiting, spare = out_of_guesses(game, gen)
+    assert waiting["out_of_guesses"] is True
+    for guess in (spare, gen.solution["answer"], "x"):
+        assert_rejected(game.apply_move(gen.public, gen.solution, waiting, {"guess": guess}), waiting, "Out of guesses")
+    kept = game.use_life(gen.public, gen.solution, waiting, {})
+    assert kept.error is None and kept.failed is False
+    assert kept.progress["extra_guesses"] == 1 and kept.progress["out_of_guesses"] is False
+    assert game.awaiting_life(kept.progress) is False
+    solved = game.apply_move(gen.public, gen.solution, kept.progress, {"guess": gen.solution["answer"]})
+    assert solved.solved is True and solved.error is None
+    again = game.apply_move(gen.public, gen.solution, kept.progress, {"guess": spare})
+    assert again.error is None and again.failed is False and again.progress["out_of_guesses"] is True
+
+
+def test_decline_and_life_errors():
+    game, gen, progress = make()
+    assert_rejected(game.apply_move(gen.public, gen.solution, progress, {"decline": True}),
+                    progress, "Nothing to decline")
+    waiting, spare = out_of_guesses(game, gen)
+    failed = game.apply_move(gen.public, gen.solution, waiting, {"decline": True}).progress
+    for move in ({"guess": spare}, {"decline": True}):
+        assert_rejected(game.apply_move(gen.public, gen.solution, failed, move), failed, "Game over")
+    assert_rejected(game.use_life(gen.public, gen.solution, failed, {}), failed, "Game over")
+    solved = game.apply_move(gen.public, gen.solution, progress, {"guess": gen.solution["answer"]}).progress
+    assert_rejected(game.use_life(gen.public, gen.solution, solved, {}), solved, "Game over")
+    assert_rejected(game.apply_move(gen.public, gen.solution, solved, {"decline": True}), solved, "Game over")
+
+
+def test_old_progress_without_life_keys():
+    game, gen, _ = make()
+    answer = gen.solution["answer"]
+    words_ = wrong_words(answer, gen.public["max_guesses"] + 1)
+    old = {"guesses": []}  # a card from before lives
+    result = game.apply_move(gen.public, gen.solution, old, {"guess": words_[0]})
+    assert result.error is None and len(result.progress["guesses"]) == 1
+    full = {"guesses": [{"word": w, "marks": score_guess(w, answer)} for w in words_[:-1]]}  # an old failed card
+    assert_rejected(game.apply_move(gen.public, gen.solution, full, {"guess": words_[-1]}), full, "Game over")
+    assert_rejected(game.use_life(gen.public, gen.solution, full, {}), full, "Game over")
 
 
 def test_move_after_end_rejected():
@@ -144,14 +231,12 @@ def test_move_after_end_rejected():
 
 
 def test_move_after_fail_rejected():
-    game, gen, progress = make()
-    answer = gen.solution["answer"]
-    guesses = wrong_words(answer, gen.public["max_guesses"] + 1)
-    for guess in guesses[:-1]:
-        result = game.apply_move(gen.public, gen.solution, progress, {"guess": guess})
-        progress = result.progress
+    game, gen, _ = make()
+    waiting, spare = out_of_guesses(game, gen)
+    result = game.apply_move(gen.public, gen.solution, waiting, {"decline": True})
     assert result.failed is True
-    after = game.apply_move(gen.public, gen.solution, progress, {"guess": guesses[-1]})
+    progress = result.progress
+    after = game.apply_move(gen.public, gen.solution, progress, {"guess": spare})
     assert after.error == "Game over"
     assert after.progress == progress
     assert after.mistake is False and after.solved is False and after.failed is False

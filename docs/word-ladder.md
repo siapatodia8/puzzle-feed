@@ -12,7 +12,7 @@ state: you either reach the target or give up.
 ## 2. How to play
 1. Read the start word (top) and the target (pinned at the bottom).
 2. Type a word that differs from your last word by exactly one letter, then Enter.
-3. Keep going until you type the target. You get one undo per game.
+3. Keep going until you type the target. Undo costs a life (3 a day, shared by all games).
 
 **Worked example** (COLD to WARM, par 4, from the How to play card):
 | Step | Word | What changed |
@@ -40,16 +40,19 @@ is never a mistake and only shows a message.
 | 5 | Not in the allowed word list | `Not in word list` |
 | 6 | Not exactly one letter different from your last word | `Not one letter different` |
 
-**Undo** (`{undo: true}`) removes your last step. Checks in order:
+**Undo = a life** (`{"move": {}, "life": true}`, `use_life`) removes your last step. There is no free undo any
+more; you can undo as often as you have lives. Checks in order (a rejected undo spends no life):
 | # | Check | Error message |
 |---|---|---|
+| 0 | No lives left today (services, before the game) | `No lives left today` |
 | 1 | Already at the target | `Game over` |
-| 2 | Undo already used | `You already used your undo` |
-| 3 | Only the start word is on the path | `Nothing to undo` |
+| 2 | Only the start word is on the path | `Nothing to undo` |
 
 - **Any allowed word is a valid step**, not only common ones, so a rarer word can find a shortcut and beat par.
 - **Repeats are allowed**, including going back to a word you used. Steps = words in your path minus the start.
-- The undo still works when you are at the 40-word cap. Undo shortens your path, so it also lowers your step count.
+- Undo still works when you are at the 40-word cap. Undo shortens your path, so it also lowers your step count,
+  but a solve that used a life is never fast ([engine.md](engine.md), Lives).
+- Old cards may carry `undo_used` in their progress (the free undo before lives); it is ignored.
 - **Mistakes**: none; `mistake` is always false.
 
 ## 4. How a card ends
@@ -67,7 +70,8 @@ stopped midway, the shortest way on from your last word (`from_last`, searched o
 
 ## 5. Fast solve
 `is_fast_solve` in `api/app/games/word_ladder.py`: time under `FAST_MS` (60,000 ms) **and** steps at most
-par + `FAST_EXTRA_STEPS` (1). Rejected words and undone steps do not count as steps.
+par + `FAST_EXTRA_STEPS` (1). Rejected words and undone steps do not count as steps. A solve that used a life
+(an undo) is never fast; services check that, not this rule.
 - Par 4: solved in 5 steps after 55 s is fast. 4 steps after 55 s is fast.
 - Slow: 6 steps after 30 s (two over par). Slow: 4 steps after 70 s (too slow).
 

@@ -110,6 +110,7 @@ test("solving ends the card as completed and shows Level up", async () => {
     solved: true,
     failed: false,
     error: null,
+    lives_left: 3,
   });
   vi.mocked(api.endCard).mockResolvedValue(endOut({ level_before: 3, level_after: 4 }));
   renderCard();
@@ -184,6 +185,7 @@ test("an end waits for a move in flight, so a solve that lands is recorded as co
       solved: true,
       failed: false,
       error: null,
+      lives_left: 3,
     }),
   );
   expect(api.endCard).toHaveBeenCalledTimes(1);
@@ -204,6 +206,7 @@ test("an end after a move that didn't finish the puzzle keeps its own reason", a
       solved: false,
       failed: false,
       error: null,
+      lives_left: 3,
     }),
   );
   expect(api.endCard).toHaveBeenCalledTimes(1);
@@ -298,7 +301,7 @@ test("a card passed in under 1.5s never sends an end", async () => {
 });
 
 test("leaving a seen card is pending: coming back resumes play with no end", async () => {
-  vi.mocked(api.move).mockResolvedValue({ progress: { guesses: [] }, feedback: {}, solved: false, failed: false, error: null });
+  vi.mocked(api.move).mockResolvedValue({ progress: { guesses: [] }, feedback: {}, solved: false, failed: false, error: null, lives_left: 3 });
   const { moveTo } = renderCard();
   advance(2000);
   await moveTo({ active: false });
@@ -310,7 +313,7 @@ test("leaving a seen card is pending: coming back resumes play with no end", asy
 });
 
 test("passes a seen card when far, and keeps it playable", async () => {
-  vi.mocked(api.move).mockResolvedValue({ progress: { guesses: [] }, feedback: {}, solved: false, failed: false, error: null });
+  vi.mocked(api.move).mockResolvedValue({ progress: { guesses: [] }, feedback: {}, solved: false, failed: false, error: null, lives_left: 3 });
   const { moveTo } = renderCard();
   advance(2000);
   await moveTo({ active: false });
@@ -509,6 +512,7 @@ describe("a game with a result badge and section", () => {
       solved: true,
       failed: false,
       error: null,
+      lives_left: 3,
     });
     renderCard();
     await userEvent.keyboard("crane{Enter}");
@@ -521,11 +525,12 @@ describe("a game with a result badge and section", () => {
 
 test("a solved Word ladder card shows its tally, Par! and the shortest-path line", async () => {
   vi.mocked(api.move).mockResolvedValue({
-    progress: { path: ["cold", "cord", "card", "ward", "warm"], undo_used: false },
+    progress: { path: ["cold", "cord", "card", "ward", "warm"] },
     feedback: {},
     solved: true,
     failed: false,
     error: null,
+    lives_left: 3,
   });
   vi.mocked(api.endCard).mockResolvedValue(
     endOut({ reveal: { path: ["cold", "cord", "card", "ward", "warm"], shortest_count: 1 } }),
@@ -624,6 +629,7 @@ test("a solve tells the rest of the page once its /end has landed; a give up doe
     solved: true,
     failed: false,
     error: null,
+    lives_left: 3,
   });
   const { unmount } = renderCard();
   await userEvent.keyboard("crane{Enter}");

@@ -32,7 +32,7 @@ Checks run in this order; the first failure wins. A rejected move does nothing a
 | 1 | The grid is already solved | `Game over` |
 | 2 | `row` or `col` is not a whole number from 0 to size-1 | `Not a cell` |
 | 3 | `value` is not a whole number from 0 to size (0 = clear) | `Use 1 to {size}` (e.g. `Use 1 to 6`) |
-| 4 | The cell is a given | `That number is fixed` |
+| 4 | The cell is a given or was hinted | `That number is fixed` |
 
 - **Conflicts**: after every move the server recomputes all cells that share a number with another cell in their row,
   column or box (givens included). Both cells of a clash are reported, so fixing either clears it.
@@ -42,7 +42,18 @@ Checks run in this order; the first failure wins. A rejected move does nothing a
   clashes, not the hidden answer); re-entering the number already in the cell (it changes nothing and counts nothing).
 - Overwriting a cell with a new number is allowed. Each clashing placement counts again, even in the same cell.
 - **Solved** = every cell filled and no conflicts. Because the puzzle has one solution, this equals the answer.
-- No undo, hints or notes. Mistakes never end the game.
+- No undo or notes. Mistakes never end the game.
+- **Hint = a life** (`{"move": {"row": r, "col": c}, "life": true}`, `use_life`): the answer goes into that cell
+  (empty or wrong), conflicts are recomputed, and the cell is listed in `progress.hinted` (`[[r, c], ...]`) and
+  fixed from then on like a given (a move on it says `That number is fixed`). A hint is never a mistake and can
+  finish the puzzle. Checks in order (a rejected hint spends no life):
+  | # | Check | Error message |
+  |---|---|---|
+  | 0 | No lives left today (services) | `No lives left today` |
+  | 1 | The grid is already solved | `Game over` |
+  | 2 | `row`/`col` missing or not a cell | `Not a cell` |
+  | 3 | A given or an already hinted cell | `That number is fixed` |
+  | 4 | The cell already holds the answer | `Already right` |
 
 ## 4. How a card ends
 | Ending | What it is | Reveal |
@@ -58,7 +69,7 @@ and still shows the "N mistakes" chip (`tallyWhenGaveUp`). The answer never leav
 ## 5. Fast solve
 `is_fast_solve` in `api/app/games/mini_sudoku.py`: time under `FAST_MS_4X4` (45,000 ms) for a 4x4 or `FAST_MS_LARGER`
 (150,000 ms) for a 6x6, **and** mistakes at most `FAST_MAX_MISTAKES` (1).
-- Fast: a 4x4 in 40 s with 1 mistake. A 6x6 in 2 min with 0 mistakes.
+- Fast: a 4x4 in 40 s with 1 mistake. A 6x6 in 2 min with 0 mistakes. Never fast if a hint (a life) was used.
 - Slow: a 4x4 in 40 s with 2 mistakes. A 4x4 in 50 s with none. A 6x6 in 3 min.
 
 ## 6. Levels 1-10

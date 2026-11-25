@@ -21,7 +21,7 @@ export function makeLadderView(over: Partial<CardView> = {}): CardView {
   return makeView({
     game: "word_ladder",
     puzzle: { start: "cold", target: "warm", length: 4, par: 4 },
-    progress: { path: ["cold"], undo_used: false },
+    progress: { path: ["cold"] },
     ...over,
   });
 }

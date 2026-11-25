@@ -134,3 +134,11 @@ Finished tasks, newest last. One entry per task: branch, commit, tests, how it w
   game's solves and its streak as of that day (`streaks_by_day`, pure). The page shows a one-line summary, a per-game
   table with a stacked Easy/Medium/Hard bar and the streak, and a GitHub-style calendar: 6 months or a full year, All
   or one game, darker = more games (or puzzles) solved that day; each square reads its date and per-game breakdown.
+
+- [x] Daily lives (Sia's stretch, not in the plan) · `feat/daily-lives` · tests: 306 api + 2 Postgres-only, 371 web
+  How it works: each life used is a `LifeUse` row (migration 0003) with a per-day slot 1–3 under a unique constraint,
+  so a fourth life can't be spent even by racing requests. A life is a move with `life: true`; services check the
+  day's lives, call the game's pure `use_life` (ladder: undo; sudoku: fill the selected cell; word guess: one more
+  row) and record the use in one transaction. Word guess holds a card that runs out of guesses (`out_of_guesses`)
+  so the player can keep going or end it; with no lives left it fails at once. A solve that used a life is never
+  fast. In the app the card's action column has a heart button named by game, and the sidebar shows the hearts.

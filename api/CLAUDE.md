@@ -13,13 +13,13 @@ alembic.ini            Alembic CLI settings (no database address: it comes from 
 migrations/            env.py, script.py.mako, versions/0001_initial.py ...
 app/main.py            FastAPI app (lifespan calls init_db), includes routers
 app/db.py              make_engine(url), engine from DATABASE_URL, get_session, run_migrations, init_db, get_rng
-app/models.py          SQLModel tables: Puzzle, Card, Event, GameState
+app/models.py          SQLModel tables: Puzzle, Card, Event, GameState, LifeUse
 app/schemas.py         request/response models
 app/words.py           tiered word lists
 app/games/             base.py (Game protocol), __init__.py (GAMES registry), one file per game
-app/engine/            signals.py, difficulty.py, interest.py, picker.py, streaks.py, elo.py (stretch)
+app/engine/            signals.py, difficulty.py, interest.py, picker.py, streaks.py, lives.py, elo.py (stretch)
 app/services.py        serve_cards, apply_move, end_card, react
-app/routes/            feed.py, cards.py, games.py, stats.py
+app/routes/            feed.py, cards.py, games.py, stats.py, lives.py
 data/words/            tier1-3, allowed, blocklist .txt
 scripts/build_wordlists.py
 tests/                 conftest.py + test_*.py
@@ -76,3 +76,12 @@ non-SQLite database in that state raises instead.
 - Streaks (Task 11a): the solving move (`apply_move`) records the solve on the card's `local_date`
   (`engine/streaks.py`); `serve_cards` fills the feed's streak slot as the picker's `forced`; Games-tab cards
   (`GET /games/{game}/puzzle`, source `games_tab`) never use slots. `GameState.started` is still set but no response uses it.
+- Lives (3 a day, `engine/lives.py`; docs/engine.md "Lives"): a life move is `POST /cards/{id}/move` with
+  `life: true`; `MoveOut.lives_left` is after the move; `GET /lives?local_date=` -> `{max, used, left}`. Services
+  check lives (`No lives left today`), call the game's pure `use_life`, and on success insert a `LifeUse` row and
+  bump `progress.lives_used` in the move's transaction (a use_life error spends nothing). Games keep progress keys
+  they don't own (`{**progress, ...}`). A game paused on "keep going?" says so with `awaiting_life(progress)` and
+  takes `DECLINE_MOVE`; services decline it when no life is left today (after the move that pauses it, or on any
+  later move), and `/end` gave_up declines first (signal `fail`). `LifeUse` rows take the day's next `slot`; the
+  unique (local_date, slot) is the double-spend guard (IntegrityError = no life). `end_card`: a solve with
+  `lives_used` is never fast. Lives are generic: a new game adds `life_kind`, `use_life` and `awaiting_life`, no services edits.

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
@@ -6,9 +6,11 @@ import MiniSudoku, { miniSudokuResult } from "@/components/games/MiniSudoku";
 import MiniSudokuHowTo from "@/components/games/MiniSudokuHowTo";
 import { GAME_INFO } from "@/lib/gameInfo";
 import { SUDOKU_4, SUDOKU_4_SOLUTION, SUDOKU_6, SUDOKU_6_SOLUTION, makeSudokuView } from "@/test/fixtures/cards";
-import type { MoveOut } from "@/lib/types";
+import type { LifeControl, MoveOut } from "@/lib/types";
 
-const onMove = vi.fn<(m: object) => Promise<MoveOut>>();
+const onMove = vi.fn<(m: object, life?: boolean) => Promise<MoveOut>>();
+const registerLife = vi.fn<(c: LifeControl | null) => void>();
+const lifeControl = () => registerLife.mock.calls.filter(([c]) => c).at(-1)![0]!;
 const onFirstInput = vi.fn();
 
 const ok = (entries: number[][], conflicts: number[][] = [], over: Partial<MoveOut> = {}): MoveOut => ({
@@ -17,11 +19,13 @@ const ok = (entries: number[][], conflicts: number[][] = [], over: Partial<MoveO
   solved: false,
   failed: false,
   error: null,
+  lives_left: 3,
   ...over,
 });
 
 beforeEach(() => {
   onMove.mockReset();
+  registerLife.mockReset();
   onFirstInput.mockReset();
   onMove.mockResolvedValue(ok(SUDOKU_6.grid));
 });
@@ -369,4 +373,85 @@ test("the How to play example's clashing given is bold", () => {
   render(<MiniSudokuHowTo />);
   const clashes = [...document.querySelectorAll<HTMLElement>("[data-conflict]")];
   expect(clashes.some((c) => c.hasAttribute("data-given") && c.classList.contains("font-extrabold"))).toBe(true);
+});
+
+const hintedView = (hinted: number[][], entries = SUDOKU_6.grid.map((r) => [...r])) =>
+  makeSudokuView({ progress: { entries, mistakes: 0, conflicts: [], hinted } });
+
+test("a hinted cell looks like a revealed answer and is fixed: indigo, semibold, not selectable", async () => {
+  const entries = SUDOKU_6.grid.map((r) => [...r]);
+  entries[0][1] = 2;
+  setup({ card: hintedView([[0, 1]], entries) });
+  const hinted = cell(0, 1);
+  expect(hinted).toHaveAttribute("data-hinted");
+  expect(hinted).not.toHaveAttribute("data-entry");
+  expect(hinted.className).toContain("text-hit");
+  expect(hinted.className).toContain("font-semibold");
+  expect(hinted).toHaveAccessibleName("Row 1 column 2, 2, hint");
+  await userEvent.click(hinted);
+  expect(hinted).not.toHaveAttribute("data-selected");
+  expect(cell(0, 2)).toHaveAttribute("data-selected"); // the first empty cell that can still change
+});
+
+test("keys never send a move on a hinted cell", async () => {
+  const entries = SUDOKU_6.grid.map((r) => [...r]);
+  entries[0][1] = 2;
+  setup({ card: hintedView([[0, 1]], entries) });
+  await userEvent.keyboard("{Backspace}");
+  expect(onMove).toHaveBeenCalledWith({ row: 0, col: 2, value: 0 });
+  expect(onMove).not.toHaveBeenCalledWith(expect.objectContaining({ row: 0, col: 1 }));
+});
+
+test("the life control is open while a cell is selected", () => {
+  setup({ registerLife });
+  expect(lifeControl().blocked).toBeNull();
+});
+
+test("the life control is blocked once no cell can be selected (grid full)", () => {
+  setup({ registerLife, card: makeSudokuView({ progress: { entries: SUDOKU_6_SOLUTION, mistakes: 0, conflicts: [], hinted: [] } }) });
+  expect(lifeControl().blocked).toBe("Select a cell first");
+});
+
+test("the life control is blocked with no selected cell (card not active)", () => {
+  setup({ registerLife, active: false });
+  expect(lifeControl().blocked).toBe("Select a cell first");
+});
+
+test("using the life asks for a hint on the selected cell as a life move", async () => {
+  setup({ registerLife });
+  await userEvent.click(cell(0, 2));
+  await act(async () => lifeControl().use());
+  expect(onMove).toHaveBeenCalledWith({ row: 0, col: 2 }, true);
+});
+
+test("a hint fills the cell as hinted and moves the selection on", async () => {
+  const entries = SUDOKU_6.grid.map((r) => [...r]);
+  entries[0][1] = 2;
+  onMove.mockResolvedValue({ ...ok(entries), progress: { entries, mistakes: 0, conflicts: [], hinted: [[0, 1]] } });
+  setup({ registerLife });
+  await act(async () => lifeControl().use());
+  expect(onMove).toHaveBeenCalledWith({ row: 0, col: 1 }, true);
+  expect(cell(0, 1)).toHaveAttribute("data-hinted");
+  expect(cell(0, 1)).not.toHaveAttribute("data-selected");
+  expect(cell(0, 2)).toHaveAttribute("data-selected");
+});
+
+test("a hint error shows in the status line and leaves the grid alone", async () => {
+  onMove.mockResolvedValue({ ...ok(SUDOKU_6.grid), error: "Already right" });
+  setup({ registerLife });
+  await act(async () => lifeControl().use());
+  expect(await screen.findByText("Already right")).toBeInTheDocument();
+  expect(cell(0, 1)).not.toHaveAttribute("data-hinted");
+});
+
+test("a hinted cell stays a hint after the card ends (it is already right)", () => {
+  const entries = SUDOKU_6.grid.map((r) => [...r]);
+  entries[0][1] = 2;
+  setup({
+    card: { ...hintedView([[0, 1]], entries), ended: true, result: "failed" },
+    ended: true,
+    reveal: { grid: SUDOKU_6_SOLUTION },
+  });
+  expect(cell(0, 1)).toHaveAttribute("data-hinted");
+  expect(cell(0, 1)).not.toHaveAttribute("data-answer");
 });
