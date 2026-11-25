@@ -28,6 +28,37 @@ export type GameOut = {
   solved_today: number;
 };
 
+/** Mirrors StatsGameOut: one row of the Stats tab's per-game table. */
+export type StatsGame = {
+  game: GameId;
+  name: string;
+  level: number;
+  /** The live streak (0 once a day is missed). */
+  streak: number;
+  best_streak: number;
+  /** Puzzles solved at levels 1-3, 4-7 and 8-10. */
+  easy: number;
+  medium: number;
+  hard: number;
+};
+
+/** Mirrors StatsDay: one calendar day with a solve. Only games solved that day are listed. */
+export type StatsDay = {
+  date: string;
+  games: { game: GameId; solved: number; streak: number }[];
+};
+
+/** Mirrors StatsOut (GET /stats). */
+export type StatsOut = {
+  solved: number;
+  /** 0..1; 0 when nothing has ended yet. */
+  win_rate: number;
+  best_streak: number;
+  per_game: StatsGame[];
+  /** Days with a solve in the last 371 days, oldest first. */
+  days: StatsDay[];
+};
+
 /** The feed's per-card state on the client. */
 export type CardView = Card & { started: boolean };
 

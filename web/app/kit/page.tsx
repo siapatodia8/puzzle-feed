@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Check, Clock, Flag, Heart, Info, List, Target, Thum
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import ActivityCalendar from "@/components/ActivityCalendar";
 import GameTile from "@/components/GameTile";
 import { GAME_SCREENS } from "@/components/games";
 import HowToCard from "@/components/HowToCard";
@@ -15,7 +16,7 @@ import ScrollBox from "@/components/ScrollBox";
 import { Tile, type TileLook } from "@/components/tiles";
 import { GAME_INFO } from "@/lib/gameInfo";
 import { CARD_SIZE, GAME_THEME } from "@/lib/games";
-import type { CardView, GameId } from "@/lib/types";
+import type { CardView, GameId, StatsDay } from "@/lib/types";
 import { Chip, LifePill, MessageCard, PillButton, RoundButton, StatusLine } from "@/components/ui";
 
 const NOOP = () => {};
@@ -165,6 +166,18 @@ const CARD_VIEWS: Record<GameId, CardView> = {
 const FULL_PATH = ["cold", "cord", "card", "ward", "warm"];
 
 const SAMPLE_KEYS: Record<string, KeyState> = { s: "present", o: "hit", m: "hit", a: "gone", n: "gone", d: "gone" };
+
+/** Fake activity for the calendar: a solve most days, a few gaps, a second game now and then. */
+const KIT_DAYS: StatsDay[] = Array.from({ length: 300 }, (_, i) => {
+  const ms = Date.UTC(2026, 10, 25) - i * 86_400_000;
+  if (i % 7 === 3 || i % 11 === 5) return null;
+  const games: StatsDay["games"] = [{ game: "word_guess", solved: 1 + (i % 3 === 0 ? 1 : 0), streak: 1 }];
+  if (i % 2 === 0) games.push({ game: "word_ladder", solved: 1, streak: 1 });
+  if (i % 5 === 0) games.push({ game: "mini_sudoku", solved: 1, streak: 1 });
+  return { date: new Date(ms).toISOString().slice(0, 10), games };
+})
+  .filter((d) => d !== null)
+  .reverse();
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -349,6 +362,12 @@ export default function KitPage() {
         <GameTile game={{ game: "word_guess", name: "Word guess", description: "Find the hidden word. Each guess shows which letters are in place, in the word, or not in it.", streak: 4, best_streak: 6, level: 3, solved_today: 1 }} />
         <GameTile game={{ game: "word_ladder", name: "Word ladder", description: "Change one letter at a time to turn the start word into the target.", streak: 0, best_streak: 2, level: 2, solved_today: 0 }} />
         <GameTile game={{ game: "mini_sudoku", name: "Mini sudoku", description: "Fill the grid so every row, column and box has each number once.", streak: 0, best_streak: 0, level: 1, solved_today: 0 }} />
+      </Section>
+
+      <Section title="Activity calendar">
+        <div className="bubble p-5">
+          <ActivityCalendar days={KIT_DAYS} today="2026-11-25" />
+        </div>
       </Section>
 
       <Section title="Cards">

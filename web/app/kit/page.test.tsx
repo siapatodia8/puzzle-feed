@@ -14,5 +14,7 @@ describe("/kit", () => {
     expect(screen.getByText("4-day streak")).toBeInTheDocument();
     expect(screen.getByText("No streak — solve today to start one")).toBeInTheDocument();
     expect(screen.getByText("Solve one to start a streak")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Activity calendar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Full year" })).toBeInTheDocument();
   });
 });

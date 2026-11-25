@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
-import Placeholder from "@/components/Placeholder";
+import StatsTab from "@/components/StatsTab";
 
 export const metadata: Metadata = { title: "Stats" };
 
 export default function Stats() {
-  return <Placeholder title="Stats" />;
+  return <StatsTab />;
 }
