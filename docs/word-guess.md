@@ -53,7 +53,9 @@ guesses. Errors: `No lives left today` (services, first), `Game over` (solved or
 **Out of guesses.** When the last allowed guess is wrong, the move is scored as usual but does not fail the card:
 `progress.out_of_guesses` becomes true and the card waits. Then only two moves work: a life move (clears
 `out_of_guesses`, adds a row, play goes on) or `{"decline": true}` (the card fails, `failed: true`). With no life left
-today the server declines at once, so the last guess fails the card in the same move, as before lives. A decline when
+today the server declines at once, so the last guess fails the card in the same move, as before lives. A card already
+waiting when the day's last life goes elsewhere fails on its next move (any move). Give up while waiting declines
+first, so it ends as **Failed** (signal `fail`), not Gave up. A decline when
 not waiting says `Nothing to decline` (or `Game over` once the card is over). The answer stays secret while waiting.
 Progress: `{guesses, extra_guesses, out_of_guesses}` (old cards may have only `guesses`), plus `lives_used` once a
 life was spent.
@@ -63,7 +65,7 @@ life was spent.
 |---|---|---|
 | Solved | your guess equals the answer | answer shown when the card ends (`/end`) |
 | Failed | you used the last guess without solving and declined a life (or had none left today) | same |
-| Gave up | you press Give up | same |
+| Gave up | you press Give up (while waiting for a life it counts as Failed) | same |
 | Scrolled past | you leave the card | nothing is revealed; the card stays playable if you come back |
 
 The server records "solved" or "failed" at the moment of the move, even if the page closes before `/end`. The answer

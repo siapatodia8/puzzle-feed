@@ -66,9 +66,11 @@ def test_lifeuse_table():
     engine = make_engine("sqlite://")
     run_migrations(engine)
     columns = {c["name"]: c["nullable"] for c in inspect(engine).get_columns("lifeuse")}
-    assert columns == {"id": False, "local_date": False, "card_id": False, "game": False, "kind": False,
-                       "created_at": False}
-    assert [i["column_names"] for i in inspect(engine).get_indexes("lifeuse")] == [["card_id"]]
+    assert columns == {"id": False, "local_date": False, "slot": False, "card_id": False, "game": False,
+                       "kind": False, "created_at": False}
+    assert sorted(i["column_names"] for i in inspect(engine).get_indexes("lifeuse")) == [["card_id"], ["local_date"]]
+    [unique] = inspect(engine).get_unique_constraints("lifeuse")
+    assert (unique["name"], unique["column_names"]) == ("uq_lifeuse_local_date_slot", ["local_date", "slot"])
     [fk] = inspect(engine).get_foreign_keys("lifeuse")
     assert (fk["referred_table"], fk["constrained_columns"]) == ("card", ["card_id"])
 

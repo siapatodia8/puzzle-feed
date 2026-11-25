@@ -81,5 +81,7 @@ non-SQLite database in that state raises instead.
   check lives (`No lives left today`), call the game's pure `use_life`, and on success insert a `LifeUse` row and
   bump `progress.lives_used` in the move's transaction (a use_life error spends nothing). Games keep progress keys
   they don't own (`{**progress, ...}`). A game paused on "keep going?" says so with `awaiting_life(progress)` and
-  takes `DECLINE_MOVE`; services decline at once when no life is left. `end_card`: a solve with `lives_used` is
-  never fast. Lives are generic: a new game adds `life_kind`, `use_life` and `awaiting_life`, no services edits.
+  takes `DECLINE_MOVE`; services decline it when no life is left today (after the move that pauses it, or on any
+  later move), and `/end` gave_up declines first (signal `fail`). `LifeUse` rows take the day's next `slot`; the
+  unique (local_date, slot) is the double-spend guard (IntegrityError = no life). `end_card`: a solve with
+  `lives_used` is never fast. Lives are generic: a new game adds `life_kind`, `use_life` and `awaiting_life`, no services edits.

@@ -8,7 +8,7 @@ from test_word_guess import wrong_words
 
 from app import services
 from app.engine.lives import MAX_LIVES, lives_left
-from app.models import Card, GameState, LifeUse, Puzzle
+from app.models import Card, Event, GameState, LifeUse, Puzzle
 
 DATE, NEXT_DAY = "2026-12-01", "2026-12-02"
 
@@ -170,6 +170,26 @@ def test_spending_is_checked_atomically(client, session, monkeypatch):
     assert len(_uses(session)) == MAX_LIVES
 
 
+def test_each_life_takes_the_next_slot_of_its_day(client, session):
+    for _ in range(MAX_LIVES):
+        _life(client, _ladder_with_step(client, session))
+    _life(client, _ladder_with_step(client, session, seed=2), date=NEXT_DAY)
+    assert [(u.local_date, u.slot) for u in _uses(session)] == [(DATE, 1), (DATE, 2), (DATE, 3), (NEXT_DAY, 1)]
+
+
+def test_a_taken_slot_refuses_the_spend(client, session):
+    # Two requests that both counted 1 use both try slot 2: the unique (local_date, slot) lets only one in.
+    other = _ladder_with_step(client, session, seed=2)
+    session.add(LifeUse(local_date=DATE, slot=2, card_id=other, game="word_ladder", kind="undo"))
+    session.commit()
+    card_id = _ladder_with_step(client, session)
+    before = _card(session, card_id).progress
+    body = _life(client, card_id)
+    assert body["error"] == "No lives left today" and body["lives_left"] == 0
+    assert _card(session, card_id).progress == before
+    assert [u.card_id for u in _uses(session)] == [other]
+
+
 def test_life_move_on_ended_card_409(client, session):
     card_id = _ladder_with_step(client, session)
     _end(client, card_id, "gave_up")
@@ -279,6 +299,57 @@ def test_out_of_guesses_with_no_lives_fails_at_once(client, session):
     assert body["feedback"]["marks"] == body["progress"]["guesses"][-1]["marks"]  # the last guess still scores
     assert body["lives_left"] == 0
     assert _card(session, card_id).result == "failed"
+
+
+def _spend_all(client, session, date=DATE):
+    for seed in range(10, 10 + MAX_LIVES):
+        assert _life(client, _ladder_with_step(client, session, seed=seed), date=date)["error"] is None
+
+
+@pytest.mark.parametrize("move, life", [({"guess": "x"}, False), ({}, True), ({"decline": True}, False)])
+def test_a_waiting_card_with_no_lives_left_fails_on_any_move(client, session, move, life):
+    card_id, _, _, body = _run_out(client, session)
+    assert body["progress"]["out_of_guesses"] is True  # lives were left then
+    _spend_all(client, session)  # the last life goes elsewhere
+    out = _post(client, card_id, move, life)
+    assert out["error"] is None
+    assert out["failed"] is True and out["progress"]["out_of_guesses"] is False
+    assert out["lives_left"] == 0
+    assert _card(session, card_id).result == "failed"
+    assert len(_uses(session)) == MAX_LIVES  # the life move spent nothing
+
+
+def test_a_waiting_card_on_a_day_with_lives_still_waits(client, session):
+    card_id, _, _, _ = _run_out(client, session)
+    _spend_all(client, session, date=NEXT_DAY)  # another day's lives don't matter
+    assert _post(client, card_id, {"guess": "x"})["error"] == "Out of guesses"
+    assert _card(session, card_id).result is None
+
+
+def test_give_up_while_waiting_counts_as_a_fail(client, session):
+    _set_level(session, "word_guess", 3)
+    card_id, answer, _, _ = _run_out(client, session)
+    out = _end(client, card_id, "gave_up")
+    assert out["signal"] == "fail"
+    assert (out["level_before"], out["level_after"]) == (3, 2)
+    assert out["reveal"] == {"answer": answer}
+    card = _card(session, card_id)
+    assert (card.result, card.signal, card.end_reason) == ("failed", "fail", "gave_up")
+    assert card.progress["out_of_guesses"] is False
+    events = session.exec(select(Event).where(Event.card_id == card_id)).all()
+    assert [e.type for e in events] == ["fail"]
+
+
+def test_give_up_while_not_waiting_is_still_gave_up(client, session):
+    card_id, answer, _ = _guess_card(session)
+    _ok(client, card_id, {"guess": wrong_words(answer, 1)[0]})
+    assert _end(client, card_id, "gave_up")["signal"] == "gave_up"
+
+
+def _set_level(session, game, level):
+    state = session.get(GameState, game)
+    state.level = level
+    session.commit()
 
 
 def test_word_guess_life_while_playing_adds_a_row(client, session):
