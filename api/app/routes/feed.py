@@ -6,14 +6,14 @@ from sqlmodel import Session
 
 from app import services
 from app.db import get_rng, get_session
-from app.schemas import LOCAL_DATE_PATTERN, CardOut
+from app.schemas import CardOut, LocalDate
 
 router = APIRouter()
 
 
 @router.get("/feed/next")
 def feed_next(
-    local_date: Annotated[str, Query(pattern=LOCAL_DATE_PATTERN)],
+    local_date: Annotated[LocalDate, Query()],
     count: Annotated[int, Query(ge=1, le=10)] = 2,
     session: Session = Depends(get_session),
     rng: Random = Depends(get_rng),

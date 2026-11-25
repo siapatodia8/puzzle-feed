@@ -1,12 +1,22 @@
 """Request and response models. No response model may carry a puzzle's solution or answer_key."""
 
-from typing import Literal
+from datetime import date
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from app.games.base import GameId
 
-LOCAL_DATE_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
+LOCAL_DATE_PATTERN = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"  # [0-9], not \d: \d also matches non-ASCII digits
+
+
+def _real_date(value: str) -> str:
+    date.fromisoformat(value)  # ValueError (-> 422) for 2026-13-01, 2026-02-30 ...
+    return value
+
+
+# The one local-date type for bodies and query params: "YYYY-MM-DD" and a real calendar date.
+LocalDate = Annotated[str, StringConstraints(pattern=LOCAL_DATE_PATTERN), AfterValidator(_real_date)]
 
 
 class CardOut(BaseModel):
@@ -32,7 +42,7 @@ class GameOut(BaseModel):
 
 class MoveIn(BaseModel):
     move: dict
-    local_date: str = Field(pattern=LOCAL_DATE_PATTERN)
+    local_date: LocalDate
 
 
 class MoveOut(BaseModel):
@@ -47,7 +57,7 @@ class EndIn(BaseModel):
     reason: Literal["completed", "gave_up"]
     started: bool
     elapsed_ms: int = Field(ge=0)
-    local_date: str = Field(pattern=LOCAL_DATE_PATTERN)
+    local_date: LocalDate
 
 
 class EndOut(BaseModel):
@@ -60,8 +70,8 @@ class EndOut(BaseModel):
 class PassIn(BaseModel):
     started: bool
     elapsed_ms: int = Field(ge=0)
-    local_date: str = Field(pattern=LOCAL_DATE_PATTERN)
+    local_date: LocalDate
 
 
 class ReactIn(BaseModel):
-    local_date: str = Field(pattern=LOCAL_DATE_PATTERN)
+    local_date: LocalDate

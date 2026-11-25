@@ -2,7 +2,9 @@
 
 import random
 
+import pytest
 from sqlmodel import select
+from test_word_guess import wrong_words
 
 from app import services
 from app.games import GAMES
@@ -80,19 +82,19 @@ def test_first_three_cards_are_the_longest_streaks(client, session):
     assert [c["game"] for c in _feed(client, 3)] == ["word_ladder", "mini_sudoku", "word_guess"]
 
 
-def test_fourth_streak_comes_at_feed_card_index_four(session, monkeypatch):
+@pytest.mark.parametrize("seed", range(5))
+def test_fourth_streak_comes_at_feed_card_index_four(session, monkeypatch, seed):
     # only three games exist, so register a fourth one for this test (CardOut's GameId check skipped)
     monkeypatch.setitem(GAMES, "word_guess_two", WordGuess())
     monkeypatch.setattr(services, "CardOut", CardOut.model_construct)
     _set_streak(session, "word_guess", 4, YESTERDAY)
     _set_streak(session, "word_ladder", 3, YESTERDAY)
     _set_streak(session, "mini_sudoku", 5, YESTERDAY)
-    _set_streak(session, "word_guess_two", 1, YESTERDAY)  # no cards, so the picker never picks it
-    games = [c.game for c in services.serve_cards(session, random.Random(3), 6, "feed", TODAY)]
+    _set_streak(session, "word_guess_two", 1, YESTERDAY)  # no cards yet, so the picker can't pick it before its slot
+    games = [c.game for c in services.serve_cards(session, random.Random(seed), 5, "feed", TODAY)]
     assert games[:3] == ["mini_sudoku", "word_guess", "word_ladder"]
-    assert games[3] != "word_guess_two"
-    assert games[4] == "word_guess_two"
-    assert games.count("word_guess_two") == 1
+    assert games[3] != "word_guess_two"  # card index 3: no slot
+    assert games[4] == "word_guess_two"  # card index 4: the spread slot
 
 
 def test_streak_game_forced_once_per_day_across_calls(client, session):
@@ -117,10 +119,14 @@ def test_games_tab_card_does_not_use_up_the_feed_slot(client, session):
 
 
 def test_lapsed_streak_not_forced(client, session):
-    _set_streak(session, "word_ladder", 9, "2026-11-29")
-    for seed in range(5):
-        cards = services.serve_cards(session, random.Random(seed), 1, "feed", f"2026-12-0{seed + 2}")
-        assert cards[0].streak == 0
+    _set_streak(session, "word_ladder", 9, "2026-11-29")  # last solve 3+ days before every date below
+    firsts = []
+    for day in range(2, 12):  # a new date each time, so each card is that day's first feed card
+        card = services.serve_cards(session, random.Random(day), 1, "feed", f"2026-12-{day:02d}")[0]
+        firsts.append(card.game)
+        assert card.streak == 0
+    assert set(firsts) != {"word_ladder"}  # a live streak would make every first card word ladder
+    assert len(set(firsts)) > 1
 
 
 # --- recording solves ---
@@ -163,6 +169,21 @@ def test_give_up_never_touches_streak(client, session):
         "reason": "gave_up", "started": True, "elapsed_ms": 5000, "local_date": TODAY})
     state = _state(session, "word_guess")
     assert (state.streak_days, state.streak_last_date) == (2, YESTERDAY)
+
+
+def test_failed_card_never_touches_streak(client, session):
+    _set_streak(session, "word_guess", 2, YESTERDAY)
+    card_id = _tab(client, "word_guess")["card_id"]
+    answer = _solution(session, card_id)["answer"]
+    session.expire_all()
+    max_guesses = session.get(Puzzle, session.get(Card, card_id).puzzle_id).public["max_guesses"]
+    for word in wrong_words(answer, max_guesses):
+        body = _move(client, card_id, {"guess": word})
+    assert body["failed"]
+    assert client.post(f"/cards/{card_id}/end", json={
+        "reason": "completed", "started": True, "elapsed_ms": 5000, "local_date": TODAY}).json()["signal"] == "fail"
+    state = _state(session, "word_guess")
+    assert (state.streak_days, state.streak_last_date, state.best_streak) == (2, YESTERDAY, 2)
 
 
 def test_card_streak_shows_live_streak(client, session):
