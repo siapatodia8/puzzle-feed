@@ -21,10 +21,13 @@ FastAPI + SQLModel + SQLite backend in `api/`.
 | api/CLAUDE.md | backend work | layout, fixtures, backend rules |
 | web/CLAUDE.md | frontend work | layout, key handling, frontend rules |
 | docs/design.md | frontend work | visual design tokens and screen states |
-| docs/engine.md | engine and tuning work | points, interest, picker, levels in plain words; how to test them |
+| docs/engine.md | engine and tuning work | points, interest, picker, streaks, levels, lives, stats in plain words; how to test them |
 | docs/word-guess.md, docs/word-ladder.md, docs/mini-sudoku.md | game work | each game's rules, scoring, fast solve, levels |
 | docs/superpowers/specs/2026-11-23-puzzle-feed-design.md | design questions | the spec |
 | docs/superpowers/plans/2026-11-23-puzzle-feed.md | task details | the plan |
+| docs/superpowers/specs/2026-11-24-fixed-card-size-design.md, plans/2026-11-24-fixed-card-size.md | card layout questions | fixed 380x600 card: spec and plan |
+| docs/superpowers/specs/2026-11-24-pass-not-end-design.md, plans/2026-11-24-pass-not-end.md | leaving-a-card questions | scrolling past passes, never ends: spec and plan |
+| docs/backlog.md | anyone with a spare moment | small follow-ups from the final review, by area |
 
 Agreed changes to the plan live under Decisions in STATUS.md and override the plan. When an engine or game rule
 changes, update docs/engine.md or that game's doc in the same PR.

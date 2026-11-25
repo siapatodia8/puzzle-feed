@@ -55,9 +55,13 @@ in a while drifts back toward 0, so it gets another chance.
 
 ## 3. The picker: which game next
 1. Streak slots come first. The first 3 feed cards of a day go to your longest live streaks that you haven't
-   solved or seen in the feed today. If more streak games are left, one more comes every
-   `STREAK_SPREAD_EVERY` = 2 feed cards after that (the 5th card, the 7th, the 9th …) until each has been shown
+   solved or been **served** in the feed today. If more streak games are left, one more comes every
+   `STREAK_SPREAD_EVERY` = 2 feed cards after that (the 5th card, the 7th, the 9th …) until each has been served
    once that day. A streak game that would be a third in a row waits for the next card.
+   "Served" means the server made the feed card, not that you saw it: the feed loads 2 cards ahead, so a
+   prefetched card you never scrolled to still counts: for slots, in the interest window (it takes one of the
+   last 30 places, with 0 points) and for the three-in-a-row rule.
+   (Fix later: docs/backlog.md.)
 2. Never the same game three times in a row in the feed.
 3. 20% of the time: pick at random from the games left (exploration).
 4. Otherwise pick at random, weighted by `max(interest, 0) + 1`.
