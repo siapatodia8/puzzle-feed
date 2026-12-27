@@ -1,9 +1,9 @@
 import random
 import re
 
+import pytest
 from sqlmodel import Session, select
 
-from app.db import init_db, make_engine
 from app.games import GAMES
 from app.schemas import EndIn, PassIn
 from app.models import Card, Event, GameState, Puzzle
@@ -155,15 +155,14 @@ def test_pass_ignored_when_over(client, session):
         assert _pass_events(session, card_id) == []
 
 
-def test_pass_loses_race_with_end(tmp_path, client):
-    engine, a, b, card_id, _loaded = _two_sessions(tmp_path, client)
+def test_pass_loses_race_with_end(shared_engine, two_sessions):
+    a, b, card_id = two_sessions
     services.end_card(b, card_id, EndIn(reason="gave_up", elapsed_ms=10, local_date=DATE))
     # a still sees the card in play, so only the UPDATE's guard stops the pass
     services.pass_card(a, card_id, PassIn(elapsed_ms=5, local_date=DATE))
-    with Session(engine) as check:
+    with Session(shared_engine) as check:
         assert check.get(Card, card_id).passed is False
         assert [e.type for e in check.exec(select(Event).where(Event.card_id == card_id)).all()] == ["gave_up"]
-    a.close(); b.close(); engine.dispose()
 
 
 def test_pass_unknown_card_404(client):
@@ -351,53 +350,50 @@ def test_game_state_seeded(client, session):
         assert state.level == 1
 
 
-def _two_sessions(tmp_path, client):
-    """Two sessions on one temp-file database, each with the card already loaded (stale view)."""
-    engine = make_engine(f"sqlite:///{tmp_path}/race.db")
-    init_db(engine)
-    with Session(engine) as setup:
-        cards = services.serve_cards(setup, random.Random(1), 1, "feed", DATE)
-    a, b = Session(engine), Session(engine)
-    # Keep references: the identity map is weak, and a dropped card would be re-read fresh.
-    loaded = [s.get(Card, cards[0].card_id) for s in (a, b)]
-    return engine, a, b, cards[0].card_id, loaded
+@pytest.fixture
+def two_sessions(shared_engine):
+    """Two sessions on one database, each with the card already loaded (stale view): (a, b, card_id)."""
+    with Session(shared_engine) as setup:
+        card_id = services.serve_cards(setup, random.Random(1), 1, "feed", DATE)[0].card_id
+    with Session(shared_engine) as a, Session(shared_engine) as b:
+        # Keep references: the identity map is weak, and a dropped card would be re-read fresh.
+        loaded = [s.get(Card, card_id) for s in (a, b)]
+        yield a, b, card_id
+        del loaded
 
 
-def test_concurrent_end_counts_once(tmp_path, client):
-    engine, a, b, card_id, _loaded = _two_sessions(tmp_path, client)
+def test_concurrent_end_counts_once(shared_engine, two_sessions):
+    a, b, card_id = two_sessions
     body = EndIn(reason="gave_up", elapsed_ms=10, local_date=DATE)
     first = services.end_card(a, card_id, body)
     second = services.end_card(b, card_id, body)
     assert first == second
-    with Session(engine) as check:
+    with Session(shared_engine) as check:
         events = check.exec(select(Event).where(Event.card_id == card_id)).all()
     assert [e.type for e in events] == ["gave_up"]
-    a.close(); b.close(); engine.dispose()
 
 
-def test_concurrent_like_and_show_less_count_once(tmp_path, client):
-    engine, a, b, card_id, _loaded = _two_sessions(tmp_path, client)
+def test_concurrent_like_and_show_less_count_once(shared_engine, two_sessions):
+    a, b, card_id = two_sessions
     for kind in ("like", "show_less"):
         services.react(a, card_id, kind, DATE)
         services.react(b, card_id, kind, DATE)
-    with Session(engine) as check:
+    with Session(shared_engine) as check:
         types = sorted(e.type for e in check.exec(select(Event).where(Event.card_id == card_id)).all())
     assert types == ["like", "show_less", "unlike"]  # (sorted) show less undoes the like first
-    a.close(); b.close(); engine.dispose()
 
 
-def test_concurrent_unlike_counts_once(tmp_path, client):
-    engine, a, b, card_id, _loaded = _two_sessions(tmp_path, client)
+def test_concurrent_unlike_counts_once(shared_engine, two_sessions):
+    a, b, card_id = two_sessions
     services.react(a, card_id, "like", DATE)
     services.undo_react(a, card_id, "like", DATE)
     services.react(a, card_id, "like", DATE)
     # b still holds a stale view of the card (liked False); both undo, only one wins
     services.undo_react(a, card_id, "like", DATE)
     services.undo_react(b, card_id, "like", DATE)
-    with Session(engine) as check:
+    with Session(shared_engine) as check:
         types = [e.type for e in check.exec(select(Event).where(Event.card_id == card_id).order_by(Event.id)).all()]
     assert types == ["like", "unlike", "like", "unlike"]
-    a.close(); b.close(); engine.dispose()
 
 
 def _ladder_solution(session, card_id):

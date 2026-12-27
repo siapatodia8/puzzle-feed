@@ -135,21 +135,6 @@ def test_init_db_twice_is_harmless():
         assert sorted(session.exec(select(models.GameState.game)).all()) == sorted(GAMES)
 
 
-@pytest.fixture
-def pg_engine():
-    engine = make_engine(os.environ["TEST_POSTGRES_URL"])
-
-    def clean() -> None:
-        with engine.begin() as conn:
-            for table in ("alembic_version", "lifeuse", "event", "card", "puzzle", "gamestate"):
-                conn.execute(text(f"drop table if exists {table} cascade"))
-
-    clean()
-    yield engine
-    clean()
-    engine.dispose()
-
-
 @needs_postgres
 def test_postgres_migrations_round_trip(pg_engine):
     run_migrations(pg_engine)

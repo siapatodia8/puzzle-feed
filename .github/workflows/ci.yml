@@ -8,7 +8,10 @@ on:
 jobs:
   api:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
+      # Set, this makes the API, lives and race tests run on Postgres as well as SQLite, and un-skips the
+      # Postgres migration tests.
       TEST_POSTGRES_URL: postgresql+pg8000://postgres:postgres@localhost:5432/postgres
     services:
       postgres:
