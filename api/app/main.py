@@ -9,7 +9,9 @@ from app.routes import cards, feed, games, lives, stats
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    db.init_db(db.engine)
+    # Hosted instances start often and several at once, so a hosted database is migrated by scripts.migrate instead.
+    if db.engine.dialect.name == "sqlite":
+        db.init_db(db.engine)
     yield
 
 

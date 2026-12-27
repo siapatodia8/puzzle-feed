@@ -11,8 +11,9 @@ FastAPI owns all game and engine logic. The frontend never decides anything.
 ```
 alembic.ini            Alembic CLI settings (no database address: it comes from app.db.DATABASE_URL)
 migrations/            env.py, script.py.mako, versions/0001_initial.py ...
-app/main.py            FastAPI app (lifespan calls init_db), includes routers
-app/db.py              make_engine(url), engine from DATABASE_URL, get_session, run_migrations, init_db, get_rng
+certs/supabase-ca.crt  Supabase's public root certificates, trusted by app/db.py
+app/main.py            FastAPI app (lifespan calls init_db on SQLite only), includes routers
+app/db.py              database_url(env), make_engine(url), engine, get_session, run_migrations, init_db, get_rng
 app/models.py          SQLModel tables: Puzzle, Card, Event, GameState, LifeUse
 app/schemas.py         request/response models
 app/words.py           tiered word lists
@@ -21,7 +22,7 @@ app/engine/            signals.py, difficulty.py, interest.py, picker.py, streak
 app/services.py        serve_cards, apply_move, end_card, react
 app/routes/            feed.py, cards.py, games.py, stats.py, lives.py
 data/words/            tier1-3, allowed, blocklist .txt
-scripts/build_wordlists.py
+scripts/               build_wordlists.py, seed_demo.py, migrate.py (migrates a hosted database)
 tests/                 conftest.py + test_*.py
 ```
 
@@ -36,16 +37,21 @@ tests/                 conftest.py + test_*.py
 - Routes are thin: parse, call a service in `app/services.py`, return a schema, map domain errors to HTTP codes.
   Services never raise `HTTPException`.
 - Never put a puzzle's `solution` or `answer_key` in any response schema.
-- Database address comes from `DATABASE_URL` (default `sqlite:///./puzzle_feed.db`).
+- Database address comes from `DATABASE_URL` (default `sqlite:///./puzzle_feed.db`; on Vercel a missing one is an
+  error). Never print or log it.
+- Postgres always uses pg8000, no connection pool, and TLS with the certificate and hostname verified, except on
+  localhost. `sslmode` in a URL is ignored. Never turn verification off to get past an error: fix the roots in `certs/`.
 
 ## Tests
 - Fixtures in `tests/conftest.py`: `client` (TestClient with `get_session` and `get_rng`
-  overridden; rng is `random.Random(42)`) and `session`. Both run on an in-memory engine
-  (`sqlite://`, StaticPool), so tests never create a `.db` file. Check with `ls *.db`.
+  overridden; rng is `random.Random(42)`) and `session`. Both run on `engine`: in-memory SQLite
+  (`sqlite://`, StaticPool), so tests never create a `.db` file (check with `ls *.db`), and Postgres as well when
+  `TEST_POSTGRES_URL` is set. Race tests need several connections: use `shared_engine`.
 - Fixtures build the in-memory DB through the migrations (`init_db`), not `create_all`. The drift test in
   `tests/test_migrations.py` fails if a model changes without a migration.
-- Postgres migration tests run only when `TEST_POSTGRES_URL` is set (CI sets it; locally they skip).
-- The app lifespan runs `init_db(db.engine)`; the fixtures patch `db.engine` to the in-memory one.
+- `TEST_POSTGRES_URL` is set in CI only; locally the Postgres migration tests skip. Those tests drop every table, so
+  never point it at a real database.
+- The app lifespan uses `db.engine`; the fixtures patch it to the test one.
 - TDD loop: write the test, run it and see it fail for the right reason, implement, run it
   green, then the full suite, then commit. Output must be warning-free.
 
@@ -55,8 +61,12 @@ tests/                 conftest.py + test_*.py
 3. Read and fix the generated file (autogenerate misses renames and data moves), run the tests.
 4. Commit the model and the migration together.
 
-Never edit a migration that is already on main; add a new one. Startup applies migrations automatically
-(`init_db`). An old local DB made before migrations is renamed to `puzzle_feed.db.bak-<time>` once; a
+A migration that adds a table must also enable row-level security on it on Postgres, as 0004 does (a test checks):
+Supabase can serve `public` tables over its Data API, and `puzzle.solution` must never leave the server.
+
+Never edit a migration that is already on main; add a new one. Locally, startup applies migrations (`init_db`). The
+hosted app never does: for hosted changes, run the migration before merging, with `DATABASE_URL` set to the session
+pooler (port 5432): `uv run python -m scripts.migrate`. It must also work with the code already live. An old local DB made before migrations is renamed to `puzzle_feed.db.bak-<time>` once; a
 non-SQLite database in that state raises instead.
 
 ## Conventions added by later tasks
