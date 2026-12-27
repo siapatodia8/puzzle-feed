@@ -29,6 +29,7 @@ FastAPI + SQLModel + SQLite backend in `api/`.
 | docs/superpowers/specs/2026-11-24-pass-not-end-design.md, plans/2026-11-24-pass-not-end.md | leaving-a-card questions | scrolling past passes, never ends: spec and plan |
 | docs/backlog.md | anyone with a spare moment | small follow-ups from the final review, by area |
 | docs/demo.md | presenting | demo runbook: `npm run demo`, pre-flight, script, recovery |
+| docs/deploy.md | hosting work | Vercel + Supabase: deploy, migrate, roll back, change the password, wake the database |
 
 Agreed changes to the plan live under Decisions in STATUS.md and override the plan. When an engine or game rule
 changes, update docs/engine.md or that game's doc in the same PR.
@@ -55,4 +56,6 @@ changes, update docs/engine.md or that game's doc in the same PR.
 - `DATABASE_URL`: database address, default `sqlite:///./puzzle_feed.db` (relative to `api/`).
 - Ports: web 3000, api 8000. The browser only talks to :3000.
 - `web/next.config.ts` rewrites `/api/:path*` to `http://localhost:8000/:path*`. No CORS setup.
+- Hosted: `vercel.json` sends `/api/*` to FastAPI and the rest to Next.js. Merging to `main` deploys, even if CI fails;
+  run database migrations before merging (docs/deploy.md).
 - Python 3.13 via uv (`requires-python >=3.12`); Node 24.

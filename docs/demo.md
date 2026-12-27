@@ -90,7 +90,6 @@ Sudoku, one more row in Word guess. A solve that used a life never counts as fas
 | Port in use / app won't start | Another dev server is running. Stop it (Ctrl-C in its terminal), then `npm run demo`. |
 | Anything else | Switch to the backup recording. |
 
-## Why not hosted
-Presenting from the laptop. A hosted copy would need the API on its own server (Render, Railway or Fly) plus
-Postgres, because SQLite doesn't persist on Vercel. And with no accounts, everyone opening the link would share
-one player.
+## Why not the hosted copy
+Present from the laptop. The hosted app (docs/deploy.md) is private, needs a network, and has its own history instead of
+the demo seed. It also has no accounts yet: everyone who can open it shares one player.
