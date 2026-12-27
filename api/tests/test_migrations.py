@@ -163,7 +163,7 @@ def rls(engine: Engine) -> dict[str, bool]:
         return dict(conn.execute(text(
             "select relname, relrowsecurity from pg_class"
             " where relkind = 'r' and relnamespace = 'public'::regnamespace"
-        )).tuples().all())
+        )).all())
 
 
 @needs_postgres
