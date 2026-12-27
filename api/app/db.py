@@ -2,7 +2,7 @@ import logging
 import os
 import random
 import ssl
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,9 +15,18 @@ from sqlmodel import Session, create_engine
 
 logger = logging.getLogger(__name__)
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./puzzle_feed.db")
 MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 SUPABASE_CA = Path(__file__).resolve().parent.parent / "certs" / "supabase-ca.crt"
+
+
+def database_url(env: Mapping[str, str]) -> str:
+    """DATABASE_URL, or the local SQLite file. On Vercel that file would silently lose data, so it's an error."""
+    url = env.get("DATABASE_URL")
+    if url:
+        return url
+    if env.get("VERCEL"):
+        raise RuntimeError("DATABASE_URL is not set. Add it to the Vercel project's environment variables.")
+    return "sqlite:///./puzzle_feed.db"
 
 
 def _tls(url: URL) -> ssl.SSLContext | bool:
@@ -50,6 +59,7 @@ def make_engine(url: str) -> Engine:
     return create_engine(url, **kwargs)
 
 
+DATABASE_URL = database_url(os.environ)
 engine = make_engine(DATABASE_URL)
 
 
