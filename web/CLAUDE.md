@@ -9,7 +9,7 @@ Next.js 16 differs from older versions: check `node_modules/next/dist/docs/` bef
 
 ## Rules
 - No API routes or server actions with logic. All game and engine logic is in `api/`.
-- The browser calls `/api/*`; `next.config.ts` rewrites it to FastAPI on :8000. No CORS.
+- The browser calls `/api/*`; `next.config.ts` rewrites it to FastAPI on :8000 (local dev; hosted, `vercel.json` does it). No CORS.
 - Feed and game screens are client components (`"use client"`). The three tabs are routes
   sharing one layout (the sidebar).
 - Tailwind for styling. Visual design: docs/design.md — use the theme tokens, never raw hex in components.
