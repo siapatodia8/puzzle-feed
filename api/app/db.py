@@ -1,6 +1,7 @@
 import logging
 import os
 import random
+import ssl
 from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
@@ -8,20 +9,41 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import inspect
-from sqlalchemy.engine import Connection, Engine
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.engine import URL, Connection, Engine, make_url
+from sqlalchemy.pool import NullPool, StaticPool
 from sqlmodel import Session, create_engine
 
 logger = logging.getLogger(__name__)
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./puzzle_feed.db")
 MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
+SUPABASE_CA = Path(__file__).resolve().parent.parent / "certs" / "supabase-ca.crt"
+
+
+def _tls(url: URL) -> ssl.SSLContext | bool:
+    """Verified TLS (certificate and hostname) for every Postgres host except this machine.
+
+    Never weaken this to get past a certificate error: fix the trusted roots in certs/ instead.
+    """
+    if url.host in ("localhost", "127.0.0.1") and "host" not in url.query:  # ?host= would override url.host
+        return False
+    context = ssl.create_default_context()
+    context.load_verify_locations(SUPABASE_CA)
+    return context
+
+
+def _make_postgres_engine(url: URL) -> Engine:
+    """pg8000, with no pool: serverless instances come and go, and Supabase's pooler does the pooling."""
+    # Pasted URLs may carry settings pg8000 doesn't know. sslmode is dropped, not obeyed: _tls decides.
+    url = url.set(drivername="postgresql+pg8000").difference_update_query(["sslmode", "pgbouncer"])
+    return create_engine(url, poolclass=NullPool, connect_args={"ssl_context": _tls(url)})
 
 
 def make_engine(url: str) -> Engine:
     """Build an engine. In-memory SQLite shares one connection so every session sees the same data."""
-    if not url.startswith("sqlite"):
-        return create_engine(url)
+    parsed = make_url(url)
+    if parsed.get_backend_name() in ("postgresql", "postgres"):
+        return _make_postgres_engine(parsed)
     kwargs: dict = {"connect_args": {"check_same_thread": False}}
     if url in ("sqlite://", "sqlite:///:memory:"):
         kwargs["poolclass"] = StaticPool
